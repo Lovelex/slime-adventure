@@ -101,14 +101,31 @@ func _draw() -> void:
 	var opacidade := 0.45 if ja_achado and estado == Estado.NO_LUGAR else 1.0
 	var cor: Color = CORES[int(_tempo * 6.0) % CORES.size()]
 
+	# Brilho em losango (pixel art) na cor do momento, pulsando: destaque de bônus, diferente do anel
+	# dourado da Chave. Seguindo a slime fica menor, para não poluir a tela.
+	var raio_brilho := 5 if estado == Estado.NO_LUGAR else 3
+	if estado == Estado.NO_LUGAR and int(_tempo * 3.0) % 2 == 0:
+		raio_brilho += 1
+	for y in range(-raio_brilho, raio_brilho + 1):
+		for x in range(-raio_brilho, raio_brilho + 1):
+			var distancia := absi(x) + absi(y)
+			if distancia < 2 or distancia > raio_brilho:
+				continue
+			var intensidade := 1.0 - float(distancia - 2) / float(maxi(1, raio_brilho - 1))
+			draw_rect(Rect2(centro + Vector2(x, y), Vector2.ONE), Color(cor, (0.22 + 0.48 * intensidade) * opacidade))
+
 	# Moldura escura de 3x3 e o pixel no meio, trocando de cor
 	draw_rect(Rect2(centro - Vector2(1, 1), Vector2(3, 3)), Color(Paleta.MEDALHA_CONTORNO, opacidade))
 	draw_rect(Rect2(centro, Vector2.ONE), Color(cor, opacidade))
 
-	# Faíscas em cruz que piscam alternadas (diagonais e retas)
+	# Raios de 2 px que piscam alternando cruz e diagonal, mais longe quando parado
 	var quadro := int(_tempo * 8.0) % 4
-	var faiscas := [Vector2(0, -4), Vector2(4, 0), Vector2(0, 4), Vector2(-4, 0)] if quadro < 2 \
-		else [Vector2(-3, -3), Vector2(3, -3), Vector2(3, 3), Vector2(-3, 3)]
-	var cor_faisca := Color(Paleta.PORTAL_NUCLEO, (0.9 if quadro % 2 == 0 else 0.5) * opacidade)
-	for deslocamento: Vector2 in faiscas:
-		draw_rect(Rect2(centro + deslocamento, Vector2.ONE), cor_faisca)
+	var distancia_raio := 5.0 if estado == Estado.NO_LUGAR else 4.0
+	var direcoes := [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)] if quadro < 2 \
+		else [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+	if quadro >= 2:
+		distancia_raio -= 1.0  # diagonal: encosta 1 px para ficar com o mesmo alcance visual
+	var cor_faisca := Color(Paleta.PORTAL_NUCLEO if quadro % 2 == 0 else cor, opacidade)
+	for direcao: Vector2 in direcoes:
+		draw_rect(Rect2(centro + direcao * distancia_raio, Vector2.ONE), cor_faisca)
+		draw_rect(Rect2(centro + direcao * (distancia_raio + 1.0), Vector2.ONE), Color(cor, 0.7 * opacidade))

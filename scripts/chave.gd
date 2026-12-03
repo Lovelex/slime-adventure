@@ -25,6 +25,8 @@ const VELOCIDADE_VOLTA := 260.0
 const VELOCIDADE_ATE_FECHADURA := 160.0  ## px/s médios do voo até a fechadura
 const DURACAO_GIRO := 0.4
 
+const RAIO_AURA := 9  ## raio (px) do anel da aura em volta da chave parada
+
 var estado := Estado.NO_LUGAR
 var _tempo := 0.0
 var _tempo_giro := 0.0
@@ -110,6 +112,8 @@ func _draw() -> void:
 	var origem := ajuste_grade + Vector2(0.0, flutuar)
 	# Girando na fechadura: na segunda metade do giro a chave fica de pé (90°, sem sair da grade)
 	var de_pe := estado == Estado.GIRANDO and _tempo_giro > DURACAO_GIRO * 0.5
+	if estado == Estado.NO_LUGAR:
+		_desenhar_aura(ajuste_grade)
 	for linha in DESENHO.size():
 		var texto_linha: String = DESENHO[linha]
 		for coluna in texto_linha.length():
@@ -133,3 +137,24 @@ func _draw() -> void:
 		if brilho < 6:
 			var x_brilho := (brilho - 1) * (-1 if _espelhada else 1)
 			draw_rect(Rect2(origem + Vector2(x_brilho, -1), Vector2.ONE), Paleta.PORTAL_NUCLEO)
+
+
+## Aura circular em pixel art enquanto a chave espera ser pega: disco dourado bem suave, anel
+## tracejado que gira devagar e "respira" 1 px, e 3 brilhos dando a volta.
+func _desenhar_aura(centro: Vector2) -> void:
+	var raio := RAIO_AURA + (1 if int(_tempo * 2.0) % 2 == 0 else 0)
+	var passo_giro := int(_tempo * 4.0)
+	for y in range(-raio - 1, raio + 2):
+		for x in range(-raio - 1, raio + 2):
+			var distancia := Vector2(x, y).length()
+			if distancia < raio - 0.5:
+				draw_rect(Rect2(centro + Vector2(x, y), Vector2.ONE), Color(Paleta.OURO_LUZ, 0.14))
+			elif distancia < raio + 0.5:
+				# Tracejado de 12 traços iguais que andam com o tempo (parece girar)
+				var setor := int((atan2(y, x) + PI) / TAU * 24.0)
+				if (setor + passo_giro) % 2 == 0:
+					draw_rect(Rect2(centro + Vector2(x, y), Vector2.ONE), Color(Paleta.OURO_LUZ, 0.85))
+	for indice in 3:
+		var angulo := _tempo * 1.6 + float(indice) * TAU / 3.0
+		var ponto := (Vector2(cos(angulo), sin(angulo)) * float(raio)).round()
+		draw_rect(Rect2(centro + ponto, Vector2.ONE), Paleta.PORTAL_NUCLEO)

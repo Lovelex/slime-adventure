@@ -6,7 +6,7 @@ extends RefCounted
 enum Pagina { PRINCIPAL, CONTROLES }
 
 const RETANGULO_PRINCIPAL := Rect2(92, 34, 296, 198)
-const RETANGULO_CONTROLES := Rect2(64, 24, 352, 214)
+const RETANGULO_CONTROLES := Rect2(64, 18, 352, 226)
 
 var aberto := false
 var pagina := Pagina.PRINCIPAL
@@ -253,9 +253,9 @@ func _retangulo_linha_controles(indice: int, quantidade_acoes: int) -> Rect2:
 	var caixa := RETANGULO_CONTROLES
 	var y_base := caixa.position.y + 48.0
 	if indice < quantidade_acoes:
-		return Rect2(caixa.position.x + 12.0, y_base + indice * 24.0, caixa.size.x - 24.0, 21.0)
+		return Rect2(caixa.position.x + 12.0, y_base + indice * 21.0, caixa.size.x - 24.0, 19.0)
 	var indice_rodape := indice - quantidade_acoes
-	return Rect2(caixa.position.x + 12.0, y_base + quantidade_acoes * 24.0 + 10.0 + indice_rodape * 24.0, caixa.size.x - 24.0, 21.0)
+	return Rect2(caixa.position.x + 12.0, y_base + quantidade_acoes * 21.0 + 10.0 + indice_rodape * 21.0, caixa.size.x - 24.0, 19.0)
 
 
 func desenhar(item: CanvasItem, jogo: Node) -> void:
@@ -331,9 +331,9 @@ func _desenhar_principal(item: CanvasItem, jogo: Node) -> void:
 				)
 
 	EstiloInterface.desenhar_rodape(item, [
-		["< >", item.tr("AJUSTAR")],
-		["ENTER", item.tr("OK")],
-		["ESC", item.tr("VOLTAR")],
+		[EstiloInterface.rotulo_dica(item, "ajustar"), item.tr("AJUSTAR")],
+		[EstiloInterface.rotulo_dica(item, "confirmar"), item.tr("OK")],
+		[EstiloInterface.rotulo_dica(item, "voltar"), item.tr("VOLTAR")],
 	])
 
 
@@ -363,7 +363,7 @@ func _desenhar_controles(item: CanvasItem, jogo: Node) -> void:
 		var retangulo := _retangulo_linha_controles(indice, quantidade_acoes)
 		EstiloInterface.desenhar_linha_opcao(item, retangulo, selecionada, capturando_esta)
 
-		var y_texto := retangulo.position.y + 7.0
+		var y_texto := retangulo.position.y + 6.0
 		FontePixel.desenhar(item, rotulo_acao, Vector2(retangulo.position.x + 8.0, y_texto), Paleta.INTERFACE_TEXTO if selecionada else Paleta.INTERFACE_TEXTO_SUAVE)
 
 		if capturando_esta:
@@ -382,8 +382,8 @@ func _desenhar_controles(item: CanvasItem, jogo: Node) -> void:
 			var texto_controle: String = jogo.rotulo_controle_acao(nome_acao)
 			var largura_tecla := maxf(34.0, float(FontePixel.largura_linha(texto_tecla)) + 8.0)
 			var largura_controle := maxf(34.0, float(FontePixel.largura_linha(texto_controle)) + 8.0)
-			EstiloInterface.desenhar_tecla(item, texto_tecla, Vector2(caixa.position.x + 214.0 - largura_tecla * 0.5, retangulo.position.y + 4.0), 34.0, selecionada, false)
-			EstiloInterface.desenhar_tecla(item, texto_controle, Vector2(caixa.position.x + 294.0 - largura_controle * 0.5, retangulo.position.y + 4.0), 34.0, selecionada, true)
+			EstiloInterface.desenhar_tecla(item, texto_tecla, Vector2(caixa.position.x + 214.0 - largura_tecla * 0.5, retangulo.position.y + 3.0), 34.0, selecionada, false)
+			EstiloInterface.desenhar_tecla(item, texto_controle, Vector2(caixa.position.x + 294.0 - largura_controle * 0.5, retangulo.position.y + 3.0), 34.0, selecionada, true)
 
 	# Divisor + Restaurar padrão + Voltar
 	var linha_restaurar := _retangulo_linha_controles(quantidade_acoes, quantidade_acoes)
@@ -391,19 +391,19 @@ func _desenhar_controles(item: CanvasItem, jogo: Node) -> void:
 
 	var restaurar_selecionado := _selecao == quantidade_acoes
 	EstiloInterface.desenhar_linha_opcao(item, linha_restaurar, restaurar_selecionado)
-	EstiloInterface.desenhar_icone(item, "restaurar", Vector2(linha_restaurar.position.x + 8.0, linha_restaurar.position.y + 7.0), Paleta.OURO_LUZ if restaurar_selecionado else Paleta.INTERFACE_TEXTO_APAGADO)
-	FontePixel.desenhar(item, item.tr("RESTAURAR PADRÃO"), Vector2(linha_restaurar.position.x + 20.0, linha_restaurar.position.y + 7.0), Paleta.INTERFACE_TEXTO if restaurar_selecionado else Paleta.INTERFACE_TEXTO_SUAVE)
+	EstiloInterface.desenhar_icone(item, "restaurar", Vector2(linha_restaurar.position.x + 8.0, linha_restaurar.position.y + 6.0), Paleta.OURO_LUZ if restaurar_selecionado else Paleta.INTERFACE_TEXTO_APAGADO)
+	FontePixel.desenhar(item, item.tr("RESTAURAR PADRÃO"), Vector2(linha_restaurar.position.x + 20.0, linha_restaurar.position.y + 6.0), Paleta.INTERFACE_TEXTO if restaurar_selecionado else Paleta.INTERFACE_TEXTO_SUAVE)
 
 	var linha_voltar := _retangulo_linha_controles(quantidade_acoes + 1, quantidade_acoes)
 	var voltar_selecionado := _selecao == quantidade_acoes + 1
 	EstiloInterface.desenhar_linha_opcao(item, linha_voltar, voltar_selecionado)
-	EstiloInterface.desenhar_icone(item, "voltar", Vector2(linha_voltar.position.x + 8.0, linha_voltar.position.y + 7.0), Paleta.SLIME_LUZ if voltar_selecionado else Paleta.INTERFACE_TEXTO_APAGADO)
-	FontePixel.desenhar(item, item.tr("VOLTAR"), Vector2(linha_voltar.position.x + 20.0, linha_voltar.position.y + 7.0), Paleta.INTERFACE_TEXTO if voltar_selecionado else Paleta.INTERFACE_TEXTO_SUAVE)
+	EstiloInterface.desenhar_icone(item, "voltar", Vector2(linha_voltar.position.x + 8.0, linha_voltar.position.y + 6.0), Paleta.SLIME_LUZ if voltar_selecionado else Paleta.INTERFACE_TEXTO_APAGADO)
+	FontePixel.desenhar(item, item.tr("VOLTAR"), Vector2(linha_voltar.position.x + 20.0, linha_voltar.position.y + 6.0), Paleta.INTERFACE_TEXTO if voltar_selecionado else Paleta.INTERFACE_TEXTO_SUAVE)
 
 	# Nota discreta de movimento na base do painel
 	FontePixel.desenhar(
 		item,
-		item.tr("MOVER: SETAS / WASD / D-PAD"),
+		item.tr("MOVER") + ": " + EstiloInterface.rotulo_dica(item, "mover"),
 		Vector2(caixa.position.x, caixa.end.y - 12.0),
 		Paleta.INTERFACE_TEXTO_APAGADO,
 		1,
@@ -412,11 +412,11 @@ func _desenhar_controles(item: CanvasItem, jogo: Node) -> void:
 	)
 
 	if _esperando_entrada:
-		EstiloInterface.desenhar_rodape(item, [["ESC", item.tr("CANCELAR")]])
+		EstiloInterface.desenhar_rodape(item, [[EstiloInterface.rotulo_dica(item, "cancelar_captura"), item.tr("CANCELAR")]])
 	else:
 		EstiloInterface.desenhar_rodape(item, [
-			["ENTER", item.tr("TROCAR")],
-			["ESC", item.tr("VOLTAR")],
+			[EstiloInterface.rotulo_dica(item, "confirmar"), item.tr("TROCAR")],
+			[EstiloInterface.rotulo_dica(item, "voltar"), item.tr("VOLTAR")],
 		])
 
 

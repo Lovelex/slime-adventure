@@ -19,11 +19,14 @@ const VIZINHOS := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1,
 @export var nome_fase := ""
 @export_group("Medalhas (tempo da run, em segundos)")
 @export var tempo_ouro := 1.5
-@export var tempo_prata := 2.5
-@export var tempo_bronze := 4.0  ## acima disso é cobre: chega, mas não passa de fase
+@export var tempo_prata := 2.5  ## acima disso é bronze: chega, mas não passa de fase
+## Segundos a mais em todos os tempos enquanto a slime carrega o Pixel Perdido (o custo do desvio
+## até ele). O pixel só fica com ouro: estourou o ouro + bônus, ele larga a slime e volta pro lugar.
+@export var bonus_pixel := 2.0
 
-enum Medalha { OURO, PRATA, BRONZE, COBRE }
-const NOMES_MEDALHA := ["OURO", "PRATA", "BRONZE", "COBRE"]
+enum Medalha { OURO, PRATA, BRONZE }
+const NOMES_MEDALHA := ["OURO", "PRATA", "BRONZE"]
+const MEDALHA_PARA_PASSAR := Medalha.PRATA  ## prata ou melhor passa de fase; bronze recomeça
 
 @onready var terreno: TileMapLayer = $Terreno
 @onready var inicio: Marker2D = $Inicio
@@ -41,6 +44,11 @@ var _posicao_retorno := Vector2.INF  # pixel voltando ao início entre runs (INF
 var _trocando := false
 var _tremor := 0.0
 var _look_ahead := Vector2.ZERO
+## Olhar o mapa (Q / R3 + direções, ou analógico direito): quanto a câmera saiu de perto da slime.
+## Olhando, a câmera pode ir por todos os enquadramentos da fase; soltando, volta suave para a slime.
+var _deslocamento_olhar := Vector2.ZERO
+const VELOCIDADE_OLHAR := 240.0  ## px/s que a câmera anda olhando o mapa
+const SUAVIDADE_VOLTA_OLHAR := 6.0  ## quanto maior, mais rápido a câmera volta para a slime
 const ZOOM_NORMAL := 1.02  ## câmera 2% mais perto que o padrão
 const ZOOM_CORRENDO := 1.0  ## correndo, afasta 2% para ver mais à frente
 ## Enquadramentos (zonas de câmera): retângulos ReferenceRect filhos da fase. A câmera fica presa no
@@ -54,6 +62,7 @@ const VELOCIDADE_TROCA_ENQUADRAMENTO := 6.0
 ## Pixel Perdido (colecionável): está seguindo a slime nesta run? Só fica salvo se ela chegar à bandeira.
 var pixel_perdido: PixelPerdido
 var pixel_na_run := false
+var pixel_escapou_na_run := false  # passou do ouro com ele: nesta run não pega mais
 const MASSA_PIXEL_PERDIDO := 20.0  ## massa que o Pixel Perdido devolve ao ser pego
 const DISTANCIA_LUPA_PIXEL := 64.0  ## perto assim do Pixel Perdido, a lupa mostra ele
 
@@ -68,6 +77,10 @@ var blocos_chave: Array[BlocoChave] = []
 var _celulas_trancadas := {}  # Vector2i -> true: células ocupadas por blocos ainda trancados
 const CENA_BLOCO_CHAVE := preload("res://cenas/bloco_chave.tscn")
 const INTERVALO_ABERTURA_BLOCOS := 0.08  ## segundos entre um bloco e o próximo abrindo em cascata
+
+## Paredes Falsas: a camada ParedeFalsa vira um ParedeFalsa por trecho conectado; a slime entrando
+## num trecho deixa ele oco (revelado) até a fase ser recarregada
+var paredes_falsas: Array[ParedeFalsa] = []
 
 
 func _ready() -> void:
@@ -98,6 +111,7 @@ func _ready() -> void:
 	if bandeira:
 		bandeira.body_entered.connect(_chegou)
 	_criar_blocos_da_camada()
+	_criar_paredes_falsas()
 	for filho in get_children():
 		if filho is Chave and chave == null:
 			chave = filho
@@ -124,21 +138,58 @@ func _process(delta: float) -> void:
 		_atualizar_enquadramento(_posicao_retorno, delta)
 		camera.global_position = (_posicao_retorno + Vector2(0.0, -16.0)).round()
 	elif slime and is_instance_valid(slime):
-		_atualizar_enquadramento(slime.global_position, delta)
 		var alvo_olhar_adiante := Vector2(slime.olhar * 44.0, -16.0)
 		if slime.estado == Slime.Estado.PORTAL:
 			alvo_olhar_adiante = slime._direcao_portal * 52.0 + Vector2(0.0, -12.0)
 		_look_ahead = _look_ahead.lerp(alvo_olhar_adiante, minf(1.0, delta * 4.5))
-		camera.global_position = (slime.global_position + _look_ahead).round()
+		var centro_normal := slime.global_position + _look_ahead
+		var olhando := _atualizar_olhar(centro_normal, delta)
+		_atualizar_enquadramento(slime.global_position, delta, olhando)
+		if olhando:
+			# Parte de onde a tela realmente está (o centro normal pode estar além da borda do mapa)
+			centro_normal = _limitar_ao_mapa(centro_normal)
+		camera.global_position = (centro_normal + _deslocamento_olhar).round()
 		# Zoom suave: perto andando/parada, afasta correndo
 		var alvo_zoom := ZOOM_CORRENDO if slime.correndo_rapido() else ZOOM_NORMAL
 		var zoom_atual := move_toward(camera.zoom.x, alvo_zoom, delta * 0.05)  # ~0,4 s para ir e voltar
 		camera.zoom = Vector2(zoom_atual, zoom_atual)
 		_atualizar_preview_portal()
+		_verificar_paredes_falsas()
+	_verificar_ouro_do_pixel()
 	_tremor = maxf(_tremor - delta, 0.0)
 	camera.offset = Vector2(randi_range(-1, 1), randi_range(-1, 1)) * (2.0 if _tremor > 0.0 else 0.0)
 	if Input.is_action_just_pressed("reiniciar_run") and not _trocando:
 		reiniciar_run()
+
+
+## Move (ou devolve) a câmera do Olhar o mapa. Retorna se a câmera está longe da slime por causa dele.
+func _atualizar_olhar(centro_normal: Vector2, delta: float) -> bool:
+	var jogo := get_node_or_null("/root/Jogo")
+	var vetor: Vector2 = jogo.vetor_olhar() if jogo else Vector2.ZERO
+	if vetor != Vector2.ZERO:
+		_deslocamento_olhar += vetor * VELOCIDADE_OLHAR * delta
+		# Não deixa o deslocamento passar do mapa: o centro da tela fica dentro da área de todas as zonas
+		var base := _limitar_ao_mapa(centro_normal)
+		_deslocamento_olhar = _limitar_ao_mapa(base + _deslocamento_olhar) - base
+	elif not Input.is_action_pressed("olhar"):
+		_deslocamento_olhar = _deslocamento_olhar.lerp(Vector2.ZERO, minf(1.0, delta * SUAVIDADE_VOLTA_OLHAR))
+		if _deslocamento_olhar.length() < 0.5:
+			_deslocamento_olhar = Vector2.ZERO
+	return _deslocamento_olhar != Vector2.ZERO
+
+
+## Centro de tela mais perto de `centro` que não mostra nada fora da área de todos os enquadramentos
+func _limitar_ao_mapa(centro: Vector2) -> Vector2:
+	var area := limites_da_camera(_area_de_todos_enquadramentos())
+	var meia_tela := Vector2(TELA) / camera.zoom * 0.5
+	return centro.clamp(area.position + meia_tela, (area.end - meia_tela).max(area.position + meia_tela))
+
+
+func _area_de_todos_enquadramentos() -> Rect2:
+	var area := _enquadramentos[0]
+	for enquadramento in _enquadramentos:
+		area = area.merge(enquadramento)
+	return area
 
 
 func _atualizar_preview_portal() -> void:
@@ -218,11 +269,12 @@ func _enquadramento_em(posicao: Vector2) -> Variant:
 	return null
 
 
-func _atualizar_enquadramento(posicao: Vector2, delta: float) -> void:
+func _atualizar_enquadramento(posicao: Vector2, delta: float, olhando_mapa := false) -> void:
 	var encontrado: Variant = _enquadramento_em(posicao)
 	if encontrado != null:
 		_enquadramento_atual = encontrado
-	var alvo := limites_da_camera(_enquadramento_atual)
+	# Olhando o mapa, a câmera solta da zona atual e pode ver a fase inteira
+	var alvo := limites_da_camera(_area_de_todos_enquadramentos() if olhando_mapa else _enquadramento_atual)
 	var peso := minf(1.0, delta * VELOCIDADE_TROCA_ENQUADRAMENTO)
 	_limites_camera = Rect2(
 		_limites_camera.position.lerp(alvo.position, peso),
@@ -473,6 +525,7 @@ func registrar_saida_portal(posicao: Vector2, direcao: Vector2) -> void:
 # --- Ciclo das 3 runs --------------------------------------------------------
 
 func _nova_slime() -> void:
+	_deslocamento_olhar = Vector2.ZERO
 	slime = Slime.new()
 	slime.fase = self
 	slime.global_position = inicio.global_position
@@ -483,6 +536,7 @@ func _nova_slime() -> void:
 	tocou_rastro_antigo = false
 	# Run nova: o Pixel Perdido que não foi levado até a bandeira já voltou (ou volta agora) para o lugar
 	pixel_na_run = false
+	pixel_escapou_na_run = false
 	if pixel_perdido and not pixel_perdido.esta_no_lugar() and pixel_perdido.estado != PixelPerdido.Estado.VOLTANDO:
 		pixel_perdido.voltar(true)
 	# A chave também volta e os blocos trancam de novo: toda run refaz a rota até a chave
@@ -524,12 +578,15 @@ func _fim_da_run(motivo: String) -> void:
 		# Acabaram as 3 runs: fase limpa na hora, como antes
 		_limpar()
 	else:
-		# Ainda tem run: avisa quantas vidas sobram e o último pixel volta voando até o início
-		var restantes := RUNS - run + 1
-		if restantes == 1:
+		# Ainda tem run: avisa quantas vidas extras sobram (igual à pílula do HUD, sem contar a slime
+		# que vai nascer) e o último pixel volta voando até o início
+		var vidas_extras := RUNS - run
+		if vidas_extras == 0:
 			hud.mostrar_aviso("ÚLTIMA CHANCE!", 0, 1.8)
+		elif vidas_extras == 1:
+			hud.mostrar_aviso("1 VIDA RESTANTE", 1, 1.8)
 		else:
-			hud.mostrar_aviso("%d VIDAS RESTANTES", restantes, 1.8)
+			hud.mostrar_aviso("%d VIDAS RESTANTES", vidas_extras, 1.8)
 		await _animar_retorno(posicao_morte)
 		if not is_inside_tree() or not _trocando:
 			return
@@ -588,17 +645,19 @@ func medalha_atual() -> int:
 
 
 func medalha_para(tempo: float) -> int:
-	if tempo <= tempo_ouro:
-		return Medalha.OURO
-	if tempo <= tempo_prata:
-		return Medalha.PRATA
-	if tempo <= tempo_bronze:
-		return Medalha.BRONZE
-	return Medalha.COBRE
+	for medalha in [Medalha.OURO, Medalha.PRATA]:
+		if tempo <= limite_medalha(medalha):
+			return medalha
+	return Medalha.BRONZE
 
 
+## Tempo máximo da medalha nesta run (com o bônus do Pixel Perdido se a slime está com ele)
 func limite_medalha(medalha: int) -> float:
-	return [tempo_ouro, tempo_prata, tempo_bronze, INF][medalha]
+	if medalha >= Medalha.BRONZE:
+		return INF
+	# O bônus paga o desvio até o pixel: vale desde que pegou, mesmo se ele escapou depois
+	var bonus := bonus_pixel if (pixel_na_run or pixel_escapou_na_run) else 0.0
+	return [tempo_ouro, tempo_prata][medalha] + bonus
 
 
 static func cores_medalha(medalha: int) -> Array[Color]:
@@ -609,7 +668,7 @@ static func cores_medalha(medalha: int) -> Array[Color]:
 			return [Paleta.PRATA_LUZ, Paleta.PRATA_ESCURA]
 		Medalha.BRONZE:
 			return [Paleta.BRONZE_LUZ, Paleta.BRONZE_ESCURO]
-	return [Paleta.COBRE_LUZ, Paleta.COBRE_ESCURO]
+	return [Paleta.OURO_LUZ, Paleta.OURO_ESCURO]
 
 
 func reiniciar_run() -> void:
@@ -646,7 +705,7 @@ func _chegou(corpo: Node) -> void:
 	var origem_pixel_na_tela := Vector2.ZERO
 	if pixel_perdido:
 		estado_pixel = "ja_tinha" if pixel_perdido.ja_achado else "vazio"
-		if pixel_na_run:
+		if pixel_na_run and medalha == Medalha.OURO:
 			estado_pixel = "novo"
 			origem_pixel_na_tela = get_viewport().get_canvas_transform() * pixel_perdido.global_position
 			pixel_perdido.coletar()
@@ -654,13 +713,35 @@ func _chegou(corpo: Node) -> void:
 			var jogo := get_node_or_null("/root/Jogo")
 			if jogo:
 				jogo.marcar_pixel_perdido(scene_file_path)
+		elif pixel_na_run:
+			pixel_perdido.voltar()  # chegou com ele, mas fora do ouro (no mesmo quadro em que estourou)
 	_verificar_conquistas(medalha)
-	# Tela de conclusão: o jogador escolhe avançar ou repetir (cobre só deixa repetir)
+	# Melhor tempo da fase (só de quem passou), separado com e sem o Pixel Dourado
+	var jogo_tempos := get_node_or_null("/root/Jogo")
+	if jogo_tempos and medalha <= MEDALHA_PARA_PASSAR:
+		jogo_tempos.marcar_tempo(scene_file_path, tempo_run, estado_pixel == "novo")
+	# Tela de conclusão: o jogador escolhe avançar ou repetir (bronze só deixa repetir)
 	hud.mostrar_resultado(medalha, tempo_run, estado_pixel, origem_pixel_na_tela)
 
 
+## O Pixel Perdido só fica com ouro: estourou o tempo do ouro (já com o bônus), ele larga a slime e
+## volta para o lugar; nesta run não dá para pegar de novo
+func _verificar_ouro_do_pixel() -> void:
+	if not pixel_na_run or _trocando or not is_instance_valid(slime) or slime.estado == Slime.Estado.MORTO:
+		return
+	if tempo_run <= limite_medalha(Medalha.OURO):
+		return
+	pixel_na_run = false
+	pixel_escapou_na_run = true
+	pixel_perdido.voltar()
+	efeitos.estouro_portal(pixel_perdido.global_position, Vector2.UP, 6)
+	var jogo := get_node_or_null("/root/Jogo")
+	if jogo:
+		jogo.vibrar(0.2, 0.1, 0.12)
+
+
 func _pegou_pixel_perdido(corpo: Node) -> void:
-	if corpo != slime or pixel_na_run or slime.estado == Slime.Estado.MORTO:
+	if corpo != slime or pixel_na_run or pixel_escapou_na_run or slime.estado == Slime.Estado.MORTO:
 		return
 	pixel_na_run = true
 	slime.massa = minf(slime.massa_maxima, slime.massa + MASSA_PIXEL_PERDIDO)
@@ -678,7 +759,7 @@ func _verificar_conquistas(medalha: int) -> void:
 	var jogo := get_node_or_null("/root/Jogo")
 	if not jogo:
 		return
-	var passou := medalha <= Medalha.BRONZE  # "vencer" = chegar com medalha que deixa passar de fase
+	var passou := medalha <= MEDALHA_PARA_PASSAR  # "vencer" = chegar com medalha que deixa passar de fase
 	if slime.e_ultimo_pixel():
 		jogo.desbloquear("por_um_pixel")
 	if passou:
@@ -690,8 +771,8 @@ func _verificar_conquistas(medalha: int) -> void:
 			jogo.desbloquear("sem_gosma_gratis")
 		if not blocos_chave.is_empty() and blocos_chave.all(func(bloco: BlocoChave) -> bool: return bloco.trancado()):
 			jogo.desbloquear("quem_precisa_de_chave")
+	jogo.marcar_medalha(scene_file_path, medalha)
 	if medalha == Medalha.OURO:
-		jogo.marcar_ouro(scene_file_path)
 		jogo.desbloquear("ouro_puro")
 		if jogo.contar_ouros() >= jogo.fases.size():
 			jogo.desbloquear("perfeccionista")
@@ -758,10 +839,80 @@ func trancada(celula: Vector2i) -> bool:
 	return _celulas_trancadas.has(celula)
 
 
+## Divide a camada ParedeFalsa em trechos conectados (4 vizinhos), cada um numa ParedeFalsa própria
+func _criar_paredes_falsas() -> void:
+	var camada := get_node_or_null("ParedeFalsa") as TileMapLayer
+	if not camada:
+		return
+	camada.visible = false
+	camada.collision_enabled = false
+	var sobrando := {}
+	for celula in camada.get_used_cells():
+		sobrando[celula] = true
+	while not sobrando.is_empty():
+		var inicio_trecho: Vector2i = sobrando.keys()[0]
+		var parede := ParedeFalsa.new()
+		parede.name = "ParedeFalsaTrecho"
+		parede.tile_set = camada.tile_set
+		parede.position = camada.position
+		var pendentes: Array[Vector2i] = [inicio_trecho]
+		sobrando.erase(inicio_trecho)
+		while not pendentes.is_empty():
+			var celula: Vector2i = pendentes.pop_back()
+			parede.set_cell(celula, camada.get_cell_source_id(celula), camada.get_cell_atlas_coords(celula), camada.get_cell_alternative_tile(celula))
+			for vizinho in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if sobrando.has(celula + vizinho):
+					sobrando.erase(celula + vizinho)
+					pendentes.append(celula + vizinho)
+		add_child(parede)
+		parede.foi_revelada.connect(_parede_falsa_revelada)
+		paredes_falsas.append(parede)
+	terreno.redesenhar()
+
+
+## A slime entrou num trecho de parede falsa ainda fechado: revela
+func _verificar_paredes_falsas() -> void:
+	if paredes_falsas.is_empty():
+		return
+	var retangulo_slime := slime.retangulo()
+	var celulas_da_slime := [
+		_celula_de(retangulo_slime.position), _celula_de(retangulo_slime.end - Vector2.ONE),
+		_celula_de(Vector2(retangulo_slime.end.x - 1.0, retangulo_slime.position.y)),
+		_celula_de(Vector2(retangulo_slime.position.x, retangulo_slime.end.y - 1.0)),
+	]
+	for parede in paredes_falsas:
+		if parede.revelada:
+			continue
+		for celula: Vector2i in celulas_da_slime:
+			if parede.contem(celula):
+				parede.revelar()
+				break
+
+
+func _parede_falsa_revelada() -> void:
+	# A terra em volta e os outros trechos redesenham as bordas sem a parede revelada
+	terreno.redesenhar()
+	for parede in paredes_falsas:
+		parede.redesenhar()
+	var jogo := get_node_or_null("/root/Jogo")
+	if jogo:
+		jogo.vibrar(0.15, 0.2, 0.06)
+
+
+## Célula escondida atrás de uma parede falsa ainda fechada
+func escondida(celula: Vector2i) -> bool:
+	for parede in paredes_falsas:
+		if not parede.revelada and parede.contem(celula):
+			return true
+	return false
+
+
 ## Posição do Pixel Perdido se a slime está perto dele (para a lupa); INF se não
 func pixel_perdido_perto() -> Vector2:
 	if not pixel_perdido or not pixel_perdido.esta_no_lugar() or not is_instance_valid(slime):
 		return Vector2.INF
+	if escondida(_celula_de(pixel_perdido.global_position)):
+		return Vector2.INF  # a lupa não entrega o segredo atrás da parede falsa
 	if slime.global_position.distance_to(pixel_perdido.global_position) > DISTANCIA_LUPA_PIXEL:
 		return Vector2.INF
 	return pixel_perdido.global_position
@@ -773,8 +924,8 @@ func escolher_fim(acao: String) -> void:
 		"proxima":
 			get_node("/root/Jogo").proxima_fase()
 		"run":
-			# Igual ao Select: a slime que chegou "morre", gasta a run e volta com a vida que sobrar
-			# (na última vida, a fase recomeça limpa)
+			# REINICIAR ÚLTIMO PONTO, igual ao Select: a slime que chegou "morre", gasta a run e volta com
+			# a vida que sobrar (a placa desabilita a opção na última vida)
 			_trocando = false
 			if is_instance_valid(slime):
 				slime.morrer("reinicio")

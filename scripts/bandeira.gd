@@ -1,6 +1,6 @@
 extends Area2D
 ## Bandeira / marco de madeira da chegada. A flâmula tem a cor da medalha que o jogador
-## ainda consegue (ouro -> prata -> bronze -> cobre) conforme o tempo da run passa (volta a ouro a cada run).
+## ainda consegue (ouro -> prata -> bronze) conforme o tempo da run passa (volta a ouro a cada run).
 ## A origem (0, 0) é o pé do mastro: basta encostar no chão da célula no editor.
 
 var _tempo := 0.0

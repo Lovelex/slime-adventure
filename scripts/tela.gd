@@ -8,6 +8,7 @@ extends Node2D
 @export var fase_seguinte := 0
 @export var mostrar_pixels_perdidos := false  ## verdadeiro na tela final (cenas/fim.tscn)
 
+const BOTOES_INICIO := 3  ## Começar (abre a lista de fases), Conquistas, Opções
 const ACOES_NAVEGACAO := ["cima", "baixo", "esquerda", "direita", "confirmar", "voltar_menu"]
 
 var _tempo := 0.0
@@ -19,6 +20,7 @@ var _segurando := {}
 
 var _painel_opcoes := PainelOpcoes.new()
 var _painel_conquistas := PainelConquistas.new()
+var _painel_fases := PainelFases.new()
 
 var _pixels_perdidos := Vector2i.ZERO
 var _conquistas_contagem := Vector2i.ZERO
@@ -81,6 +83,10 @@ func _input(evento: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		return
+	if _painel_fases.aberto:
+		if _painel_fases.tratar_mouse(evento, jogo):
+			get_viewport().set_input_as_handled()
+		return
 	if evento is InputEventMouseMotion:
 		var indice_alvo := _indice_botao_sob_mouse(evento.position)
 		if indice_alvo >= 0 and indice_alvo != _selecao:
@@ -99,6 +105,7 @@ func _process(delta: float) -> void:
 	_tempo += delta
 	_painel_opcoes.atualizar(delta)
 	_painel_conquistas.atualizar(delta)
+	_painel_fases.atualizar(delta)
 
 	for acao: String in ACOES_NAVEGACAO:
 		var agora := Input.is_action_pressed(acao)
@@ -120,6 +127,8 @@ func _process(delta: float) -> void:
 	elif _painel_conquistas.aberto:
 		if _painel_conquistas.processar_comandos(comandos, jogo):
 			_atualizar_resumo()
+	elif _painel_fases.aberto:
+		_painel_fases.processar_comandos(comandos, jogo)
 	else:
 		_processar_menu_principal(comandos, jogo)
 
@@ -140,11 +149,11 @@ func _processar_menu_principal(comandos: Dictionary, jogo: Node) -> void:
 			_executar_opcao_menu()
 	else:
 		if comandos["cima"]:
-			_selecao = posmod(_selecao - 1, 3)
+			_selecao = posmod(_selecao - 1, BOTOES_INICIO)
 			if jogo and jogo.som_interface:
 				jogo.som_interface.tocar_mover()
 		elif comandos["baixo"]:
-			_selecao = posmod(_selecao + 1, 3)
+			_selecao = posmod(_selecao + 1, BOTOES_INICIO)
 			if jogo and jogo.som_interface:
 				jogo.som_interface.tocar_mover()
 		elif comandos["confirmar"]:
@@ -174,7 +183,7 @@ func _executar_opcao_menu() -> void:
 			0:
 				if jogo.som_interface:
 					jogo.som_interface.tocar_confirmar()
-				jogo.ir_para(fase_seguinte)
+				_painel_fases.abrir(jogo)
 			1:
 				if jogo.som_interface:
 					jogo.som_interface.tocar_confirmar()
@@ -194,7 +203,7 @@ func _retangulo_botao_fim(indice: int) -> Rect2:
 
 
 func _indice_botao_sob_mouse(posicao: Vector2) -> int:
-	for indice in 3:
+	for indice in (3 if mostrar_pixels_perdidos else BOTOES_INICIO):
 		var retangulo := _retangulo_botao_fim(indice) if mostrar_pixels_perdidos else _retangulo_botao_inicio(indice)
 		if retangulo.has_point(posicao):
 			return indice
@@ -212,6 +221,8 @@ func _draw() -> void:
 	var jogo := get_node_or_null("/root/Jogo")
 	if _painel_conquistas.aberto:
 		_painel_conquistas.desenhar(self)
+	elif _painel_fases.aberto:
+		_painel_fases.desenhar(self)
 	elif _painel_opcoes.aberto:
 		_painel_opcoes.desenhar(self, jogo)
 
@@ -267,21 +278,25 @@ func _desenhar_cenario_calmo() -> void:
 	var y_brilho := _altura_chao(x_brilho)
 	draw_rect(Rect2(x_brilho, y_brilho - 1, 5, 1), Paleta.SLIME_BRILHO)
 
-	# Slime animada descansando na colina à direita
+	# Slime parada na colina à direita: mesmo idle do jogo (Slime._pose_corpo e Slime._draw),
+	# tamanho cheio, olhando para a direita (para onde andou deixando o rastro)
 	if _textura_slime and _textura_olhos:
-		var pose: int = [0, 1, 2, 3][int(_tempo * 3.0) % 4]
+		var respirando := fmod(_tempo, 1.35) > 0.72
+		var pose: int = Slime.Pose.IDLE_2 if respirando else Slime.Pose.IDLE_1
+		var estagio_cheio := Slime.ESTAGIOS_TOTAL - 1
 		draw_texture_rect_region(
 			_textura_slime,
-			Rect2(x_slime - 14, y_slime_chao - 25, 28, 28),
-			Rect2(pose * 28, 8 * 28, 28, 28)
+			Rect2(x_slime - 14, y_slime_chao - 25, Slime.CELULA_SPRITE, Slime.CELULA_SPRITE),
+			Rect2(pose * Slime.CELULA_SPRITE, estagio_cheio * Slime.CELULA_SPRITE, Slime.CELULA_SPRITE, Slime.CELULA_SPRITE)
 		)
-		var piscando := fmod(_tempo, 3.4) > 3.26
+		# Olhos como no jogo: centro 3 px acima do centro do corpo (6 px acima do chão), 1 px para a frente,
+		# descendo 1 px junto na pose IDLE_2
+		var piscando := fmod(_tempo, 3.4) > 3.29
 		var indice_olho := 1 if piscando else (4 if mostrar_pixels_perdidos else 0)
-		var deslocamento_y_olhos := 1 if pose == 1 else (-1 if pose == 3 else 0)
-		var deslocamento_x_olhos := -1 if not mostrar_pixels_perdidos else 0
+		var centro_olhos := Vector2(x_slime + 1, y_slime_chao - 9 + (1 if respirando else 0))
 		draw_texture_rect_region(
 			_textura_olhos,
-			Rect2(x_slime - 8 + deslocamento_x_olhos, y_slime_chao - 13 + deslocamento_y_olhos, 16, 10),
+			Rect2(centro_olhos - Vector2(8, 5), Vector2(16, 10)),
 			Rect2(indice_olho * 16, 0, 16, 10)
 		)
 
@@ -309,17 +324,21 @@ func _desenhar_menu_inicial() -> void:
 			self,
 			retangulo,
 			rotulos[indice][0],
-			indice == _selecao and not _painel_opcoes.aberto and not _painel_conquistas.aberto,
+			indice == _selecao and not _algum_painel_aberto(),
 			_tempo,
 			rotulos[indice][1],
 			rotulos[indice][2]
 		)
 
-	if not _painel_opcoes.aberto and not _painel_conquistas.aberto:
+	if not _algum_painel_aberto():
 		EstiloInterface.desenhar_rodape(self, [
-			[tr("SETAS"), tr("NAVEGAR")],
-			["ENTER", tr("SELECIONAR")],
+			[EstiloInterface.rotulo_dica(self, "navegar"), tr("NAVEGAR")],
+			[EstiloInterface.rotulo_dica(self, "confirmar"), tr("SELECIONAR")],
 		])
+
+
+func _algum_painel_aberto() -> bool:
+	return _painel_opcoes.aberto or _painel_conquistas.aberto or _painel_fases.aberto
 
 
 func _desenhar_tela_final() -> void:
@@ -351,7 +370,7 @@ func _desenhar_tela_final() -> void:
 
 	# 3 cartões de estatísticas da jornada
 	var estatisticas := [
-		["pixel", tr("PIXELS PERDIDOS"), "%d/%d" % [_pixels_perdidos.x, _pixels_perdidos.y], _pixels_perdidos.y > 0 and _pixels_perdidos.x == _pixels_perdidos.y],
+		["pixel", tr("PIXELS DOURADOS"), "%d/%d" % [_pixels_perdidos.x, _pixels_perdidos.y], _pixels_perdidos.y > 0 and _pixels_perdidos.x == _pixels_perdidos.y],
 		["ouro", tr("OUROS"), "%d/%d" % [_ouros, _total_fases], _total_fases > 0 and _ouros == _total_fases],
 		["trofeu", tr("CONQUISTAS"), "%d/%d" % [_conquistas_contagem.x, _conquistas_contagem.y], _conquistas_contagem.y > 0 and _conquistas_contagem.x == _conquistas_contagem.y],
 	]
@@ -407,6 +426,6 @@ func _desenhar_tela_final() -> void:
 
 	if not _painel_conquistas.aberto:
 		EstiloInterface.desenhar_rodape(self, [
-			["< >", tr("NAVEGAR")],
-			["ENTER", tr("SELECIONAR")],
+			[EstiloInterface.rotulo_dica(self, "ajustar"), tr("NAVEGAR")],
+			[EstiloInterface.rotulo_dica(self, "confirmar"), tr("SELECIONAR")],
 		])

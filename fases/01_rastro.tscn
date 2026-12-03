@@ -7,13 +7,13 @@
 [ext_resource type="PackedScene" path="res://cenas/pixel_perdido.tscn" id="5_rykwb"]
 [ext_resource type="PackedScene" path="res://cenas/chave.tscn" id="7_iqmcg"]
 [ext_resource type="TileSet" uid="uid://duqwl8xhq0rmw" path="res://arte/blocos_chave.tres" id="blocos_chave_tileset"]
+[ext_resource type="Script" uid="uid://bml4xnj8n8dar" path="res://scripts/parede_falsa.gd" id="parede_falsa_script"]
 
 [node name="Fase" type="Node2D" unique_id=105589632]
 script = ExtResource("1_rykwb")
-tempo_ouro = 4.23
-tempo_prata = 7.0
-tempo_bronze = 10.0
 nome_fase = "1. RASTRO NO MATAGAL"
+tempo_ouro = 5.0
+tempo_prata = 7.0
 
 [node name="Terreno" type="TileMapLayer" parent="." unique_id=1915796505]
 texture_filter = 1
@@ -24,6 +24,15 @@ script = ExtResource("3_35yui")
 [node name="BlocosChave" type="TileMapLayer" parent="." unique_id=341480875]
 tile_map_data = PackedByteArray("AAAgAAsAAAAAAAAAAAAgAAoAAAAAAAAAAAAgAAkAAAAAAAAAAAAgAAgAAAAAAAAAAAAgAAcAAAAAAAAAAAAgAAYAAAAAAAAAAAAgAAUAAAAAAAAAAAAgAAQAAAAAAAAAAAAgAAMAAAAAAAAAAAA=")
 tile_set = ExtResource("blocos_chave_tileset")
+
+[node name="ParedeFalsa" type="TileMapLayer" parent="." unique_id=1628760593]
+self_modulate = Color(0.78, 0.88, 1, 0.9)
+z_index = 5
+texture_filter = 1
+tile_map_data = PackedByteArray("AAALABEAAAAAAAAAAAALABIAAAAAAAAAAAALABMAAAAAAAAAAAAMABEAAAAAAAAAAAAMABIAAAAAAAAAAAAMABMAAAAAAAAAAAANABEAAAAAAAAAAAANABIAAAAAAAAAAAANABMAAAAAAAAAAAAOABEAAAAAAAAAAAAOABIAAAAAAAAAAAAOABMAAAAAAAAAAAA=")
+tile_set = ExtResource("2_i6wcy")
+collision_enabled = false
+script = ExtResource("parede_falsa_script")
 
 [node name="Inicio" type="Marker2D" parent="." unique_id=1388454046]
 position = Vector2(17, 186)

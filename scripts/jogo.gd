@@ -17,6 +17,7 @@ const ACOES_REMAPEAVEIS := [
 	["correr", "CORRER"],
 	["atravessar", "ATRAVESSAR"],
 	["reiniciar_run", "REINICIAR RUN"],
+	["olhar", "OLHAR O MAPA"],
 ]
 
 const PADROES_TECLADO := {
@@ -24,6 +25,7 @@ const PADROES_TECLADO := {
 	"correr": [KEY_SHIFT, KEY_J],
 	"atravessar": [KEY_X, KEY_L],
 	"reiniciar_run": [KEY_R],
+	"olhar": [KEY_Q],
 }
 
 const PADROES_CONTROLE_BOTOES := {
@@ -31,6 +33,7 @@ const PADROES_CONTROLE_BOTOES := {
 	"correr": [JOY_BUTTON_X],
 	"atravessar": [JOY_BUTTON_Y, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_LEFT_SHOULDER],
 	"reiniciar_run": [JOY_BUTTON_BACK],
+	"olhar": [JOY_BUTTON_RIGHT_STICK],
 }
 
 const PADROES_CONTROLE_EIXOS := {
@@ -38,6 +41,7 @@ const PADROES_CONTROLE_EIXOS := {
 	"correr": [[JOY_AXIS_TRIGGER_RIGHT, 1.0], [JOY_AXIS_TRIGGER_LEFT, 1.0]],
 	"atravessar": [],
 	"reiniciar_run": [],
+	"olhar": [],
 }
 
 const ZONAS_MORTAS := {
@@ -45,6 +49,7 @@ const ZONAS_MORTAS := {
 	"correr": 0.35,
 	"atravessar": 0.25,
 	"reiniciar_run": 0.25,
+	"olhar": 0.25,
 }
 
 var fases: PackedStringArray = []
@@ -57,6 +62,11 @@ var _volume_passos := VOLUME_PASSOS_PADRAO
 var _tela_cheia := false
 var _teclas_personalizadas := {}  # acao -> physical_keycode (int)
 var _controles_personalizados := {}  # acao -> {tipo: "botao"|"eixo", codigo: int}
+## Último dispositivo usado: as dicas de tela mostram só as teclas dele (teclado/mouse ou controle)
+var usando_controle := false
+## Aparelho de controle que as ações aceitam (-1 = qualquer um). tools/teste.gd troca para um que não
+## existe, para um controle de verdade conectado não mexer na slime no meio dos testes.
+var aparelho_dos_controles := -1
 
 
 func _ready() -> void:
@@ -71,6 +81,9 @@ func _ready() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	_criar_controles()
 	_carregar_controles_personalizados(configuracao)
+	usando_controle = not Input.get_connected_joypads().is_empty()
+	# window_input chega antes de qualquer nó tratar o evento (as telas marcam como tratado)
+	get_window().window_input.connect(_detectar_dispositivo)
 	_listar_fases()
 
 	som_interface = SomInterface.new()
@@ -90,6 +103,17 @@ func _listar_fases() -> void:
 		if arquivo.ends_with(".tscn"):
 			fases.append(PASTA_FASES + arquivo)
 	fases.sort()
+
+
+## Nome da fase (nome_fase da raiz da cena), lido sem instanciar a fase; sem nome, o do arquivo
+func nome_da_fase(indice: int) -> String:
+	var cena := load(fases[indice]) as PackedScene
+	if cena:
+		var estado := cena.get_state()
+		for propriedade in estado.get_node_property_count(0):
+			if estado.get_node_property_name(0, propriedade) == "nome_fase":
+				return str(estado.get_node_property_value(0, propriedade))
+	return fases[indice].get_file().get_basename().to_upper()
 
 
 func ir_para(indice: int) -> void:
@@ -252,20 +276,24 @@ func _reconstruir_acao_remapeavel(nome_acao: String) -> void:
 		var dados: Dictionary = _controles_personalizados[nome_acao]
 		if dados["tipo"] == "eixo":
 			var evento_eixo := InputEventJoypadMotion.new()
+			evento_eixo.device = aparelho_dos_controles
 			evento_eixo.axis = int(dados["codigo"])
 			evento_eixo.axis_value = 1.0
 			InputMap.action_add_event(nome_acao, evento_eixo)
 		else:
 			var evento_botao := InputEventJoypadButton.new()
+			evento_botao.device = aparelho_dos_controles
 			evento_botao.button_index = int(dados["codigo"])
 			InputMap.action_add_event(nome_acao, evento_botao)
 	else:
 		for botao in PADROES_CONTROLE_BOTOES[nome_acao]:
 			var evento_botao := InputEventJoypadButton.new()
+			evento_botao.device = aparelho_dos_controles
 			evento_botao.button_index = botao
 			InputMap.action_add_event(nome_acao, evento_botao)
 		for eixo in PADROES_CONTROLE_EIXOS[nome_acao]:
 			var evento_eixo := InputEventJoypadMotion.new()
+			evento_eixo.device = aparelho_dos_controles
 			evento_eixo.axis = eixo[0]
 			evento_eixo.axis_value = eixo[1]
 			InputMap.action_add_event(nome_acao, evento_eixo)
@@ -288,6 +316,33 @@ func obter_controle_principal(nome_acao: String) -> Dictionary:
 	if not lista_eixos.is_empty():
 		return {"tipo": "eixo", "codigo": int(lista_eixos[0][0])}
 	return {"tipo": "botao", "codigo": JOY_BUTTON_A}
+
+
+func _detectar_dispositivo(evento: InputEvent) -> void:
+	if (evento is InputEventJoypadButton and evento.pressed) or (evento is InputEventJoypadMotion and absf(evento.axis_value) > 0.5):
+		usando_controle = true
+	elif (evento is InputEventKey and evento.pressed) or (evento is InputEventMouseButton and evento.pressed):
+		usando_controle = false
+
+
+## Rótulo da tecla ou botão de uma dica de tela, só do dispositivo em uso. `nome` é uma ação
+## remapeável (pulo, correr, atravessar, reiniciar_run) ou um comando de menu (navegar, ajustar,
+## confirmar, voltar).
+func rotulo_dica(nome: String) -> String:
+	match nome:
+		"navegar":
+			return "D-PAD" if usando_controle else tr("SETAS")
+		"ajustar":
+			return "D-PAD" if usando_controle else "< >"
+		"confirmar":
+			return nome_botao_controle("botao", JOY_BUTTON_B) if usando_controle else nome_tecla(KEY_ENTER)
+		"voltar":
+			return nome_botao_controle("botao", JOY_BUTTON_BACK) if usando_controle else nome_tecla(KEY_ESCAPE)
+		"cancelar_captura":
+			return nome_botao_controle("botao", JOY_BUTTON_START) if usando_controle else nome_tecla(KEY_ESCAPE)
+		"mover":
+			return tr("D-PAD / ANALÓGICO ESQ.   CÂMERA: ANALÓGICO DIR.") if usando_controle else tr("SETAS / WASD")
+	return rotulo_controle_acao(nome) if usando_controle else rotulo_tecla_acao(nome)
 
 
 func rotulo_tecla_acao(nome_acao: String) -> String:
@@ -363,14 +418,14 @@ func tem_pixel_perdido(caminho_fase: String) -> bool:
 func contar_pixels_perdidos() -> Vector2i:
 	var contagem := Vector2i.ZERO
 	for caminho in fases:
-		if _fase_tem_pixel_perdido(caminho):
+		if fase_tem_pixel_perdido(caminho):
 			contagem.y += 1
 			if tem_pixel_perdido(caminho):
 				contagem.x += 1
 	return contagem
 
 
-func _fase_tem_pixel_perdido(caminho_fase: String) -> bool:
+func fase_tem_pixel_perdido(caminho_fase: String) -> bool:
 	# Lê a cena sem instanciar: procura uma instância de pixel_perdido.tscn entre os nós
 	var cena: PackedScene = load(caminho_fase)
 	var estado := cena.get_state()
@@ -413,22 +468,88 @@ func contar_conquistas() -> Vector2i:
 	return contagem
 
 
-func marcar_ouro(caminho_fase: String) -> void:
+## Guarda a melhor medalha da fase (só prata ou melhor, que é o que vence a fase), em [medalhas]
+## Melhor tempo de run da fase, em [tempos]: um sem o Pixel Dourado e outro trazendo ele
+func marcar_tempo(caminho_fase: String, tempo: float, com_pixel: bool) -> void:
+	if tempo >= melhor_tempo(caminho_fase, com_pixel):
+		return
 	var configuracao := ConfigFile.new()
 	configuracao.load(arquivo_config)
-	configuracao.set_value("ouros", caminho_fase.get_file().get_basename(), true)
+	configuracao.set_value("tempos", _chave_tempo(caminho_fase, com_pixel), snappedf(tempo, 0.01))
 	configuracao.save(arquivo_config)
+
+
+## Melhor tempo salvo (INF se ainda não tem)
+func melhor_tempo(caminho_fase: String, com_pixel: bool) -> float:
+	var configuracao := ConfigFile.new()
+	configuracao.load(arquivo_config)
+	return float(configuracao.get_value("tempos", _chave_tempo(caminho_fase, com_pixel), INF))
+
+
+func _chave_tempo(caminho_fase: String, com_pixel: bool) -> String:
+	return caminho_fase.get_file().get_basename() + ("_com_pixel" if com_pixel else "")
+
+
+func marcar_medalha(caminho_fase: String, medalha: int) -> void:
+	if medalha > Fase.MEDALHA_PARA_PASSAR:
+		return
+	var melhor := melhor_medalha(caminho_fase)
+	if melhor >= 0 and melhor <= medalha:
+		return
+	var configuracao := ConfigFile.new()
+	configuracao.load(arquivo_config)
+	configuracao.set_value("medalhas", caminho_fase.get_file().get_basename(), medalha)
+	configuracao.save(arquivo_config)
+
+
+func marcar_ouro(caminho_fase: String) -> void:
+	marcar_medalha(caminho_fase, Fase.Medalha.OURO)
+
+
+## Melhor medalha já tirada na fase (Fase.Medalha), ou -1 se ainda não venceu.
+## Saves antigos só tinham [ouros]: valem como ouro.
+func melhor_medalha(caminho_fase: String) -> int:
+	var configuracao := ConfigFile.new()
+	configuracao.load(arquivo_config)
+	var nome_fase := caminho_fase.get_file().get_basename()
+	if configuracao.has_section_key("medalhas", nome_fase):
+		var medalha := int(configuracao.get_value("medalhas", nome_fase))
+		return medalha if medalha <= Fase.MEDALHA_PARA_PASSAR else -1  # bronze de saves antigos não vence mais
+	if configuracao.get_value("ouros", nome_fase, false):
+		return Fase.Medalha.OURO
+	return -1
+
+
+## Quantas fases (das que existem hoje) têm cada melhor medalha: {Fase.Medalha.OURO: n, PRATA: n}
+func contar_medalhas() -> Dictionary:
+	var contagem := {Fase.Medalha.OURO: 0, Fase.Medalha.PRATA: 0}
+	for caminho in fases:
+		var medalha := melhor_medalha(caminho)
+		if contagem.has(medalha):
+			contagem[medalha] += 1
+	return contagem
 
 
 ## Quantas fases (das que existem hoje) já tiveram ouro
 func contar_ouros() -> int:
-	var configuracao := ConfigFile.new()
-	configuracao.load(arquivo_config)
-	var contagem := 0
-	for caminho in fases:
-		if configuracao.get_value("ouros", caminho.get_file().get_basename(), false):
-			contagem += 1
-	return contagem
+	return contar_medalhas()[Fase.Medalha.OURO]
+
+
+## Quantas fases (das que existem hoje) já foram vencidas (prata ou melhor)
+func contar_fases_vencidas() -> int:
+	var total := 0
+	for quantidade: int in contar_medalhas().values():
+		total += quantidade
+	return total
+
+
+## Olhar o mapa: para onde o jogador está empurrando a câmera agora. Segurando Olhar (Q / R3), as
+## direções de andar movem a câmera; o analógico direito move sempre. Vector2.ZERO = não está olhando.
+func vetor_olhar() -> Vector2:
+	var vetor := Input.get_vector("camera_esquerda", "camera_direita", "camera_cima", "camera_baixo", 0.3)
+	if Input.is_action_pressed("olhar"):
+		vetor += Input.get_vector("esquerda", "direita", "cima", "baixo", 0.25)
+	return vetor.limit_length(1.0)
 
 
 func vibrar(fraca := 0.25, forte := 0.45, duracao := 0.08) -> void:
@@ -456,6 +577,12 @@ func _criar_controles() -> void:
 			PADROES_CONTROLE_EIXOS[nome_acao],
 			float(ZONAS_MORTAS.get(nome_acao, 0.25))
 		)
+
+	# Analógico direito move a câmera direto (Olhar o mapa), sem precisar segurar nada
+	_acao("camera_esquerda", [], [], [[JOY_AXIS_RIGHT_X, -1.0]], 0.3)
+	_acao("camera_direita", [], [], [[JOY_AXIS_RIGHT_X, 1.0]], 0.3)
+	_acao("camera_cima", [], [], [[JOY_AXIS_RIGHT_Y, -1.0]], 0.3)
+	_acao("camera_baixo", [], [], [[JOY_AXIS_RIGHT_Y, 1.0]], 0.3)
 
 	_acao("pausar", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], [], 0.25)
 	_acao("voltar_menu", [KEY_ESCAPE, KEY_BACKSPACE], [JOY_BUTTON_BACK], [], 0.25)
@@ -488,10 +615,12 @@ func _acao(nome: String, teclas: Array, botoes: Array, eixos: Array, zona_morta 
 		InputMap.action_add_event(nome, evento_tecla)
 	for botao in botoes:
 		var evento_botao := InputEventJoypadButton.new()
+		evento_botao.device = aparelho_dos_controles
 		evento_botao.button_index = botao
 		InputMap.action_add_event(nome, evento_botao)
 	for eixo in eixos:
 		var evento_eixo := InputEventJoypadMotion.new()
+		evento_eixo.device = aparelho_dos_controles
 		evento_eixo.axis = eixo[0]
 		evento_eixo.axis_value = eixo[1]
 		InputMap.action_add_event(nome, evento_eixo)

@@ -36,6 +36,9 @@ enum Pose {
 	VELOZ_DIAG_CIMA,
 	VELOZ_DIAG_BAIXO,
 	PORTAL_ESFERA,
+	POUSO_CONTATO,
+	POUSO_PESADO,
+	POUSO_REBOTE,
 }
 
 @export_group("Ritmo")
@@ -126,6 +129,8 @@ var _tempo_coyote_parede := 0.0
 var _distancia_rastejo := 0.0
 var _tempo_parada := 0.0
 var _tempo_pouso := 0.0
+var _duracao_pouso := 0.16
+var _forca_pouso := 0.0  # 0.0 = quedinha leve, 1.0 = queda forte com esmagamento fundo e rebote
 var _tempo_piscar := 2.8
 var _tempo_fantasma := 0.0
 var _tempo_gota_parede := 0.0
@@ -279,8 +284,16 @@ func morrer(motivo: String) -> void:
 
 # --- Leitura de direção (8 setores angulares limpos para analógico e D-Pad) --
 
+## Direção pressionada para andar/mirar. Segurando Olhar o mapa, as direções movem a câmera
+## (Fase) e não a slime.
+func _vetor_direcao() -> Vector2:
+	if Input.is_action_pressed("olhar"):
+		return Vector2.ZERO
+	return Input.get_vector("esquerda", "direita", "cima", "baixo", 0.25)
+
+
 func direcao_mira() -> Vector2:
-	var vetor_entrada := Input.get_vector("esquerda", "direita", "cima", "baixo", 0.25)
+	var vetor_entrada := _vetor_direcao()
 	if vetor_entrada.length() < 0.25:
 		return Vector2.ZERO
 	# Quantiza para um dos 8 setores de 45° (impede diagonais acidentais no analógico!)
@@ -294,14 +307,14 @@ func direcao_mira() -> Vector2:
 
 
 func _eixo_x() -> float:
-	var vetor_entrada := Input.get_vector("esquerda", "direita", "cima", "baixo", 0.25)
+	var vetor_entrada := _vetor_direcao()
 	if absf(vetor_entrada.x) < 0.25:
 		return 0.0
 	return signf(vetor_entrada.x)
 
 
 func _eixo_y() -> float:
-	var vetor_entrada := Input.get_vector("esquerda", "direita", "cima", "baixo", 0.25)
+	var vetor_entrada := _vetor_direcao()
 	if absf(vetor_entrada.y) < 0.35:
 		return 0.0
 	return signf(vetor_entrada.y)
@@ -437,6 +450,7 @@ func _efeitos_velocidade(delta: float) -> void:
 func _pular(entrada_x: float) -> void:
 	_tempo_buffer_pulo = 0.0
 	_tempo_coyote = 0.0
+	_tempo_pouso = 0.0
 	_pulando = true
 	deslizando_parede = 0
 	velocity.y = -pulo
@@ -478,10 +492,45 @@ func _pulo_parede(direcao: float) -> void:
 	_tempo_forca = parede_trava
 	_forca_x = direcao
 	olhar = direcao
-	if not _parede_rastro:
+	if not _pintar_parede_do_pulo(-int(direcao)):
 		gastar(custo_pulo)
 	if fase.efeitos:
 		fase.efeitos.espirrar_gosma(global_position + Vector2(-direcao * 5.0, 2.0), Vector2(direcao, -0.6), 4, 65.0)
+
+
+## O wall jump vale com a parede a até `parede_alcance` px, mas _pintar só pinta encostada (< 1.5 px):
+## aqui pinta a face da parede de onde a slime pulou (e cobra as faces novas). Devolve se o pulo é
+## grátis (todas as faces tocadas já tinham gosma antes de ela chegar nessa parede).
+func _pintar_parede_do_pulo(lado: int) -> bool:
+	var retangulo_slime := retangulo()
+	var tamanho_tile := float(Fase.TILE)
+	var coluna: int
+	var lado_face: int
+	if lado > 0:
+		coluna = floori((retangulo_slime.end.x + parede_alcance) / tamanho_tile)
+		lado_face = Rastro.ESQUERDA
+	else:
+		coluna = ceili((retangulo_slime.position.x - parede_alcance) / tamanho_tile) - 1
+		lado_face = Rastro.DIREITA
+	var chegada := _tempo_chegou_parede if _tempo_chegou_parede >= 0.0 else fase.rastro._tempo
+	var tocou := false
+	var antiga := true
+	var novas := 0
+	for linha in _faixa(retangulo_slime.position.y, retangulo_slime.end.y):
+		var resultado := fase.rastro.pintar(Vector2i(coluna, linha), lado_face)
+		if resultado == Rastro.NADA:
+			continue
+		tocou = true
+		if resultado == Rastro.NOVA:
+			novas += 1
+			antiga = false
+		elif float(fase.rastro.faces[Vector3i(coluna, linha, lado_face)]) >= chegada:
+			antiga = false
+	if novas > 0:
+		gastar(novas * custo_face)
+	if not tocou:
+		return _parede_rastro  # coyote de parede: já se afastou, vale o que foi pintado no contato
+	return antiga
 
 
 func _parede(distancia: float, direcao: float) -> int:
@@ -587,10 +636,13 @@ func _mover(delta: float) -> void:
 	move_and_slide()
 	velocity /= ritmo
 	var no_chao := is_on_floor()
-	if no_chao and not _no_chao_antes and velocidade_y_antes > 110.0:
-		_tempo_pouso = clampf(velocidade_y_antes / 2200.0, 0.08, 0.16)
+	if no_chao and not _no_chao_antes and velocidade_y_antes > 95.0:
+		_forca_pouso = clampf((velocidade_y_antes - 95.0) / 290.0, 0.0, 1.0)
+		_duracao_pouso = lerpf(0.15, 0.28, _forca_pouso)
+		_tempo_pouso = _duracao_pouso
 		if fase.efeitos:
-			fase.efeitos.espirrar_gosma(global_position + Vector2(0, 6), Vector2.UP, 4 if velocidade_y_antes > 260.0 else 2, 50.0)
+			var gotas := 5 if velocidade_y_antes > 300.0 else (3 if velocidade_y_antes > 200.0 else 2)
+			fase.efeitos.espirrar_gosma(global_position + Vector2(0, 6), Vector2.UP, gotas, lerpf(42.0, 62.0, _forca_pouso))
 	_no_chao_antes = no_chao
 
 
@@ -649,6 +701,7 @@ func _pintar(_delta: float) -> void:
 		_parede_rastro = parede_antiga
 	elif deslizando_parede == 0 and _tempo_coyote_parede <= 0.0:
 		_tempo_chegou_parede = -1.0
+		_parede_rastro = false  # longe da parede: não carrega o "grátis" de uma parede anterior
 
 	no_rastro = pisou and not pisou_seco
 	if novas > 0:
@@ -689,7 +742,25 @@ func _pose_corpo() -> int:
 			return Pose.PULO_VELOZ if absf(velocity.x) > 125.0 else Pose.PULO_SUBIDA
 		return Pose.CAINDO_VELOZ if (velocity.y > 240.0 or absf(velocity.x) > 155.0) else Pose.CAINDO
 	if _tempo_pouso > 0.0:
-		return Pose.POUSO
+		var progresso_pouso := clampf(1.0 - _tempo_pouso / maxf(0.01, _duracao_pouso), 0.0, 1.0)
+		# Se já está correndo rápido no fim da recuperação, devolve logo a animação de corrida
+		var correndo_na_saida := absf(velocity.x) > 55.0 and progresso_pouso > 0.62
+		if not correndo_na_saida:
+			if _forca_pouso >= 0.55:
+				if progresso_pouso < 0.16:
+					return Pose.POUSO_CONTATO
+				if progresso_pouso < 0.34:
+					return Pose.POUSO
+				if progresso_pouso < 0.64:
+					return Pose.POUSO_PESADO
+				if progresso_pouso < 0.80:
+					return Pose.POUSO
+				return Pose.POUSO_REBOTE
+			if progresso_pouso < 0.24:
+				return Pose.POUSO_CONTATO
+			if progresso_pouso < 0.68:
+				return Pose.POUSO
+			return Pose.POUSO_REBOTE
 	var entrada_x := _eixo_x()
 	if entrada_x != 0.0 and absf(velocity.x) > 65.0 and signf(velocity.x) != signf(entrada_x):
 		return Pose.FREIO
@@ -794,8 +865,14 @@ func _draw() -> void:
 		Pose.CORRE_ESTICA:
 			deslocamento_x_olhos = olhar * 2.0
 			deslocamento_y_olhos += 1.0
+		Pose.POUSO_CONTATO:
+			deslocamento_y_olhos += 1.0
 		Pose.POUSO:
 			deslocamento_y_olhos += 2.0
+		Pose.POUSO_PESADO:
+			deslocamento_y_olhos += 3.0
+		Pose.POUSO_REBOTE:
+			deslocamento_y_olhos -= 1.5
 		Pose.FREIO:
 			deslocamento_x_olhos = -signf(velocity.x) * 1.0 if absf(velocity.x) > 10.0 else 0.0
 		Pose.PULO_SUBIDA:
@@ -823,6 +900,8 @@ func _draw() -> void:
 		pose_olho = 1
 	elif estagio <= 1:
 		pose_olho = 3
+	elif pose == Pose.POUSO_PESADO:
+		pose_olho = 1
 	elif estagio <= 4:
 		pose_olho = 2
 

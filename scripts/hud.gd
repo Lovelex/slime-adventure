@@ -1,7 +1,7 @@
 class_name Hud
 extends CanvasLayer
 ## HUD limpo em pixel art (480x270):
-##   - 3 ícones de mini-slime em pílula escura (runs restantes na fase, sem barra de vida);
+##   - 2 ícones de mini-slime em pílula escura (vidas extras: a slime em jogo não conta; 2, 1, 0);
 ##   - Lupa 4x com moldura escura nítida quando a slime está chegando ao último pixel;
 ##   - Cronômetros (total da fase e run atual) e meta de medalha em barra compacta;
 ##   - Placa moderna de resultado na chegada com medalha e slot do Pixel Perdido;
@@ -13,7 +13,9 @@ const LUPA_POSICAO := Vector2(480 - 72 - 10, 10)
 const INICIO_VOO_PIXEL := 0.25  ## segundos até o Pixel Perdido sair voando para o slot
 const DURACAO_VOO_PIXEL := 0.6
 const ACOES_MENU := ["cima", "baixo", "esquerda", "direita", "pulo", "confirmar", "pausar", "voltar_menu"]
-const OPCOES_PAUSA := ["CONTINUAR", "REINICIAR FASE (3 RUNS)", "OPÇÕES", "MENU INICIAL"]
+## REINICIAR ÚLTIMO PONTO = o mesmo que o Select (gasta a run, rastro mantido); desabilitado na última vida
+const OPCOES_PAUSA := ["CONTINUAR", "REINICIAR ÚLTIMO PONTO", "REINICIAR FASE", "OPÇÕES", "MENU INICIAL"]
+const OPCAO_PAUSA_ULTIMO_PONTO := 1
 
 var fase: Fase
 var _tela: Node2D
@@ -22,6 +24,8 @@ var _tempo_titulo := 2.4
 var _lupa: SubViewportContainer
 var _lupa_camera: Camera2D
 var pausado := false
+var _recorde := INF  # melhores tempos da fase (sem e com o Pixel Dourado), lidos ao pausar
+var _recorde_com_pixel := INF
 var _opcao := 0
 var _resultado := {}  # {medalha, tempo, opcoes: [[texto, acao]]} enquanto a tela de conclusão aparece
 var _opcao_fim := 0
@@ -108,13 +112,17 @@ func piscar() -> void:
 ## estado_pixel: "nenhum" (fase sem Pixel Perdido), "vazio" (não tem), "ja_tinha" (de outra vez) ou
 ## "novo" (trouxe agora: voa de origem_pixel_na_tela até o slot)
 func mostrar_resultado(medalha: int, tempo: float, estado_pixel := "nenhum", origem_pixel_na_tela := Vector2.ZERO) -> void:
-	# TENTAR DE NOVO = o mesmo que o Select: gasta a run e volta com a vida que sobrar (rastro mantido)
-	var opcoes := [["PRÓXIMA FASE", "proxima"], ["TENTAR DE NOVO", "run"], ["REPETIR FASE", "repetir"]]
-	if medalha > Fase.Medalha.BRONZE:
-		opcoes = [["TENTAR DE NOVO", "run"], ["REPETIR FASE", "repetir"], ["MENU INICIAL", "menu"]]
-	_resultado = {"medalha": medalha, "tempo": tempo, "opcoes": opcoes, "pixel_perdido": estado_pixel, "origem_pixel": origem_pixel_na_tela}
+	# REINICIAR ÚLTIMO PONTO = o mesmo que o Select: gasta a run e volta com a vida que sobrar (rastro
+	# mantido); na última vida fica desabilitado
+	var opcoes := [["PRÓXIMA FASE", "proxima"], ["REINICIAR ÚLTIMO PONTO", "run"], ["REINICIAR FASE", "repetir"]]
+	if medalha > Fase.MEDALHA_PARA_PASSAR:
+		opcoes = [["REINICIAR ÚLTIMO PONTO", "run"], ["REINICIAR FASE", "repetir"], ["MENU INICIAL", "menu"]]
+	var desabilitadas: Array[bool] = []
+	for opcao: Array in opcoes:
+		desabilitadas.append(opcao[1] == "run" and _na_ultima_vida())
+	_resultado = {"medalha": medalha, "tempo": tempo, "opcoes": opcoes, "desabilitadas": desabilitadas, "pixel_perdido": estado_pixel, "origem_pixel": origem_pixel_na_tela}
 	_tempo_resultado = 0.0
-	_opcao_fim = 0
+	_opcao_fim = _proxima_opcao(-1, 1, desabilitadas)
 	_tempo_trava_fim = 0.5
 
 
@@ -125,16 +133,37 @@ func _entrada_resultado(delta: float) -> void:
 	if _tempo_trava_fim > 0.0:
 		return
 	var jogo := get_node_or_null("/root/Jogo")
-	var quantidade: int = (_resultado["opcoes"] as Array).size()
+	var desabilitadas: Array[bool] = _resultado["desabilitadas"]
 	if _apertou("cima") or _apertou("esquerda"):
-		_opcao_fim = posmod(_opcao_fim - 1, quantidade)
+		_opcao_fim = _proxima_opcao(_opcao_fim, -1, desabilitadas)
 		_tocar_som(jogo, "mover")
 	elif _apertou("baixo") or _apertou("direita"):
-		_opcao_fim = posmod(_opcao_fim + 1, quantidade)
+		_opcao_fim = _proxima_opcao(_opcao_fim, 1, desabilitadas)
 		_tocar_som(jogo, "mover")
 	elif _apertou("pulo") or _apertou("confirmar"):
 		_tocar_som(jogo, "confirmar")
 		fase.escolher_fim(_resultado["opcoes"][_opcao_fim][1])
+
+
+func _na_ultima_vida() -> bool:
+	return fase.run >= Fase.RUNS
+
+
+## Próxima opção habilitada andando passo (+1/-1) a partir de atual, dando a volta na lista
+static func _proxima_opcao(atual: int, passo: int, desabilitadas: Array[bool]) -> int:
+	var indice := atual
+	for tentativa in desabilitadas.size():
+		indice = posmod(indice + passo, desabilitadas.size())
+		if not desabilitadas[indice]:
+			return indice
+	return maxi(atual, 0)
+
+
+func _opcoes_pausa_desabilitadas() -> Array[bool]:
+	var desabilitadas: Array[bool] = []
+	for indice in OPCOES_PAUSA.size():
+		desabilitadas.append(indice == OPCAO_PAUSA_ULTIMO_PONTO and _na_ultima_vida())
+	return desabilitadas
 
 
 func mostrar_aviso(chave: String, numero: int, duracao: float) -> void:
@@ -166,6 +195,8 @@ func _entrada_pausa() -> void:
 	if _apertou("pausar"):
 		pausado = not pausado
 		_opcao = 0
+		if pausado:
+			_ler_recordes(jogo)
 		_painel_opcoes.fechar(jogo)
 		get_tree().paused = pausado
 		_tocar_som(jogo, "confirmar" if pausado else "voltar")
@@ -173,10 +204,10 @@ func _entrada_pausa() -> void:
 	if not pausado:
 		return
 	if _apertou("cima"):
-		_opcao = posmod(_opcao - 1, OPCOES_PAUSA.size())
+		_opcao = _proxima_opcao(_opcao, -1, _opcoes_pausa_desabilitadas())
 		_tocar_som(jogo, "mover")
 	elif _apertou("baixo"):
-		_opcao = posmod(_opcao + 1, OPCOES_PAUSA.size())
+		_opcao = _proxima_opcao(_opcao, 1, _opcoes_pausa_desabilitadas())
 		_tocar_som(jogo, "mover")
 	elif _apertou("pulo") or _apertou("confirmar"):
 		if OPCOES_PAUSA[_opcao] == "OPÇÕES":
@@ -186,20 +217,24 @@ func _entrada_pausa() -> void:
 		pausado = false
 		get_tree().paused = false
 		_tocar_som(jogo, "confirmar" if _opcao != 0 else "voltar")
-		match _opcao:
-			1:
+		match OPCOES_PAUSA[_opcao]:
+			"REINICIAR ÚLTIMO PONTO":
+				fase.reiniciar_run()
+			"REINICIAR FASE":
 				fase.reiniciar_fase()
-			3:
+			"MENU INICIAL":
 				get_tree().change_scene_to_file.call_deferred("res://cenas/inicio.tscn")
 
 
 func _desenhar() -> void:
-	# 1. Pílula das 3 mini-slimes (runs restantes) no canto superior esquerdo
-	var caixa_vidas := Rect2(6, 5, 44, 15)
+	# 1. Pílula das vidas extras no canto superior esquerdo: a slime em jogo não conta, então mostra
+	# 2, 1 e 0 mini-slimes cheias (as gastas ficam só no contorno)
+	var vidas_extras_maximas := Fase.RUNS - 1
+	var caixa_vidas := Rect2(6, 5, 8 + vidas_extras_maximas * 12, 15)
 	EstiloInterface.desenhar_painel(_tela, caixa_vidas, Paleta.INTERFACE_FUNDO, Paleta.INTERFACE_BORDA, Color(0, 0, 0, 0), true)
-	var restantes := Fase.RUNS - fase.run + 1
-	for indice in Fase.RUNS:
-		_desenhar_mini_slime(Vector2(11 + indice * 12, 9), indice < restantes)
+	var vidas_extras := Fase.RUNS - fase.run
+	for indice in vidas_extras_maximas:
+		_desenhar_mini_slime(Vector2(11 + indice * 12, 9), indice < vidas_extras)
 
 	# Nome discreto da fase ao entrar (abaixo das vidas para nunca colidir com os cronômetros)
 	if _tempo_titulo > 0.0 and not fase.nome_fase.is_empty():
@@ -213,6 +248,9 @@ func _desenhar() -> void:
 	var medalha := fase.medalha_atual()
 	var limite := fase.limite_medalha(medalha)
 	var nome_medalha := tr(Fase.NOMES_MEDALHA[medalha])
+	# Com o Pixel Perdido, a meta do ouro é a do pixel (ouro + bônus do desvio): passou, ele escapa
+	if fase.pixel_na_run and medalha == Fase.Medalha.OURO:
+		nome_medalha = tr("PIXEL")
 	var meta: String = nome_medalha if limite == INF else tr("%s ATÉ %s") % [nome_medalha, _formatar(limite)]
 	var texto_total := _formatar(fase.tempo_total)
 	var texto_run := "RUN " + _formatar(fase.tempo_run)
@@ -240,7 +278,7 @@ func _desenhar() -> void:
 		var slime := fase.slime
 		var rotulo := "1 PX!"
 		if _lupa_no_pixel_perdido:
-			rotulo = tr("PIXEL PERDIDO")
+			rotulo = tr("PIXEL DOURADO")
 		elif is_instance_valid(slime) and slime.motivo_fim != "massa" and slime.pixels() > 1:
 			rotulo = "%d PX" % slime.pixels()
 		var largura_rotulo := maxf(float(LUPA_TAMANHO.x) + 6.0, float(FontePixel.largura_linha(rotulo)) + 10.0)
@@ -316,13 +354,13 @@ func _desenhar_resultado() -> void:
 	var cores := Fase.cores_medalha(medalha)
 	_tela.draw_rect(Rect2(0, 0, 480, 270), Color(Paleta.INTERFACE_SOMBRA, 0.62))
 	var estado_pixel: String = _resultado.get("pixel_perdido", "nenhum")
-	var cobre := medalha > Fase.Medalha.BRONZE
+	var reprovou := medalha > Fase.MEDALHA_PARA_PASSAR
 	var opcoes: Array = _resultado["opcoes"]
 
 	var altura := 112.0 + float(opcoes.size()) * 19.0
 	if estado_pixel != "nenhum":
 		altura += 22.0
-	if cobre:
+	if reprovou:
 		altura += 14.0
 	var retangulo := Rect2(124.0, roundf((270.0 - altura) * 0.5), 232.0, roundf(altura))
 	EstiloInterface.desenhar_painel(_tela, retangulo, Paleta.INTERFACE_FUNDO, Paleta.INTERFACE_BORDA, cores[0], true)
@@ -330,7 +368,7 @@ func _desenhar_resultado() -> void:
 	var y_cursor := retangulo.position.y + 11.0
 	FontePixel.desenhar(
 		_tela,
-		tr("FASE CONCLUÍDA!") if not cobre else tr("CHEGOU!"),
+		tr("FASE CONCLUÍDA!") if not reprovou else tr("CHEGOU!"),
 		Vector2(retangulo.position.x, y_cursor),
 		Paleta.INTERFACE_TEXTO,
 		1,
@@ -344,19 +382,22 @@ func _desenhar_resultado() -> void:
 	EstiloInterface.desenhar_rebaixado(_tela, caixa_medalha, Paleta.INTERFACE_CARTAO, cores[1])
 	EstiloInterface.desenhar_medalha(_tela, Vector2(caixa_medalha.position.x + 34.0, caixa_medalha.position.y + 28.0), medalha, 14)
 
-	FontePixel.desenhar(_tela, tr(Fase.NOMES_MEDALHA[medalha]) + "!", Vector2(caixa_medalha.position.x + 64.0, caixa_medalha.position.y + 14.0), cores[0], 2, HORIZONTAL_ALIGNMENT_LEFT, 0.0, Paleta.INTERFACE_SOMBRA)
+	var texto_medalha := tr(Fase.NOMES_MEDALHA[medalha]) + "!"
+	var largura_livre := caixa_medalha.size.x - 70.0
+	var escala_medalha := 2 if FontePixel.largura_linha(texto_medalha) * 2 <= largura_livre else 1
+	FontePixel.desenhar(_tela, texto_medalha, Vector2(caixa_medalha.position.x + 64.0, caixa_medalha.position.y + (14.0 if escala_medalha == 2 else 17.0)), cores[0], escala_medalha, HORIZONTAL_ALIGNMENT_LEFT, 0.0, Paleta.INTERFACE_SOMBRA)
 	FontePixel.desenhar(_tela, _formatar(float(_resultado["tempo"])), Vector2(caixa_medalha.position.x + 64.0, caixa_medalha.position.y + 36.0), Paleta.INTERFACE_TEXTO_SUAVE)
 
 	y_cursor = caixa_medalha.end.y + 8.0
 	if estado_pixel != "nenhum":
 		_desenhar_slot_pixel_perdido(estado_pixel, retangulo, y_cursor)
 		y_cursor += 22.0
-	if cobre:
+	if reprovou:
 		FontePixel.desenhar(
 			_tela,
-			tr("PRECISA DE BRONZE PARA AVANÇAR"),
+			tr("PRECISA DE PRATA PARA AVANÇAR"),
 			Vector2(retangulo.position.x, y_cursor + 1.0),
-			Paleta.COBRE_LUZ,
+			Paleta.PRATA_LUZ,
 			1,
 			HORIZONTAL_ALIGNMENT_CENTER,
 			retangulo.size.x
@@ -367,7 +408,7 @@ func _desenhar_resultado() -> void:
 	var textos: Array[String] = []
 	for opcao: Array in opcoes:
 		textos.append(tr(opcao[0]))
-	_desenhar_opcoes(textos, _opcao_fim, retangulo, y_cursor + 10.0)
+	_desenhar_opcoes(textos, _opcao_fim, retangulo, y_cursor + 10.0, _resultado["desabilitadas"])
 
 
 ## Linha do Pixel Perdido na placa: slot + nome. Vazio fica só o slot; trazido agora, o pixel voa
@@ -375,7 +416,7 @@ func _desenhar_resultado() -> void:
 func _desenhar_slot_pixel_perdido(estado_pixel: String, placa: Rect2, y_linha: float) -> void:
 	var faixa := Rect2(placa.position.x + 14.0, y_linha, placa.size.x - 28.0, 17.0)
 	EstiloInterface.desenhar_rebaixado(_tela, faixa, Paleta.INTERFACE_SOMBRA, Paleta.INTERFACE_BORDA)
-	var texto := tr("PIXEL PERDIDO")
+	var texto := tr("PIXEL DOURADO")
 	var largura_texto := FontePixel.largura_linha(texto)
 	var centro_slot := Vector2(roundf(240.0 - (largura_texto + 16.0) * 0.5) + 5.0, faixa.position.y + 8.0)
 	var chegou := estado_pixel == "ja_tinha"
@@ -412,6 +453,14 @@ func _desenhar_pixel_perdido_solto(centro: Vector2) -> void:
 	_tela.draw_rect(Rect2(centro - Vector2(1, 1), Vector2(3, 3)), cor)
 
 
+func _ler_recordes(jogo: Node) -> void:
+	_recorde = INF
+	_recorde_com_pixel = INF
+	if jogo and not fase.scene_file_path.is_empty():
+		_recorde = jogo.melhor_tempo(fase.scene_file_path, false)
+		_recorde_com_pixel = jogo.melhor_tempo(fase.scene_file_path, true)
+
+
 func _desenhar_pausa() -> void:
 	var jogo := get_node_or_null("/root/Jogo")
 	if _painel_opcoes.aberto:
@@ -421,7 +470,7 @@ func _desenhar_pausa() -> void:
 	_tela.draw_rect(Rect2(0, 0, 480, 270), Color(Paleta.INTERFACE_SOMBRA, 0.64))
 	var tem_pixel := fase.pixel_perdido != null
 	var tem_nome := not fase.nome_fase.is_empty()
-	var altura := 162.0 + (12.0 if tem_nome else 0.0) + (18.0 if tem_pixel else 0.0)
+	var altura := 199.0 + (12.0 if tem_nome else 0.0) + (18.0 if tem_pixel else 0.0)
 	var retangulo := Rect2(114.0, roundf((270.0 - altura) * 0.5), 252.0, roundf(altura))
 	EstiloInterface.desenhar_painel(_tela, retangulo, Paleta.INTERFACE_FUNDO, Paleta.INTERFACE_BORDA, Paleta.SLIME_COR, true)
 
@@ -435,15 +484,27 @@ func _desenhar_pausa() -> void:
 	# Faixa de metas das 3 medalhas da fase
 	var caixa_metas := Rect2(retangulo.position.x + 12.0, y_cursor + 2.0, retangulo.size.x - 24.0, 20.0)
 	EstiloInterface.desenhar_rebaixado(_tela, caixa_metas, Paleta.INTERFACE_CARTAO, Paleta.INTERFACE_BORDA)
-	var largura_coluna := caixa_metas.size.x / 3.0
-	for medalha in 3:
+	# Só ouro e prata têm tempo (acima da prata é bronze, que não passa)
+	var largura_coluna := caixa_metas.size.x / 2.0
+	for medalha in [Fase.Medalha.OURO, Fase.Medalha.PRATA]:
 		var tempo_texto := _formatar(fase.limite_medalha(medalha)).trim_suffix(".00")
 		var x_coluna := caixa_metas.position.x + float(medalha) * largura_coluna
 		var largura_conteudo := 10.0 + float(FontePixel.largura_linha(tempo_texto))
 		var x_inicio := roundf(x_coluna + (largura_coluna - largura_conteudo) * 0.5)
 		EstiloInterface.desenhar_medalha(_tela, Vector2(x_inicio + 3.0, caixa_metas.position.y + 10.0), medalha, 3)
 		FontePixel.desenhar(_tela, tempo_texto, Vector2(x_inicio + 10.0, caixa_metas.position.y + 7.0), Fase.cores_medalha(medalha)[0])
-	y_cursor = caixa_metas.end.y + 6.0
+	y_cursor = caixa_metas.end.y + 3.0
+
+	# Melhores tempos da fase: RECORDE + sem o Pixel Dourado | com ele
+	var faixa_recordes := Rect2(retangulo.position.x + 12.0, y_cursor, retangulo.size.x - 24.0, 15.0)
+	EstiloInterface.desenhar_rebaixado(_tela, faixa_recordes, Paleta.INTERFACE_SOMBRA, Paleta.INTERFACE_BORDA)
+	var titulo_recordes := tr("RECORDE")
+	var largura_titulo := float(FontePixel.largura_linha(titulo_recordes))
+	var largura_recordes := largura_titulo + 8.0 + EstiloInterface.largura_recordes(tem_pixel)
+	var x_recordes := roundf(faixa_recordes.position.x + (faixa_recordes.size.x - largura_recordes) * 0.5)
+	FontePixel.desenhar(_tela, titulo_recordes, Vector2(x_recordes, faixa_recordes.position.y + 4.0), Paleta.INTERFACE_TEXTO_APAGADO)
+	EstiloInterface.desenhar_recordes(_tela, Vector2(x_recordes + largura_titulo + 8.0, faixa_recordes.position.y + 4.0), _recorde, _recorde_com_pixel, tem_pixel, float(Time.get_ticks_msec()) / 1000.0)
+	y_cursor = faixa_recordes.end.y + 3.0
 
 	if tem_pixel:
 		var achado := fase.pixel_perdido.ja_achado
@@ -451,7 +512,7 @@ func _desenhar_pausa() -> void:
 		EstiloInterface.desenhar_rebaixado(_tela, faixa_pixel, Paleta.INTERFACE_SOMBRA, Paleta.OURO_ESCURO if achado else Paleta.INTERFACE_BORDA)
 		FontePixel.desenhar(
 			_tela,
-			tr("PIXEL PERDIDO: ACHADO") if achado else tr("PIXEL PERDIDO: FALTA"),
+			tr("PIXEL DOURADO: COLETADO") if achado else tr("PIXEL DOURADO: FALTA"),
 			Vector2(faixa_pixel.position.x, faixa_pixel.position.y + 4.0),
 			Paleta.OURO_LUZ if achado else Paleta.INTERFACE_TEXTO_APAGADO,
 			1,
@@ -464,28 +525,28 @@ func _desenhar_pausa() -> void:
 	var textos: Array[String] = []
 	for opcao: String in OPCOES_PAUSA:
 		textos.append(tr(opcao))
-	_desenhar_opcoes(textos, _opcao, retangulo, y_cursor + 7.0)
+	_desenhar_opcoes(textos, _opcao, retangulo, y_cursor + 7.0, _opcoes_pausa_desabilitadas())
 
-	# Dica dinâmica de reiniciar a run usando as teclas atuais do jogador
-	var tecla_reiniciar := "R"
-	var controle_reiniciar := "SELECT"
-	if jogo:
-		tecla_reiniciar = jogo.rotulo_tecla_acao("reiniciar_run")
-		controle_reiniciar = jogo.rotulo_controle_acao("reiniciar_run")
-	var dica_run := "%s / %s: %s" % [tecla_reiniciar, controle_reiniciar, tr("REINICIA SÓ A RUN")]
+	# Dica de reiniciar a run com a tecla atual do jogador, só do dispositivo em uso
+	var dica_run := "%s: %s" % [EstiloInterface.rotulo_dica(_tela, "reiniciar_run"), tr("REINICIA SÓ A RUN")]
 	FontePixel.desenhar(_tela, dica_run, Vector2(retangulo.position.x, retangulo.end.y - 13.0), Paleta.INTERFACE_TEXTO_APAGADO, 1, HORIZONTAL_ALIGNMENT_CENTER, retangulo.size.x)
 
 
-func _desenhar_opcoes(textos: Array[String], indice_selecionado: int, placa: Rect2, y_inicio: float) -> void:
+## desabilitadas: opções que aparecem apagadas e que a navegação pula
+func _desenhar_opcoes(textos: Array[String], indice_selecionado: int, placa: Rect2, y_inicio: float, desabilitadas: Array[bool] = []) -> void:
 	for indice in textos.size():
-		var selecionada := indice == indice_selecionado
+		var desabilitada := indice < desabilitadas.size() and desabilitadas[indice]
+		var selecionada := indice == indice_selecionado and not desabilitada
 		var linha := Rect2(placa.position.x + 14.0, y_inicio + float(indice) * 19.0, placa.size.x - 28.0, 17.0)
 		EstiloInterface.desenhar_linha_opcao(_tela, linha, selecionada)
+		var cor := Paleta.INTERFACE_TEXTO if selecionada else Paleta.INTERFACE_TEXTO_SUAVE
+		if desabilitada:
+			cor = Paleta.INTERFACE_BORDA
 		FontePixel.desenhar(
 			_tela,
 			textos[indice],
 			Vector2(linha.position.x, linha.position.y + 5.0),
-			Paleta.INTERFACE_TEXTO if selecionada else Paleta.INTERFACE_TEXTO_SUAVE,
+			cor,
 			1,
 			HORIZONTAL_ALIGNMENT_CENTER,
 			linha.size.x

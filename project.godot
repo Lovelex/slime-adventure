@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Slime Adventure"
 config/description="Jogo de plataforma da jam The Last Pixel"
-run/main_scene="res://cenas/inicio.tscn"
+run/main_scene="res://cenas/abertura.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]

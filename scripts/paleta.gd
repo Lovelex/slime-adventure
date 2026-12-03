@@ -64,6 +64,10 @@ const TERRA_LUZ := Color("a86b47")
 const TERRA_MEIO := Color("8a5236")
 const TERRA_ESCURA := Color("633926")
 const TERRA_FUNDA := Color("45261a")
+# Caverna (fundo revelado atrás de uma Parede Falsa): terra mais funda que a do terreno
+const CAVERNA_FUNDO := Color("361e14")
+const CAVERNA_PEDRA := Color("4a2a1c")
+const CAVERNA_PEDRA_LUZ := Color("5c3624")
 
 # --- Madeira, Bandeira e Molduras de UI --------------------------------------
 const MADEIRA_CONTORNO := Color("382012")

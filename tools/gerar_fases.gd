@@ -8,7 +8,7 @@ const TILE := 16
 
 const FASES := {
 	"01_rastro": {
-		"medalhas": [4.23, 7.0, 10.0],  # ouro, prata, bronze (segundos)
+		"medalhas": [5.0, 7.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
 		"nome": "1. RASTRO NO MATAGAL",
 		"largura": 38,
 		"inicio": Vector2i(2, 11),
@@ -34,7 +34,7 @@ const FASES := {
 		],
 	},
 	"02_parede": {
-		"medalhas": [2.0, 3.5, 5.5],  # ouro, prata, bronze (segundos)
+		"medalhas": [6.0, 8.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
 		"nome": "2. VALE DAS PAREDES",
 		"largura": 30,
 		"inicio": Vector2i(2, 14),
@@ -61,7 +61,7 @@ const FASES := {
 		],
 	},
 	"03_portal": {
-		"medalhas": [3.0, 5.0, 8.0],  # ouro, prata, bronze (segundos)
+		"medalhas": [3.0, 5.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
 		"nome": "3. PORTAL DE GOSMA",
 		"largura": 38,
 		"inicio": Vector2i(2, 9),
@@ -87,7 +87,7 @@ const FASES := {
 		],
 	},
 	"04_escada": {
-		"medalhas": [2.5, 4.0, 6.0],  # ouro, prata, bronze (segundos)
+		"medalhas": [2.5, 4.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
 		"nome": "4. ESCADA DE GOSMA",
 		"largura": 36,
 		"inicio": Vector2i(2, 13),
@@ -113,7 +113,7 @@ const FASES := {
 		],
 	},
 	"05_poco": {
-		"medalhas": [3.0, 5.0, 8.0],  # ouro, prata, bronze (segundos)
+		"medalhas": [3.0, 5.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
 		"nome": "5. POÇO DAS PAREDES",
 		"largura": 20,
 		"inicio": Vector2i(7, 26),
@@ -152,7 +152,7 @@ const FASES := {
 		],
 	},
 	"06_buracos": {
-		"medalhas": [3.0, 5.0, 8.0],  # ouro, prata, bronze (segundos)
+		"medalhas": [3.0, 5.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
 		"nome": "6. PONTE DE BURACOS",
 		"largura": 44,
 		"inicio": Vector2i(2, 11),
@@ -178,7 +178,7 @@ const FASES := {
 		],
 	},
 	"07_muralha": {
-		"medalhas": [4.0, 6.5, 10.0],  # ouro, prata, bronze (segundos)
+		"medalhas": [4.0, 6.5],  # ouro, prata (segundos; acima da prata é bronze, não passa)
 		"nome": "7. MURALHA",
 		"largura": 40,
 		"inicio": Vector2i(2, 12),
@@ -204,7 +204,7 @@ const FASES := {
 		],
 	},
 	"08_teto": {
-		"medalhas": [2.5, 4.0, 6.0],  # ouro, prata, bronze (segundos)
+		"medalhas": [2.5, 4.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
 		"nome": "8. TETO BAIXO",
 		"largura": 40,
 		"inicio": Vector2i(2, 12),
@@ -230,7 +230,7 @@ const FASES := {
 		],
 	},
 	"09_torre": {
-		"medalhas": [5.0, 8.0, 12.0],  # ouro, prata, bronze (segundos)
+		"medalhas": [5.0, 8.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
 		"nome": "9. TORRE",
 		"largura": 24,
 		"inicio": Vector2i(5, 30),
@@ -273,7 +273,7 @@ const FASES := {
 		],
 	},
 	"10_ultimo_pixel": {
-		"medalhas": [5.0, 8.0, 12.0],  # ouro, prata, bronze (segundos)
+		"medalhas": [5.0, 8.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
 		"nome": "10. O ÚLTIMO PIXEL",
 		"largura": 60,
 		"inicio": Vector2i(2, 12),
@@ -363,10 +363,9 @@ func _salvar_fase(caminho: String, definicao: Dictionary, tileset: TileSet) -> v
 	raiz.name = "Fase"
 	raiz.set_script(load("res://scripts/fase.gd"))
 	raiz.set("nome_fase", definicao.get("nome", ""))
-	var medalhas: Array = definicao.get("medalhas", [1.5, 2.5, 4.0])
+	var medalhas: Array = definicao.get("medalhas", [1.5, 2.5])
 	raiz.set("tempo_ouro", medalhas[0])
 	raiz.set("tempo_prata", medalhas[1])
-	raiz.set("tempo_bronze", medalhas[2])
 
 	var terreno: TileMapLayer = load("res://scripts/terreno.gd").new()
 	terreno.name = "Terreno"
@@ -389,6 +388,14 @@ func _salvar_fase(caminho: String, definicao: Dictionary, tileset: TileSet) -> v
 	blocos_chave.tile_set = load("res://arte/blocos_chave.tres")
 	raiz.add_child(blocos_chave)
 	blocos_chave.owner = raiz
+
+	# Camada vazia, pronta para pintar Paredes Falsas (mesmo tile do Terreno, sem colisão)
+	var parede_falsa: TileMapLayer = load("res://scripts/parede_falsa.gd").new()
+	parede_falsa.name = "ParedeFalsa"
+	parede_falsa.tile_set = terreno.tile_set
+	parede_falsa.collision_enabled = false
+	raiz.add_child(parede_falsa)
+	parede_falsa.owner = raiz
 
 	var inicio := Marker2D.new()
 	inicio.name = "Inicio"

@@ -25,6 +25,9 @@ const FRANJAS := [
 # deste script" (privado). ": Node2D" fixa o tipo (tipagem estática = menos bugs).
 # Este nó filho é a "folha transparente" onde desenhamos a decoração por cima dos tiles.
 var _decoracao: Node2D
+# Outras camadas de terreno da fase (ex.: ParedeFalsa) que contam como vizinhas no autotile: assim a
+# parede falsa emenda com a terra de verdade sem borda nem grama no meio. Recalculada a cada desenho.
+var _camadas_vizinhas: Array[Terreno] = []
 
 
 # _ready() é chamada UMA vez, quando o nó entra na cena (no jogo ou no editor).
@@ -45,12 +48,43 @@ func _ready() -> void:
 	# "changed" dispara quando os tiles mudam (você pintou/apagou) -> pedimos um redesenho.
 	# queue_redraw() agenda para o fim do quadro: por isso a grama surge um instante depois.
 	changed.connect(_decoracao.queue_redraw)
+	# Quando uma camada vizinha muda (você pintou a parede falsa), esta redesenha as bordas também
+	_ligar_camadas_vizinhas.call_deferred()
+
+
+func _ligar_camadas_vizinhas() -> void:
+	if not get_parent():
+		return
+	for irmao in get_parent().get_children():
+		if irmao is Terreno and irmao != self and not irmao.changed.is_connected(redesenhar):
+			irmao.changed.connect(redesenhar)
+
+
+## Pede um novo desenho da grama e das bordas (ex.: uma parede falsa vizinha foi revelada)
+func redesenhar() -> void:
+	if _decoracao:
+		_decoracao.queue_redraw()
+
+
+## Se esta camada conta como terreno para o autotile das vizinhas (ParedeFalsa revelada não conta)
+func conta_como_vizinho() -> bool:
+	return true
 
 
 # Pergunta simples: "tem tile nesta célula?". Vector2i = vetor de inteiros (coluna, linha).
 # get_cell_source_id devolve -1 quando a célula está vazia.
-func _tem_tile(celula: Vector2i) -> bool:
+func _tem_tile_proprio(celula: Vector2i) -> bool:
 	return get_cell_source_id(celula) != -1
+
+
+# Para o autotile vale o tile desta camada ou o de uma camada vizinha (terreno + parede falsa)
+func _tem_tile(celula: Vector2i) -> bool:
+	if _tem_tile_proprio(celula):
+		return true
+	for camada in _camadas_vizinhas:
+		if camada.get_cell_source_id(celula) != -1:
+			return true
+	return false
 
 
 # Chamada pelo sinal "draw" da _decoracao. Percorre todos os tiles pintados e decora cada um.
@@ -58,6 +92,11 @@ func _desenhar() -> void:
 	# Tamanho do tile em pixels (16). O "if ... else" numa linha é o operador ternário do GDScript:
 	# se ainda não houver tileset (caso raro no editor), usa 16.
 	var tamanho := float(tile_set.tile_size.x) if tile_set else 16.0
+	_camadas_vizinhas.clear()
+	if get_parent():
+		for irmao in get_parent().get_children():
+			if irmao is Terreno and irmao != self and irmao.visible and irmao.conta_como_vizinho():
+				_camadas_vizinhas.append(irmao)
 	# get_used_cells() = lista de todas as células que têm tile.
 	for celula in get_used_cells():
 		_desenhar_solido(celula, tamanho)

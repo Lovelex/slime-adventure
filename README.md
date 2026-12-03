@@ -14,7 +14,8 @@ A slime deixa rastro por onde encosta e encolhe estágio por estágio até sobra
 | Atravessar a gosma | X / L | **X** (cima), **L** ou **R** |
 | Confirmar nas telas | Enter / Espaço / C / Z | **Start (`+`)**, **A** (direita) ou **B** (baixo) |
 | Reiniciar a run (gasta a run, como morrer) | R | **Select (`-`)** |
-| Pausa (continuar / reiniciar a fase com as 3 runs / menu inicial) | Esc ou P | **Start (`+`)** |
+| Olhar o mapa (a câmera anda pela fase inteira; soltou, volta para a slime) | Segurar Q + Setas / WASD | **Analógico Direito** (ou segurar R3 + D-Pad) |
+| Pausa (continuar / reiniciar último ponto / reiniciar fase / opções / menu inicial) | Esc ou P | **Start (`+`)** |
 | Tela cheia | F11 | — |
 
 **Na parede (estilo Super Meat Boy):** basta segurar na direção da parede no ar para deslizar devagar pintando a superfície; aperte **Pulo** para chutar para o outro lado (sem botão de agarrar).
@@ -32,7 +33,9 @@ O jogo abre em **inglês** (padrão da jam). Para jogar em português: **Tab** o
 
 ## Medalhas
 
-Cada fase tem 3 tempos no nó raiz (Inspector > **Medalhas**): `Tempo Ouro`, `Tempo Prata` e `Tempo Bronze`, em segundos, contados no cronômetro da run (cada run nova volta a valer ouro); o menu de pausa mostra os 3 tempos. Acima do bronze é **cobre**: a slime chega, mas a fase recomeça; só passa de fase com bronze ou melhor. A flâmula da bandeira muda de cor conforme a medalha que ainda dá para pegar. Na placa de conclusão, **TENTAR DE NOVO** faz o mesmo que o Select (gasta a run e volta com a vida que sobrar, rastro mantido; na última vida a fase recomeça limpa) e **REPETIR FASE** recomeça a fase com as 3 runs.
+Cada fase tem 2 tempos no nó raiz (Inspector > **Medalhas**): `Tempo Ouro` e `Tempo Prata`, em segundos, contados no cronômetro da run (cada run nova volta a valer ouro); o menu de pausa mostra os 2 tempos. Acima da prata é **bronze**: a slime chega, mas a fase recomeça; só passa de fase com prata ou melhor. O **Pixel Dourado só fica com ouro**: enquanto a slime carrega ele, todos os tempos ganham `Bonus Pixel` segundos (o custo do desvio até ele, padrão 2 s) e o HUD mostra "PIXEL ATÉ"; se o tempo passa do ouro + bônus, o pixel larga a slime e volta para o lugar (nessa run não dá para pegar de novo, mas o bônus continua valendo para a prata). A flâmula da bandeira muda de cor conforme a medalha que ainda dá para pegar. Na placa de conclusão e na pausa, **REINICIAR ÚLTIMO PONTO** faz o mesmo que o Select (gasta a run e volta com a vida que sobrar, rastro mantido) e fica desabilitado na última vida; **REINICIAR FASE** recomeça a fase com as 3 runs.
+
+A melhor medalha de cada fase fica salva. No menu inicial, **COMEÇAR JOGO** abre a lista de fases com a melhor medalha de cada uma: dá para entrar nas já vencidas (prata ou melhor) e na seguinte à última vencida (a fase 1 sempre, marcada NOVA!); as outras aparecem trancadas. A lista abre na fase liberada mais adiantada. Cada fase vencida mostra também o melhor tempo de run sem o Pixel Dourado (relógio) e, se a fase tem um, o melhor tempo trazendo ele (salvos em `user://config.cfg` [tempos]). A pausa mostra os mesmos recordes da fase atual.
 
 ## Como editar e criar fases
 
@@ -46,11 +49,14 @@ As fases ficam em `fases/` e são carregadas automaticamente em ordem alfabétic
 ### Conquistas
 8 conquistas dentro do jogo (lista em `scripts/conquistas.gd`, salvas em `user://config.cfg` na seção `[conquistas]`). Ao desbloquear, sobe uma plaquinha com troféu na parte de baixo da tela. No menu inicial (e na tela final), **X / R** abre a lista. Para criar uma nova: acrescente uma linha em `Conquistas.LISTA` (texto em PT, tradução em `scripts/idioma.gd`) e chame `Jogo.desbloquear("identificador")` onde ela acontece; as de chegada ficam em `Fase._verificar_conquistas`.
 
+### Parede Falsa (passagem secreta)
+Selecione a camada **ParedeFalsa** no painel Cena (toda fase já tem) e pinte com o mesmo tile do terreno por cima da zona secreta. No editor ela aparece levemente azulada; no jogo fica igual à terra e emenda com o terreno sem costura, mas não tem colisão: a slime passa por dentro. Quando a slime entra num trecho, a terra falsa some e aparece o fundo de uma caverna atrás dela; trechos separados revelam cada um por si. Enquanto fechada, esconde o que está atrás também do Olhar o mapa e da lupa do Pixel Dourado. Não pega gosma e não abre Portal de Gosma (é ar).
+
 ### Chave e Blocos de Chave (passagem trancada)
 Arraste `res://cenas/chave.tscn` para dentro da fase. Para os blocos, selecione a camada **BlocosChave** no painel Cena (toda fase já tem) e pinte com o pincel/retângulo como o terreno: cada tile pintado vira um Bloco de Chave no jogo. (Também dá para arrastar `res://cenas/bloco_chave.tscn` avulso; a origem dele é o canto de cima à esquerda.) Os blocos são sólidos (dá para escorregar e pular neles), mas não pegam gosma e nenhum Portal de Gosma passa por eles.
 Ao encostar, a chave voa sozinha até a fechadura do bloco trancado mais perto dela (ease in/out), gira e destranca: todos os blocos da fase quebram em cascata. Se a run acabar, a chave volta voando e os blocos trancam de novo: toda run refaz a rota até a chave.
 
-### Pixel Perdido (colecionável, opcional)
+### Pixel Dourado (colecionável, opcional; no código `PixelPerdido`)
 
 Arraste `cenas/pixel_perdido.tscn` do painel de arquivos para dentro da fase (um por fase, de preferência num segredo). Coleta no estilo Celeste: ao encostar (ganha um pouco de massa), ele passa a voar acima da slime com um leve atraso; só é coletado de verdade ao chegar à bandeira, voando para o slot da placa de conclusão (fase sem ele coletado mostra o slot vazio). Se a run acabar antes, ele voa de volta ao lugar. Perto dele a lupa mostra o pixel. A tela final mostra quantos foram achados.
 
@@ -69,6 +75,8 @@ Para criar uma fase nova: duplique qualquer cena em `fases/` (ex.: `04_minha_fas
 ## Arte e Ferramentas
 
 Os sprites (`arte/slime.png`, `arte/olhos.png`, `arte/tiles.png`) seguem a paleta oficial em `scripts/paleta.gd`.
+
+O jogo abre com o logo do estúdio Lovelex Ideas (`arte/lovelex_ideas.jpg`, o mesmo do Kage Arena, desenhado na resolução real da janela para ficar nítido em tela cheia; cena `cenas/abertura.tscn`). Qualquer tecla, botão ou clique pula para o menu.
 
 ```sh
 godot --headless --path . -s tools/gerar_arte.gd               # regera arte/slime.png, olhos.png e tiles.png

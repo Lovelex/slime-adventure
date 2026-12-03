@@ -86,6 +86,24 @@ const ICONES := {
 		".###...",
 		".......",
 	],
+	"bandeira": [
+		"##.....",
+		"#####..",
+		"######.",
+		"#####..",
+		"#......",
+		"#......",
+		"#......",
+	],
+	"relogio": [
+		"..###..",
+		".#...#.",
+		"#..#..#",
+		"#..##.#",
+		"#.....#",
+		".#...#.",
+		"..###..",
+	],
 	"cadeado": [
 		"..###..",
 		".#...#.",
@@ -451,6 +469,39 @@ static func desenhar_logo(item: CanvasItem, esquerda_x: float, topo_y: float, te
 	var cor_ponto: Color = PixelPerdido.CORES[int(tempo * 4.5) % PixelPerdido.CORES.size()]
 	item.draw_rect(Rect2(caixa_etiqueta.position.x + 5, caixa_etiqueta.position.y + 5, 3, 3), cor_ponto)
 	FontePixel.desenhar(item, etiqueta, Vector2(caixa_etiqueta.position.x + 12, caixa_etiqueta.position.y + 4), Paleta.OURO_LUZ)
+
+
+## Rótulo de uma dica só do dispositivo em uso (teclado ou controle): veja Jogo.rotulo_dica
+## Melhores tempos da fase numa linha: relógio + tempo sem o Pixel Dourado | pixel + tempo com ele
+## (só se a fase tem pixel). Sem tempo salvo (INF) aparece "-:--.--" apagado.
+const DESLOCAMENTO_TEMPO_PIXEL := 68.0
+
+
+static func largura_recordes(mostrar_pixel: bool) -> float:
+	var largura_tempo := float(FontePixel.largura_linha("0:00.00"))
+	return DESLOCAMENTO_TEMPO_PIXEL + 9.0 + largura_tempo if mostrar_pixel else 11.0 + largura_tempo
+
+
+static func desenhar_recordes(item: CanvasItem, origem: Vector2, tempo: float, tempo_com_pixel: float, mostrar_pixel: bool, tempo_animacao: float) -> void:
+	desenhar_icone(item, "relogio", origem, Paleta.INTERFACE_TEXTO_SUAVE)
+	FontePixel.desenhar(item, texto_recorde(tempo), origem + Vector2(11, 0), Paleta.INTERFACE_TEXTO_SUAVE if tempo != INF else Paleta.INTERFACE_TEXTO_APAGADO)
+	if not mostrar_pixel:
+		return
+	var x_pixel := origem.x + DESLOCAMENTO_TEMPO_PIXEL
+	var tem_tempo := tempo_com_pixel != INF
+	var cor_pixel: Color = PixelPerdido.CORES[int(tempo_animacao * 5.0) % PixelPerdido.CORES.size()] if tem_tempo else Paleta.INTERFACE_BORDA
+	item.draw_rect(Rect2(x_pixel, origem.y + 1.0, 5, 5), Paleta.MEDALHA_CONTORNO)
+	item.draw_rect(Rect2(x_pixel + 1.0, origem.y + 2.0, 3, 3), cor_pixel)
+	FontePixel.desenhar(item, texto_recorde(tempo_com_pixel), Vector2(x_pixel + 9.0, origem.y), Paleta.OURO_LUZ if tem_tempo else Paleta.INTERFACE_TEXTO_APAGADO)
+
+
+static func texto_recorde(segundos: float) -> String:
+	return "-:--.--" if segundos == INF else Hud._formatar(segundos)
+
+
+static func rotulo_dica(item: CanvasItem, nome: String) -> String:
+	var jogo := item.get_node_or_null("/root/Jogo")
+	return jogo.rotulo_dica(nome) if jogo else nome.to_upper()
 
 
 ## Faixa discreta de dicas no rodapé (cada item é [texto_tecla, rotulo])

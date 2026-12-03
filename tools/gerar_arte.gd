@@ -1,10 +1,10 @@
 extends SceneTree
 ## Gera todos os PNGs de pixel art do projeto em res://arte/:
-##   - arte/slime.png  (9 estágios de peso/massa x 17 poses fluidas x 2 paletas: com dash / sem dash)
+##   - arte/slime.png  (9 estágios de peso/massa x 20 poses fluidas x 2 paletas: com dash / sem dash)
 ##   - arte/olhos.png  (5 expressões que nunca encolhem: normal, piscando, arregalado, panico, feliz)
 ##   - arte/tiles.png  (1 tile base 16x16: solido; grama e bordas vêm de terreno.gd)
 ##
-## Poses (0..16, célula 28x28):
+## Poses (0..19, célula 28x28):
 ##   No chão (base apoiada no solo em y=24):
 ##     0: IDLE_1 (parada normal)
 ##     1: IDLE_2 (respiração baixa)
@@ -25,6 +25,10 @@ extends SceneTree
 ##    14: DASH_DIAG_CIMA (cometa diagonal -45°)
 ##    15: DASH_DIAG_BAIXO (cometa diagonal +45°)
 ##    16: PORTAL_ESFERA (orbe luminoso atravessando a parede)
+##   Amortecimento de pouso (no chão, base apoiada em y=24):
+##    17: POUSO_CONTATO (primeiro toque no solo, base alargando enquanto o topo ainda desce)
+##    18: POUSO_PESADO (esmagamento fundo absorvendo queda alta)
+##    19: POUSO_REBOTE (quique elástico pra cima antes de voltar ao normal)
 ##
 ## Uso: godot --headless --path . -s tools/gerar_arte.gd
 
@@ -33,7 +37,7 @@ const TILE := 16
 const CELULA_SLIME := 28
 const CENTRO_X := 14
 const PE_Y := 24
-const POSES := 17
+const POSES := 20
 
 # 9 estágios de peso: índice 0 = último pixel (1x1), índice 8 = cheia (16x14)
 const ESTAGIOS := [
@@ -67,7 +71,7 @@ func _init() -> void:
 	_gerar_slime()
 	_gerar_olhos()
 	_gerar_bloco_chave()
-	print("arte gerada com sucesso (tiles.png, slime.png 17 poses x 9 pesos, olhos.png, bloco_chave.png)")
+	print("arte gerada com sucesso (tiles.png, slime.png 20 poses x 9 pesos, olhos.png, bloco_chave.png)")
 	quit()
 
 
@@ -120,13 +124,17 @@ func _gerar_slime() -> void:
 	imagem.save_png("res://arte/slime.png")
 
 
+func _pose_no_chao(pose: int) -> bool:
+	return pose <= 6 or pose >= 17
+
+
 func _pintar_pose(imagem: Image, origem_x: int, origem_y: int, largura: int, altura: int, pose: int, cores: Array) -> void:
 	# Estágio 0 (1x1 px): último pixel!
 	if largura == 1:
 		if pose == 16:
 			_pintar_portal_esfera(imagem, origem_x, origem_y, 2.5)
 		else:
-			var y_pixel := PE_Y if pose <= 6 else PE_Y - 2
+			var y_pixel := PE_Y if _pose_no_chao(pose) else PE_Y - 2
 			imagem.set_pixel(origem_x + CENTRO_X, origem_y + y_pixel, cores[2])
 		return
 
@@ -160,7 +168,7 @@ func _pintar_pose(imagem: Image, origem_x: int, origem_y: int, largura: int, alt
 		4:  # CORRE_ESTICA: corrida veloz (rastro) bem baixa e alongada pra frente
 			_pintar_chao(imagem, origem_x, origem_y, float(largura + delta_largura + 2), float(maxi(3, altura - delta_altura)), float(delta_largura) * 1.6, 0.26, cores)
 		5:  # POUSO: esmagada com peso real contra o chão
-			_pintar_chao(imagem, origem_x, origem_y, float(largura + delta_largura + 3), float(maxi(3, altura - delta_altura - 1)), 0.0, 0.34, cores)
+			_pintar_chao(imagem, origem_x, origem_y, float(largura + delta_largura + 1), float(maxi(3, altura - delta_altura - 1)), 0.0, 0.24, cores, 0.32)
 		6:  # FREIO: derrapando para trás contra o embalo
 			_pintar_chao(imagem, origem_x, origem_y, float(largura + delta_largura), float(maxi(3, altura - curto)), -float(delta_largura) * 1.4, 0.22, cores)
 
@@ -188,19 +196,27 @@ func _pintar_pose(imagem: Image, origem_x: int, origem_y: int, largura: int, alt
 		15:  # DASH_DIAG_BAIXO: cometa diagonal +45°
 			_pintar_ar(imagem, origem_x, origem_y, centro_y_ar, raio_medio * 1.42, raio_medio * 0.70, PI * 0.25, 0.42, cores)
 
+		# --- AMORTECIMENTO DE POUSO (transição orgânica da queda até o repouso) ---
+		17:  # POUSO_CONTATO: base recém-encostada começa a alargar enquanto o topo ainda desce
+			_pintar_chao(imagem, origem_x, origem_y, minf(19.0, float(largura) + 1.0), float(maxi(3, altura - 1)), 0.0, 0.22, cores, 0.22)
+		18:  # POUSO_PESADO: esmagamento máximo de queda alta, panqueca larga assentada no chão
+			_pintar_chao(imagem, origem_x, origem_y, minf(22.0, float(largura + delta_largura + 3)), float(maxi(3, altura - delta_altura - 3)), 0.0, 0.16, cores, 0.62)
+		19:  # POUSO_REBOTE: quique elástico pra cima antes de assentar no chão
+			_pintar_chao(imagem, origem_x, origem_y, float(maxi(3, largura - maxi(1, delta_largura))), float(altura + maxi(1, delta_altura)), 0.0, 0.04, cores)
+
 
 func _pintar_micro_2px(imagem: Image, origem_x: int, origem_y: int, pose: int, cores: Array) -> void:
 	if pose == 16:
 		_pintar_portal_esfera(imagem, origem_x, origem_y, 3.0)
 		return
-	var y_base := PE_Y if pose <= 6 else PE_Y - 2
-	if pose == 5 or pose == 13:
+	var y_base := PE_Y if _pose_no_chao(pose) else PE_Y - 2
+	if pose == 5 or pose == 13 or pose == 18:
 		# Achatada / dash horizontal: 3x1
 		_pintar_pixel_seguro(imagem, origem_x + CENTRO_X - 1, origem_y + y_base, cores[3])
 		_pintar_pixel_seguro(imagem, origem_x + CENTRO_X, origem_y + y_base, cores[2])
 		_pintar_pixel_seguro(imagem, origem_x + CENTRO_X + 1, origem_y + y_base, cores[1])
-	elif pose == 7 or pose == 11:
-		# Subindo / caindo rápido: 1x3
+	elif pose == 7 or pose == 11 or pose == 19:
+		# Subindo / caindo rápido / rebote vertical: 1x3
 		_pintar_pixel_seguro(imagem, origem_x + CENTRO_X, origem_y + y_base - 2, cores[3])
 		_pintar_pixel_seguro(imagem, origem_x + CENTRO_X, origem_y + y_base - 1, cores[2])
 		_pintar_pixel_seguro(imagem, origem_x + CENTRO_X, origem_y + y_base, cores[1])
@@ -212,10 +228,20 @@ func _pintar_micro_2px(imagem: Image, origem_x: int, origem_y: int, pose: int, c
 		_pintar_pixel_seguro(imagem, origem_x + CENTRO_X, origem_y + y_base, cores[1])
 
 
-func _pintar_chao(imagem: Image, origem_x: int, origem_y: int, largura: float, altura: float, inclinacao: float, peso_base: float, cores: Array) -> void:
+func _pintar_chao(
+	imagem: Image,
+	origem_x: int,
+	origem_y: int,
+	largura: float,
+	altura: float,
+	inclinacao: float,
+	peso_base: float,
+	cores: Array,
+	achatamento_base := 0.14
+) -> void:
 	var altura_inteira := maxi(3, roundi(altura))
 	var topo := PE_Y - altura_inteira + 1
-	var achatamento := float(maxi(0, roundi(altura * 0.14)))
+	var achatamento := float(maxi(0, roundi(altura * achatamento_base)))
 	var raio_x := largura * 0.5
 	var raio_y := (altura + achatamento) * 0.5
 	var centro_x := float(CENTRO_X) + (0.5 if roundi(largura) % 2 == 1 else 0.0)
