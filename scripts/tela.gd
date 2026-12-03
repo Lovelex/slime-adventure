@@ -1,0 +1,412 @@
+extends Node2D
+## Menu inicial e tela final (480x270): paisagem calma do Matagal (sem gameplay),
+## logo em pixel art, slime descansando na grama e cartões limpos para Jogar,
+## Conquistas e Opções (volume, tela cheia, idioma e troca de botões).
+
+@export_multiline var titulo := "SLIME ADVENTURE"
+@export_multiline var subtitulo := "THE LAST PIXEL"
+@export var fase_seguinte := 0
+@export var mostrar_pixels_perdidos := false  ## verdadeiro na tela final (cenas/fim.tscn)
+
+const ACOES_NAVEGACAO := ["cima", "baixo", "esquerda", "direita", "confirmar", "voltar_menu"]
+
+var _tempo := 0.0
+var _textura_slime: Texture2D
+var _textura_olhos: Texture2D
+var _selecao := 0
+var _apertos := {}
+var _segurando := {}
+
+var _painel_opcoes := PainelOpcoes.new()
+var _painel_conquistas := PainelConquistas.new()
+
+var _pixels_perdidos := Vector2i.ZERO
+var _conquistas_contagem := Vector2i.ZERO
+var _ouros := 0
+var _total_fases := 0
+
+const FLORES := [
+	Vector3i(48, 224, 0),
+	Vector3i(118, 226, 1),
+	Vector3i(214, 225, 2),
+	Vector3i(274, 221, 0),
+	Vector3i(422, 217, 1),
+	Vector3i(454, 221, 2),
+]
+
+const PARTICULAS_SOL := [
+	Vector3(64, 58, 0.35),
+	Vector3(172, 92, 0.25),
+	Vector3(286, 48, 0.42),
+	Vector3(356, 126, 0.30),
+	Vector3(418, 74, 0.38),
+	Vector3(244, 152, 0.28),
+]
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_textura_slime = load("res://arte/slime.png")
+	_textura_olhos = load("res://arte/olhos.png")
+	var fundo := Fundo.new()
+	add_child(fundo)
+	_atualizar_resumo()
+	# Evita disparar uma ação se alguma tecla ainda estava pressionada ao entrar na cena
+	for acao: String in ACOES_NAVEGACAO:
+		_segurando[acao] = Input.is_action_pressed(acao)
+
+
+func _atualizar_resumo() -> void:
+	var jogo := get_node_or_null("/root/Jogo")
+	if jogo == null:
+		return
+	_conquistas_contagem = jogo.contar_conquistas()
+	_pixels_perdidos = jogo.contar_pixels_perdidos()
+	_ouros = jogo.contar_ouros()
+	_total_fases = jogo.fases.size()
+
+
+func _input(evento: InputEvent) -> void:
+	var jogo := get_node_or_null("/root/Jogo")
+	if _painel_opcoes.aberto:
+		if _painel_opcoes.tratar_evento_bruto(evento, jogo):
+			get_viewport().set_input_as_handled()
+			return
+		if _painel_opcoes.tratar_mouse(evento, jogo):
+			get_viewport().set_input_as_handled()
+			return
+		return
+	if _painel_conquistas.aberto:
+		if _painel_conquistas.tratar_mouse(evento, jogo):
+			get_viewport().set_input_as_handled()
+			return
+		return
+	if evento is InputEventMouseMotion:
+		var indice_alvo := _indice_botao_sob_mouse(evento.position)
+		if indice_alvo >= 0 and indice_alvo != _selecao:
+			_selecao = indice_alvo
+			if jogo and jogo.som_interface:
+				jogo.som_interface.tocar_mover()
+	elif evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT:
+		var indice_clicado := _indice_botao_sob_mouse(evento.position)
+		if indice_clicado >= 0:
+			_selecao = indice_clicado
+			_executar_opcao_menu()
+			get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	_tempo += delta
+	_painel_opcoes.atualizar(delta)
+	_painel_conquistas.atualizar(delta)
+
+	for acao: String in ACOES_NAVEGACAO:
+		var agora := Input.is_action_pressed(acao)
+		_apertos[acao] = agora and not _segurando.get(acao, false)
+		_segurando[acao] = agora
+
+	var comandos := {
+		"cima": _apertos.get("cima", false),
+		"baixo": _apertos.get("baixo", false),
+		"esquerda": _apertos.get("esquerda", false),
+		"direita": _apertos.get("direita", false),
+		"confirmar": _apertos.get("confirmar", false),
+		"voltar": _apertos.get("voltar_menu", false),
+	}
+
+	var jogo := get_node_or_null("/root/Jogo")
+	if _painel_opcoes.aberto:
+		_painel_opcoes.processar_comandos(comandos, jogo)
+	elif _painel_conquistas.aberto:
+		if _painel_conquistas.processar_comandos(comandos, jogo):
+			_atualizar_resumo()
+	else:
+		_processar_menu_principal(comandos, jogo)
+
+	queue_redraw()
+
+
+func _processar_menu_principal(comandos: Dictionary, jogo: Node) -> void:
+	if mostrar_pixels_perdidos:
+		if comandos["esquerda"] or comandos["cima"]:
+			_selecao = posmod(_selecao - 1, 3)
+			if jogo and jogo.som_interface:
+				jogo.som_interface.tocar_mover()
+		elif comandos["direita"] or comandos["baixo"]:
+			_selecao = posmod(_selecao + 1, 3)
+			if jogo and jogo.som_interface:
+				jogo.som_interface.tocar_mover()
+		elif comandos["confirmar"]:
+			_executar_opcao_menu()
+	else:
+		if comandos["cima"]:
+			_selecao = posmod(_selecao - 1, 3)
+			if jogo and jogo.som_interface:
+				jogo.som_interface.tocar_mover()
+		elif comandos["baixo"]:
+			_selecao = posmod(_selecao + 1, 3)
+			if jogo and jogo.som_interface:
+				jogo.som_interface.tocar_mover()
+		elif comandos["confirmar"]:
+			_executar_opcao_menu()
+
+
+func _executar_opcao_menu() -> void:
+	var jogo := get_node_or_null("/root/Jogo")
+	if jogo == null:
+		return
+	if mostrar_pixels_perdidos:
+		match _selecao:
+			0:
+				if jogo.som_interface:
+					jogo.som_interface.tocar_confirmar()
+				jogo.ir_para(fase_seguinte)
+			1:
+				if jogo.som_interface:
+					jogo.som_interface.tocar_confirmar()
+				_painel_conquistas.abrir(jogo)
+			2:
+				if jogo.som_interface:
+					jogo.som_interface.tocar_voltar()
+				get_tree().change_scene_to_file.call_deferred("res://cenas/inicio.tscn")
+	else:
+		match _selecao:
+			0:
+				if jogo.som_interface:
+					jogo.som_interface.tocar_confirmar()
+				jogo.ir_para(fase_seguinte)
+			1:
+				if jogo.som_interface:
+					jogo.som_interface.tocar_confirmar()
+				_painel_conquistas.abrir(jogo)
+			2:
+				if jogo.som_interface:
+					jogo.som_interface.tocar_confirmar()
+				_painel_opcoes.abrir()
+
+
+func _retangulo_botao_inicio(indice: int) -> Rect2:
+	return Rect2(34.0, 114.0 + float(indice) * 30.0, 174.0, 24.0)
+
+
+func _retangulo_botao_fim(indice: int) -> Rect2:
+	return Rect2(78.0 + float(indice) * 110.0, 174.0, 104.0, 24.0)
+
+
+func _indice_botao_sob_mouse(posicao: Vector2) -> int:
+	for indice in 3:
+		var retangulo := _retangulo_botao_fim(indice) if mostrar_pixels_perdidos else _retangulo_botao_inicio(indice)
+		if retangulo.has_point(posicao):
+			return indice
+	return -1
+
+
+func _draw() -> void:
+	_desenhar_cenario_calmo()
+
+	if mostrar_pixels_perdidos:
+		_desenhar_tela_final()
+	else:
+		_desenhar_menu_inicial()
+
+	var jogo := get_node_or_null("/root/Jogo")
+	if _painel_conquistas.aberto:
+		_painel_conquistas.desenhar(self)
+	elif _painel_opcoes.aberto:
+		_painel_opcoes.desenhar(self, jogo)
+
+
+## Cenário ilustrado fixo (sem gameplay rodando): colina suave de grama, flores,
+## poeira de sol lenta e a slime descansando sobre o rastro rosa.
+func _desenhar_cenario_calmo() -> void:
+	# Partículas discretas de sol flutuando no ar
+	for particula: Vector3 in PARTICULAS_SOL:
+		var x_particula := fmod(particula.x + _tempo * (4.0 + particula.z * 8.0), 480.0)
+		var y_particula := particula.y + sin(_tempo * 1.4 + particula.x * 0.1) * 3.0
+		draw_rect(Rect2(roundf(x_particula), roundf(y_particula), 1, 1), Color(Paleta.NUVEM_LUZ, 0.72))
+
+	# Relevo calmo do terreno: mais baixo à esquerda (menu) e um degrau aconchegante à direita (slime)
+	for x in 480:
+		var y_chao := _altura_chao(x)
+		draw_rect(Rect2(x, y_chao, 1, 270 - y_chao), Paleta.TERRA_MEIO)
+		# Faixa de terra mais funda na parte inferior
+		var profundidade_terra := y_chao + 18 + ((x * 3 + 7) % 4)
+		if profundidade_terra < 270:
+			draw_rect(Rect2(x, profundidade_terra, 1, 270 - profundidade_terra), Paleta.TERRA_ESCURA)
+		# Camada de grama pixel-perfect
+		draw_rect(Rect2(x, y_chao, 1, 1), Paleta.GRAMA_CONTORNO)
+		draw_rect(Rect2(x, y_chao + 1, 1, 2), Paleta.GRAMA_TOPO)
+		var caida_grama := 3 + ((x * 5 + 3) % 3)
+		draw_rect(Rect2(x, y_chao + 3, 1, caida_grama), Paleta.GRAMA_MEIO)
+		draw_rect(Rect2(x, y_chao + 3 + caida_grama, 1, 1), Paleta.GRAMA_ESCURA)
+		draw_rect(Rect2(x, y_chao + 4 + caida_grama, 1, 1), Paleta.TERRA_ESCURA)
+		# Tufinhos de grama pontuais
+		if x % 17 == 5:
+			draw_rect(Rect2(x, y_chao - 2, 1, 2), Paleta.GRAMA_MEIO)
+			draw_rect(Rect2(x, y_chao - 2, 1, 1), Paleta.GRAMA_TOPO)
+
+	# Florzinhas minúsculas na grama
+	var cores_flores := [Paleta.NUVEM_LUZ, Paleta.OURO_LUZ, Paleta.SLIME_LUZ]
+	for flor: Vector3i in FLORES:
+		var y_base := _altura_chao(flor.x)
+		draw_rect(Rect2(flor.x, y_base - 3, 1, 3), Paleta.GRAMA_ESCURA)
+		draw_rect(Rect2(flor.x - 1, y_base - 4, 3, 1), cores_flores[flor.z])
+		draw_rect(Rect2(flor.x, y_base - 5, 1, 2), cores_flores[flor.z])
+
+	# Rastro rosa brilhante descansando atrás da slime
+	var x_slime := 362 if not mostrar_pixels_perdidos else 442
+	var y_slime_chao := _altura_chao(x_slime)
+	var x_rastro_inicio := x_slime - (74 if not mostrar_pixels_perdidos else 44)
+	for x_rastro in range(x_rastro_inicio, x_slime + 6):
+		var y_local := _altura_chao(x_rastro)
+		draw_rect(Rect2(x_rastro, y_local - 1, 1, 4), Paleta.SLIME_CONTORNO)
+		draw_rect(Rect2(x_rastro, y_local - 1, 1, 3), Paleta.SLIME_SOMBRA)
+		draw_rect(Rect2(x_rastro, y_local - 1, 1, 2), Paleta.SLIME_COR)
+	var faixa_brilho := 58 if not mostrar_pixels_perdidos else 30
+	var x_brilho := x_rastro_inicio + 6 + (int(_tempo * 12.0) % faixa_brilho)
+	var y_brilho := _altura_chao(x_brilho)
+	draw_rect(Rect2(x_brilho, y_brilho - 1, 5, 1), Paleta.SLIME_BRILHO)
+
+	# Slime animada descansando na colina à direita
+	if _textura_slime and _textura_olhos:
+		var pose: int = [0, 1, 2, 3][int(_tempo * 3.0) % 4]
+		draw_texture_rect_region(
+			_textura_slime,
+			Rect2(x_slime - 14, y_slime_chao - 25, 28, 28),
+			Rect2(pose * 28, 8 * 28, 28, 28)
+		)
+		var piscando := fmod(_tempo, 3.4) > 3.26
+		var indice_olho := 1 if piscando else (4 if mostrar_pixels_perdidos else 0)
+		var deslocamento_y_olhos := 1 if pose == 1 else (-1 if pose == 3 else 0)
+		var deslocamento_x_olhos := -1 if not mostrar_pixels_perdidos else 0
+		draw_texture_rect_region(
+			_textura_olhos,
+			Rect2(x_slime - 8 + deslocamento_x_olhos, y_slime_chao - 13 + deslocamento_y_olhos, 16, 10),
+			Rect2(indice_olho * 16, 0, 16, 10)
+		)
+
+
+func _altura_chao(x: int) -> int:
+	if x < 244:
+		return 226
+	if x < 292:
+		var passo := (x - 244) / 6
+		return 226 - passo
+	return 218
+
+
+func _desenhar_menu_inicial() -> void:
+	EstiloInterface.desenhar_logo(self, 34.0, 26.0, _tempo)
+
+	var rotulos := [
+		[tr("COMEÇAR JOGO"), "jogar", ""],
+		[tr("CONQUISTAS"), "estrela", "%d/%d" % [_conquistas_contagem.x, _conquistas_contagem.y]],
+		[tr("OPÇÕES"), "ajustes", ""],
+	]
+	for indice in rotulos.size():
+		var retangulo := _retangulo_botao_inicio(indice)
+		EstiloInterface.desenhar_botao(
+			self,
+			retangulo,
+			rotulos[indice][0],
+			indice == _selecao and not _painel_opcoes.aberto and not _painel_conquistas.aberto,
+			_tempo,
+			rotulos[indice][1],
+			rotulos[indice][2]
+		)
+
+	if not _painel_opcoes.aberto and not _painel_conquistas.aberto:
+		EstiloInterface.desenhar_rodape(self, [
+			[tr("SETAS"), tr("NAVEGAR")],
+			["ENTER", tr("SELECIONAR")],
+		])
+
+
+func _desenhar_tela_final() -> void:
+	var caixa := Rect2(66.0, 18.0, 348.0, 192.0)
+	EstiloInterface.desenhar_painel(self, caixa, Paleta.INTERFACE_FUNDO, Paleta.INTERFACE_BORDA, Paleta.OURO_LUZ, true)
+
+	# Título e subtítulo
+	FontePixel.desenhar(
+		self,
+		tr(titulo),
+		Vector2(caixa.position.x, caixa.position.y + 14.0),
+		Paleta.SLIME_COR,
+		2,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		caixa.size.x,
+		Paleta.SLIME_CONTORNO,
+		true
+	)
+	FontePixel.desenhar(
+		self,
+		tr(subtitulo),
+		Vector2(caixa.position.x, caixa.position.y + 36.0),
+		Paleta.OURO_LUZ,
+		1,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		caixa.size.x
+	)
+	EstiloInterface.desenhar_divisor(self, caixa.position.x + 18.0, caixa.position.y + 50.0, caixa.size.x - 36.0)
+
+	# 3 cartões de estatísticas da jornada
+	var estatisticas := [
+		["pixel", tr("PIXELS PERDIDOS"), "%d/%d" % [_pixels_perdidos.x, _pixels_perdidos.y], _pixels_perdidos.y > 0 and _pixels_perdidos.x == _pixels_perdidos.y],
+		["ouro", tr("OUROS"), "%d/%d" % [_ouros, _total_fases], _total_fases > 0 and _ouros == _total_fases],
+		["trofeu", tr("CONQUISTAS"), "%d/%d" % [_conquistas_contagem.x, _conquistas_contagem.y], _conquistas_contagem.y > 0 and _conquistas_contagem.x == _conquistas_contagem.y],
+	]
+	var largura_bloco := 98.0
+	var inicio_x := caixa.position.x + 18.0
+	for indice in estatisticas.size():
+		var dados: Array = estatisticas[indice]
+		var completo: bool = dados[3]
+		var bloco := Rect2(inicio_x + float(indice) * (largura_bloco + 9.0), caixa.position.y + 58.0, largura_bloco, 50.0)
+		EstiloInterface.desenhar_rebaixado(self, bloco, Paleta.INTERFACE_CARTAO, Paleta.OURO_ESCURO if completo else Paleta.INTERFACE_BORDA)
+		var centro_icone := Vector2(bloco.position.x + bloco.size.x * 0.5, bloco.position.y + 13.0)
+		match dados[0]:
+			"pixel":
+				var cor_pixel: Color = PixelPerdido.CORES[int(_tempo * 5.0) % PixelPerdido.CORES.size()]
+				draw_rect(Rect2(centro_icone - Vector2(3, 3), Vector2(7, 7)), Paleta.MEDALHA_CONTORNO)
+				draw_rect(Rect2(centro_icone - Vector2(2, 2), Vector2(5, 5)), cor_pixel)
+			"ouro":
+				EstiloInterface.desenhar_medalha(self, centro_icone, Fase.Medalha.OURO, 5)
+			"trofeu":
+				Conquistas.desenhar_trofeu(self, centro_icone - Vector2(3.5, 4.0), true)
+		FontePixel.desenhar(self, dados[2], Vector2(bloco.position.x, bloco.position.y + 24.0), Paleta.OURO_LUZ if completo else Paleta.INTERFACE_TEXTO, 1, HORIZONTAL_ALIGNMENT_CENTER, bloco.size.x)
+		FontePixel.desenhar(self, dados[1], Vector2(bloco.position.x, bloco.position.y + 37.0), Paleta.INTERFACE_TEXTO_APAGADO, 1, HORIZONTAL_ALIGNMENT_CENTER, bloco.size.x)
+
+	FontePixel.desenhar(
+		self,
+		tr("ATÉ A ÚLTIMA GOTA DE GOSMA VALEU A PENA.\nOBRIGADO POR JOGAR!"),
+		Vector2(caixa.position.x, caixa.position.y + 118.0),
+		Paleta.INTERFACE_TEXTO_SUAVE,
+		1,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		caixa.size.x
+	)
+
+	# 3 botões limpos na base do resumo
+	var opcoes_fim := [tr("JOGAR DE NOVO"), tr("CONQUISTAS"), tr("MENU INICIAL")]
+	for indice in opcoes_fim.size():
+		var retangulo := _retangulo_botao_fim(indice)
+		var selecionado := indice == _selecao and not _painel_conquistas.aberto
+		var cor_fundo := Paleta.INTERFACE_SELECAO if selecionado else Paleta.INTERFACE_CARTAO
+		var cor_borda := Paleta.SLIME_COR if selecionado else Paleta.INTERFACE_BORDA
+		EstiloInterface.desenhar_rebaixado(self, retangulo, cor_fundo, cor_borda)
+		if selecionado:
+			draw_rect(Rect2(retangulo.position.x + 2, retangulo.position.y + 1, retangulo.size.x - 4, 2), Paleta.SLIME_LUZ)
+		FontePixel.desenhar(
+			self,
+			opcoes_fim[indice],
+			Vector2(retangulo.position.x, retangulo.position.y + 9.0),
+			Paleta.INTERFACE_TEXTO if selecionado else Paleta.INTERFACE_TEXTO_SUAVE,
+			1,
+			HORIZONTAL_ALIGNMENT_CENTER,
+			retangulo.size.x
+		)
+
+	if not _painel_conquistas.aberto:
+		EstiloInterface.desenhar_rodape(self, [
+			["< >", tr("NAVEGAR")],
+			["ENTER", tr("SELECIONAR")],
+		])

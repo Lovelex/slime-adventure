@@ -1,0 +1,16 @@
+[gd_resource type="TileSet" format=3 uid="uid://c5l6xl71p3445"]
+
+[ext_resource type="Texture2D" uid="uid://c84yyy6jnptey" path="res://arte/tiles.png" id="1_3isb4"]
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_l2ifk"]
+texture = ExtResource("1_3isb4")
+0:0/0 = 0
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+0:0/0/custom_data_0 = "solido"
+
+[resource]
+physics_layer_0/collision_layer = 1
+physics_layer_0/collision_mask = 0
+custom_data_layer_0/name = "tipo"
+custom_data_layer_0/type = 4
+sources/0 = SubResource("TileSetAtlasSource_l2ifk")

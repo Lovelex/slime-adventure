@@ -1,0 +1,10 @@
+[gd_resource type="TileSet" format=3 uid="uid://duqwl8xhq0rmw"]
+
+[ext_resource type="Texture2D" uid="uid://u0yyfrxe2o3t" path="res://arte/bloco_chave.png" id="1_huw32"]
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_5lda8"]
+texture = ExtResource("1_huw32")
+0:0/0 = 0
+
+[resource]
+sources/0 = SubResource("TileSetAtlasSource_5lda8")

@@ -1,0 +1,128 @@
+class_name Idioma
+extends RefCounted
+## Textos do jogo: o código e as cenas são escritos em PT-BR e esta tabela dá a versão em inglês.
+## Inglês é o padrão (jam internacional); o jogador troca para português na tela inicial ou na pausa.
+## Para um texto novo: escreva em PT no código usando tr("...") e acrescente a tradução aqui.
+
+const INGLES := {
+	# HUD e medalhas
+	"OURO": "GOLD",
+	"PRATA": "SILVER",
+	"BRONZE": "BRONZE",
+	"COBRE": "COPPER",
+	"%s ATÉ %s": "%s UNDER %s",
+	"%d VIDAS RESTANTES": "%d LIVES LEFT",
+	"ÚLTIMA CHANCE!": "LAST CHANCE!",
+	# Pausa e menus
+	"PAUSA": "PAUSED",
+	"CONTINUAR": "RESUME",
+	"REINICIAR FASE (3 RUNS)": "RESTART LEVEL (3 RUNS)",
+	"MENU INICIAL": "MAIN MENU",
+	"R / SELECT: REINICIA SÓ A RUN": "R / SELECT: RESTART THIS RUN",
+	"REINICIA SÓ A RUN": "RESTART THIS RUN",
+	"COMEÇAR JOGO": "START GAME",
+	"OPÇÕES": "OPTIONS",
+	"VOLUME": "VOLUME",
+	"TELA CHEIA": "FULLSCREEN",
+	"LIGADO": "ON",
+	"DESLIGADO": "OFF",
+	"IDIOMA": "LANGUAGE",
+	"CONTROLES": "CONTROLS",
+	"TROCAR BOTÕES": "REBIND KEYS",
+	"AÇÃO": "ACTION",
+	"TECLADO": "KEYBOARD",
+	"CONTROLE": "GAMEPAD",
+	"PULO": "JUMP",
+	"CORRER": "RUN",
+	"ATRAVESSAR": "PHASE",
+	"REINICIAR RUN": "RESTART RUN",
+	"APERTE TECLA OU BOTÃO...": "PRESS A KEY OR BUTTON...",
+	"RESTAURAR PADRÃO": "RESET DEFAULTS",
+	"PADRÃO RESTAURADO!": "DEFAULTS RESTORED!",
+	"MOVER: SETAS / WASD / D-PAD": "MOVE: ARROWS / WASD / D-PAD",
+	"SETAS": "ARROWS",
+	"AJUSTAR": "ADJUST",
+	"OK": "OK",
+	"TROCAR": "REBIND",
+	"CANCELAR": "CANCEL",
+	"NAVEGAR": "NAVIGATE",
+	"SELECIONAR": "SELECT",
+	"EXPLORAR": "BROWSE",
+	"DESBLOQUEADA": "UNLOCKED",
+	"BLOQUEADA": "LOCKED",
+	"PIXELS PERDIDOS": "LOST PIXELS",
+	"OUROS": "GOLDS",
+	"JOGAR DE NOVO": "PLAY AGAIN",
+	# Conclusão da fase
+	"FASE CONCLUÍDA!": "LEVEL CLEAR!",
+	"CHEGOU!": "MADE IT!",
+	"PRECISA DE BRONZE PARA AVANÇAR": "BRONZE NEEDED TO ADVANCE",
+	"PRÓXIMA FASE": "NEXT LEVEL",
+	# Pixel Perdido (colecionável)
+	"PIXEL PERDIDO": "LOST PIXEL",
+	"PIXEL PERDIDO: ACHADO": "LOST PIXEL: FOUND",
+	"PIXEL PERDIDO: FALTA": "LOST PIXEL: MISSING",
+	"%d/%d PIXELS PERDIDOS": "%d/%d LOST PIXELS",
+	"REPETIR FASE": "RETRY LEVEL",
+	"TENTAR DE NOVO": "TRY AGAIN",
+	"CONQUISTA!": "ACHIEVEMENT!",
+	"CONQUISTAS": "ACHIEVEMENTS",
+	"VOLTAR": "BACK",
+	"PRIMEIRO RASTRO": "FIRST TRAIL",
+	"TERMINE A FASE 1": "CLEAR LEVEL 1",
+	"OURO PURO": "PURE GOLD",
+	"GANHE OURO EM QUALQUER FASE": "GET GOLD ON ANY LEVEL",
+	"PERFECCIONISTA": "PERFECTIONIST",
+	"GANHE OURO EM TODAS AS FASES": "GET GOLD ON EVERY LEVEL",
+	"NA PRIMEIRA": "FIRST TRY",
+	"VENÇA UMA FASE SEM PERDER NENHUMA VIDA": "CLEAR A LEVEL WITHOUT LOSING A LIFE",
+	"POR UM PIXEL": "BY A PIXEL",
+	"CHEGUE À BANDEIRA NO ÚLTIMO PIXEL": "REACH THE FLAG ON YOUR LAST PIXEL",
+	"COLECIONADOR": "COLLECTOR",
+	"ACHE TODOS OS PIXELS PERDIDOS": "FIND EVERY LOST PIXEL",
+	"SEM GOSMA GRÁTIS": "NO FREE GOO",
+	"DEPOIS DE MORRER, VENÇA SEM TOCAR NO RASTRO ANTIGO": "AFTER A DEATH, WIN WITHOUT TOUCHING OLD TRAILS",
+	"QUEM PRECISA DE CHAVE?": "WHO NEEDS A KEY?",
+	"VENÇA UMA FASE COM A PASSAGEM AINDA TRANCADA": "CLEAR A LEVEL WITH THE PASSAGE STILL LOCKED",
+	# Nomes das fases
+	"1. RASTRO NO MATAGAL": "1. TRAIL IN THE THICKET",
+	"2. VALE DAS PAREDES": "2. VALLEY OF WALLS",
+	"3. PORTAL DE GOSMA": "3. GOO PORTAL",
+	"4. ESCADA DE GOSMA": "4. GOO STAIRS",
+	"5. POÇO DAS PAREDES": "5. WALL SHAFT",
+	"6. PONTE DE BURACOS": "6. BRIDGE OF GAPS",
+	"7. MURALHA": "7. THE GREAT WALL",
+	"8. TETO BAIXO": "8. LOW CEILING",
+	"9. TORRE": "9. THE TOWER",
+	"10. O ÚLTIMO PIXEL": "10. THE LAST PIXEL",
+	# Tela inicial
+	"3 RUNS POR FASE - PINTE E ATRAVESSE O TERRENO": "3 RUNS PER LEVEL - PAINT THE GROUND AND PHASE THROUGH IT",
+	"TECLADO: SETAS  C/ESPAÇO: PULO  SHIFT: CORRER  X: ATRAVESSAR\n8BITDO: B: PULO  Y/ZR: CORRER  X/R: ATRAVESSAR\nR/SELECT: REINICIAR RUN   ESC/START: PAUSA   F11: TELA CHEIA":
+		"KEYBOARD: ARROWS  C/SPACE: JUMP  SHIFT: RUN  X: PHASE\n8BITDO: B: JUMP  Y/ZR: RUN  X/R: PHASE\nR/SELECT: RESTART RUN   ESC/START: PAUSE   F11: FULLSCREEN",
+	"APERTE START, A, B OU ESPAÇO PARA COMEÇAR": "PRESS START, A, B OR SPACE TO BEGIN",
+	# Tela final
+	"VOCÊ ATRAVESSOU O MATAGAL!": "YOU CROSSED THE THICKET!",
+	"ATÉ A ÚLTIMA GOTA DE GOSMA VALEU A PENA.\nOBRIGADO POR JOGAR!": "EVERY LAST DROP OF GOO WAS WORTH IT.\nTHANKS FOR PLAYING!",
+	"APERTE START, A, B OU ESPAÇO PARA JOGAR DE NOVO": "PRESS START, A, B OR SPACE TO PLAY AGAIN",
+}
+
+const CODIGO_INGLES := "en"
+const CODIGO_PORTUGUES := "pt_BR"
+
+
+static func registrar() -> void:
+	var traducao_ingles := Translation.new()
+	traducao_ingles.locale = CODIGO_INGLES
+	# PT explícito (texto igual ao original): sem ele o Godot cairia no inglês como idioma reserva
+	var traducao_portugues := Translation.new()
+	traducao_portugues.locale = CODIGO_PORTUGUES
+	for texto: String in INGLES:
+		traducao_ingles.add_message(texto, INGLES[texto])
+		traducao_portugues.add_message(texto, texto)
+	TranslationServer.add_translation(traducao_ingles)
+	TranslationServer.add_translation(traducao_portugues)
+
+
+## Nome do idioma atual, escrito nele mesmo (para o botão de troca)
+static func rotulo_atual() -> String:
+	return "LANGUAGE: ENGLISH" if TranslationServer.get_locale().begins_with("en") else "IDIOMA: PORTUGUÊS"
