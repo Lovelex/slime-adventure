@@ -3,7 +3,7 @@
 Jam "The Last Pixel", entrega até **08/12/2026**. Regras, controles e como editar fases: `README.md`.
 
 ## Decisões do autor
-- Godot 4.7, recomeçado do zero na branch `godot` (a versão Phaser/Reventure fica na `main`).
+- Godot 4.7, recomeçado do zero (a versão Phaser/Reventure fica no primeiro commit do histórico). Branch oficial: `main`.
 - Plataforma de precisão + puzzle de rastro em `480x270` (`30x17` tiles de `16 px`), câmera com *look-ahead* suave.
 - Direção visual: bioma Matagal ensolarado + Slime Rosa-Amora esférica (9 estágios que rastejam até 1 pixel com "zoião"), sem espinhos por ora e sem barra de vida no HUD.
 - 3 runs por fase; run acaba com massa zerada ou queda; rastro persiste entre runs (andar nele é grátis e mais rápido; pular de chão/parede que já tinha gosma quando ela chegou também é grátis, e o pulo na saída do portal sempre é); entre runs o último pixel volta voando ao início; depois da 3ª run a fase recomeça limpa na hora. HUD com 2 cronômetros (total da fase, zera com as 3 runs, e da run atual), que só andam com a slime viva e depois do primeiro comando da run; lupa do último pixel aparece já perto do fim da massa.
