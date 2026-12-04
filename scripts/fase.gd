@@ -24,8 +24,9 @@ const VIZINHOS := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1,
 ## até ele). O pixel só fica com ouro: estourou o ouro + bônus, ele larga a slime e volta pro lugar.
 @export var bonus_pixel := 2.0
 
-enum Medalha { OURO, PRATA, BRONZE }
-const NOMES_MEDALHA := ["OURO", "PRATA", "BRONZE"]
+## PIXEL_PERFEITO: chegou carregando o Pixel Dourado dentro de ouro + bonus_pixel (é o que coleta ele)
+enum Medalha { PIXEL_PERFEITO, OURO, PRATA, BRONZE }
+const NOMES_MEDALHA := ["PIXEL PERFEITO", "OURO", "PRATA", "BRONZE"]
 const MEDALHA_PARA_PASSAR := Medalha.PRATA  ## prata ou melhor passa de fase; bronze recomeça
 
 @onready var terreno: TileMapLayer = $Terreno
@@ -62,7 +63,8 @@ const VELOCIDADE_TROCA_ENQUADRAMENTO := 6.0
 ## Pixel Perdido (colecionável): está seguindo a slime nesta run? Só fica salvo se ela chegar à bandeira.
 var pixel_perdido: PixelPerdido
 var pixel_na_run := false
-var pixel_escapou_na_run := false  # passou do ouro com ele: nesta run não pega mais
+var pixel_escapou_na_run := false  # passou do tempo para levar ele: foi embora, nesta run não pega mais
+var pixel_foi_carregado := false  # pegou nesta run (o bônus do desvio vale mesmo depois que ele foi embora)
 const MASSA_PIXEL_PERDIDO := 20.0  ## massa que o Pixel Perdido devolve ao ser pego
 const DISTANCIA_LUPA_PIXEL := 64.0  ## perto assim do Pixel Perdido, a lupa mostra ele
 
@@ -131,7 +133,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if is_instance_valid(slime) and slime.comecou and slime.estado != Slime.Estado.MORTO and not slime.feliz:
+	if is_instance_valid(slime) and slime.comecou and slime.estado != Slime.Estado.MORTO and not slime.feliz and not slime.esta_congelada():
 		tempo_total += delta
 		tempo_run += delta
 	if _posicao_retorno != Vector2.INF:
@@ -537,6 +539,7 @@ func _nova_slime() -> void:
 	# Run nova: o Pixel Perdido que não foi levado até a bandeira já voltou (ou volta agora) para o lugar
 	pixel_na_run = false
 	pixel_escapou_na_run = false
+	pixel_foi_carregado = false
 	if pixel_perdido and not pixel_perdido.esta_no_lugar() and pixel_perdido.estado != PixelPerdido.Estado.VOLTANDO:
 		pixel_perdido.voltar(true)
 	# A chave também volta e os blocos trancam de novo: toda run refaz a rota até a chave
@@ -558,6 +561,8 @@ func _fim_da_run(motivo: String) -> void:
 	_trocando = true
 	if pixel_na_run:
 		pixel_perdido.voltar()  # não chegou à bandeira: o Pixel Perdido voa de volta para o lugar
+	elif pixel_perdido and pixel_perdido.esta_indo_embora():
+		pixel_perdido.voltar()  # já tinha ido embora: volta para o lugar para a run seguinte
 	if chave and chave.estado in [Chave.Estado.INDO_PARA_FECHADURA, Chave.Estado.GIRANDO]:
 		chave.voltar()
 	if efeitos:
@@ -645,6 +650,9 @@ func medalha_atual() -> int:
 
 
 func medalha_para(tempo: float) -> int:
+	# Carregando o pixel é tudo ou nada: dentro do tempo é Pixel Perfeito; estourou, ele vai embora
+	if pixel_na_run and tempo <= limite_medalha(Medalha.PIXEL_PERFEITO):
+		return Medalha.PIXEL_PERFEITO
 	for medalha in [Medalha.OURO, Medalha.PRATA]:
 		if tempo <= limite_medalha(medalha):
 			return medalha
@@ -653,16 +661,33 @@ func medalha_para(tempo: float) -> int:
 
 ## Tempo máximo da medalha nesta run (com o bônus do Pixel Perdido se a slime está com ele)
 func limite_medalha(medalha: int) -> float:
-	if medalha >= Medalha.BRONZE:
-		return INF
 	# O bônus paga o desvio até o pixel: vale desde que pegou, mesmo se ele escapou depois
-	var bonus := bonus_pixel if (pixel_na_run or pixel_escapou_na_run) else 0.0
-	return [tempo_ouro, tempo_prata][medalha] + bonus
+	var bonus := bonus_pixel if (pixel_na_run or pixel_foi_carregado) else 0.0
+	match medalha:
+		Medalha.PIXEL_PERFEITO:
+			return tempo_ouro + bonus_pixel
+		Medalha.OURO:
+			return tempo_ouro + bonus
+		Medalha.PRATA:
+			return tempo_prata + bonus
+	return INF
+
+
+## Tempo da medalha como configurado na fase, sem o bônus do pixel da run atual (tabela da pausa)
+func tempo_base_medalha(medalha: int) -> float:
+	match medalha:
+		Medalha.PIXEL_PERFEITO:
+			return tempo_ouro + bonus_pixel
+		Medalha.OURO:
+			return tempo_ouro
+		Medalha.PRATA:
+			return tempo_prata
+	return INF
 
 
 static func cores_medalha(medalha: int) -> Array[Color]:
 	match medalha:
-		Medalha.OURO:
+		Medalha.PIXEL_PERFEITO, Medalha.OURO:
 			return [Paleta.OURO_LUZ, Paleta.OURO_ESCURO]
 		Medalha.PRATA:
 			return [Paleta.PRATA_LUZ, Paleta.PRATA_ESCURA]
@@ -705,7 +730,7 @@ func _chegou(corpo: Node) -> void:
 	var origem_pixel_na_tela := Vector2.ZERO
 	if pixel_perdido:
 		estado_pixel = "ja_tinha" if pixel_perdido.ja_achado else "vazio"
-		if pixel_na_run and medalha == Medalha.OURO:
+		if pixel_na_run and medalha == Medalha.PIXEL_PERFEITO:
 			estado_pixel = "novo"
 			origem_pixel_na_tela = get_viewport().get_canvas_transform() * pixel_perdido.global_position
 			pixel_perdido.coletar()
@@ -724,19 +749,25 @@ func _chegou(corpo: Node) -> void:
 	hud.mostrar_resultado(medalha, tempo_run, estado_pixel, origem_pixel_na_tela)
 
 
-## O Pixel Perdido só fica com ouro: estourou o tempo do ouro (já com o bônus), ele larga a slime e
-## volta para o lugar; nesta run não dá para pegar de novo
+## O Pixel Dourado só fica com ouro: estourou o tempo para levar ele (ouro + bônus), ele vai embora
+## da fase, esteja com a slime ou ainda no lugar; nesta run não dá para pegar de novo
 func _verificar_ouro_do_pixel() -> void:
-	if not pixel_na_run or _trocando or not is_instance_valid(slime) or slime.estado == Slime.Estado.MORTO:
+	if not pixel_perdido or pixel_escapou_na_run or _trocando or not is_instance_valid(slime) or slime.estado == Slime.Estado.MORTO:
 		return
-	if tempo_run <= limite_medalha(Medalha.OURO):
+	if not (pixel_na_run or pixel_perdido.esta_no_lugar()):
 		return
+	if tempo_run <= limite_medalha(Medalha.PIXEL_PERFEITO):
+		return
+	var estava_com_a_slime := pixel_na_run
 	pixel_na_run = false
 	pixel_escapou_na_run = true
-	pixel_perdido.voltar()
-	efeitos.estouro_portal(pixel_perdido.global_position, Vector2.UP, 6)
+	# Num segredo ainda fechado ele some quieto: voar dali entregaria onde fica
+	var discreto := not estava_com_a_slime and escondida(_celula_de(pixel_perdido.global_position))
+	pixel_perdido.ir_embora(discreto)
+	if not discreto:
+		efeitos.estouro_portal(pixel_perdido.global_position, Vector2.UP, 6)
 	var jogo := get_node_or_null("/root/Jogo")
-	if jogo:
+	if jogo and estava_com_a_slime:
 		jogo.vibrar(0.2, 0.1, 0.12)
 
 
@@ -744,6 +775,7 @@ func _pegou_pixel_perdido(corpo: Node) -> void:
 	if corpo != slime or pixel_na_run or pixel_escapou_na_run or slime.estado == Slime.Estado.MORTO:
 		return
 	pixel_na_run = true
+	pixel_foi_carregado = true
 	slime.massa = minf(slime.massa_maxima, slime.massa + MASSA_PIXEL_PERDIDO)
 	efeitos.estouro_portal(pixel_perdido.global_position, Vector2.UP, 8)
 	pixel_perdido.seguir(slime)  # ainda não é coletado: só segue a slime até a bandeira
@@ -772,7 +804,7 @@ func _verificar_conquistas(medalha: int) -> void:
 		if not blocos_chave.is_empty() and blocos_chave.all(func(bloco: BlocoChave) -> bool: return bloco.trancado()):
 			jogo.desbloquear("quem_precisa_de_chave")
 	jogo.marcar_medalha(scene_file_path, medalha)
-	if medalha == Medalha.OURO:
+	if medalha <= Medalha.OURO:  # Pixel Perfeito também é ouro
 		jogo.desbloquear("ouro_puro")
 		if jogo.contar_ouros() >= jogo.fases.size():
 			jogo.desbloquear("perfeccionista")

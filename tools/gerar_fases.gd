@@ -8,7 +8,7 @@ const TILE := 16
 
 const FASES := {
 	"01_rastro": {
-		"medalhas": [5.0, 7.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
+		"medalhas": [3.3, 7.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
 		"nome": "1. RASTRO NO MATAGAL",
 		"largura": 38,
 		"inicio": Vector2i(2, 11),
@@ -33,9 +33,37 @@ const FASES := {
 			"################....########....######",
 		],
 	},
-	"02_parede": {
-		"medalhas": [6.0, 8.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
-		"nome": "2. VALE DAS PAREDES",
+	"02_portal": {
+		"medalhas": [4.0, 8.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
+		"bonus_pixel": 2.4,  # Pixel Perfeito = ouro + bônus = 6.4 s
+		"nome": "2. PORTAL DE GOSMA",
+		"largura": 38,
+		"inicio": Vector2i(2, 9),
+		"bandeira": Vector2i(33, 7),
+		"mapa": [
+			"......................................",
+			"......................................",
+			"......................................",
+			"......................................",
+			"......................................",
+			"......................................",
+			"......................................",
+			"...........##.........................",
+			"...........##...............##########",
+			"...........##...............##########",
+			"###############.............##########",
+			"###############.............##########",
+			"###############.............##########",
+			"###############....#####....##########",
+			"###############....#####....##########",
+			"###############....#####....##########",
+			"###############....#####....##########",
+		],
+	},
+	"03_parede": {
+		"medalhas": [6.5, 9.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
+		"bonus_pixel": 1.5,  # Pixel Perfeito = ouro + bônus = 8 s
+		"nome": "3. VALE DAS PAREDES",
 		"largura": 30,
 		"inicio": Vector2i(2, 14),
 		"bandeira": Vector2i(25, 4),
@@ -58,32 +86,6 @@ const FASES := {
 			"#############.....############",
 			"#############.....############",
 			"#############.....############",
-		],
-	},
-	"03_portal": {
-		"medalhas": [3.0, 5.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
-		"nome": "3. PORTAL DE GOSMA",
-		"largura": 38,
-		"inicio": Vector2i(2, 9),
-		"bandeira": Vector2i(33, 7),
-		"mapa": [
-			"......................................",
-			"......................................",
-			"......................................",
-			"......................................",
-			"......................................",
-			"......................................",
-			"......................................",
-			"...........##.........................",
-			"...........##...............##########",
-			"...........##...............##########",
-			"###############.............##########",
-			"###############.............##########",
-			"###############.............##########",
-			"###############....#####....##########",
-			"###############....#####....##########",
-			"###############....#####....##########",
-			"###############....#####....##########",
 		],
 	},
 	"04_escada": {
@@ -366,6 +368,8 @@ func _salvar_fase(caminho: String, definicao: Dictionary, tileset: TileSet) -> v
 	var medalhas: Array = definicao.get("medalhas", [1.5, 2.5])
 	raiz.set("tempo_ouro", medalhas[0])
 	raiz.set("tempo_prata", medalhas[1])
+	if definicao.has("bonus_pixel"):
+		raiz.set("bonus_pixel", definicao["bonus_pixel"])
 
 	var terreno: TileMapLayer = load("res://scripts/terreno.gd").new()
 	terreno.name = "Terreno"

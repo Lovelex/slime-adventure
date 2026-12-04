@@ -10,7 +10,7 @@
 
 [node name="Fase" type="Node2D" unique_id=1108679974]
 script = ExtResource("1_5qii2")
-nome_fase = "3. PORTAL DE GOSMA"
+nome_fase = "TESTE DO PORTAL"
 tempo_ouro = 3.0
 tempo_prata = 5.0
 

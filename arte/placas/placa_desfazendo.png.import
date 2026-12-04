@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dap1bbrj6b3ll"
-path="res://.godot/imported/lovelex_ideas.jpg-98bf683e918103046ae2e55b7871a697.ctex"
+uid="uid://bckmyn4ea7b7p"
+path="res://.godot/imported/placa_desfazendo.png-a733cca8ad6da2f9ada5d01e24d9430a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://arte/lovelex_ideas.jpg"
-dest_files=["res://.godot/imported/lovelex_ideas.jpg-98bf683e918103046ae2e55b7871a697.ctex"]
+source_file="res://arte/placas/placa_desfazendo.png"
+dest_files=["res://.godot/imported/placa_desfazendo.png-a733cca8ad6da2f9ada5d01e24d9430a.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

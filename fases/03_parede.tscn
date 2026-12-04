@@ -11,9 +11,10 @@
 
 [node name="Fase" type="Node2D" unique_id=1335455858]
 script = ExtResource("1_fpu6h")
-nome_fase = "2. VALE DAS PAREDES"
-tempo_ouro = 6.0
-tempo_prata = 8.0
+nome_fase = "3. VALE DAS PAREDES"
+tempo_ouro = 6.5
+tempo_prata = 9.0
+bonus_pixel = 1.5
 
 [node name="Terreno" type="TileMapLayer" parent="." unique_id=2011353075]
 texture_filter = 1

@@ -27,6 +27,7 @@ func _preparar_jogo() -> void:
 		jogo.name = "Jogo"
 		root.add_child(jogo)
 	jogo.arquivo_config = ARQUIVO_CONFIG_TESTE  # nunca mexe no save de verdade do jogador
+	Slime.escala_congelamento = 0.0  # mede a física do portal sem as paradas (testadas à parte)
 	DirAccess.remove_absolute(ARQUIVO_CONFIG_TESTE)
 	_ignorar_controles_fisicos()
 	_rodar()
@@ -144,7 +145,7 @@ func _rodar() -> void:
 			if evento is InputEventJoypadButton or evento is InputEventJoypadMotion:
 				InputMap.action_erase_event(acao, evento)
 
-	for caminho in ["res://fases/01_rastro.tscn", "res://fases/02_parede.tscn", "res://fases/03_portal.tscn"]:
+	for caminho in ["res://fases/01_rastro.tscn", "res://fases/03_parede.tscn", "res://fases/02_portal.tscn"]:
 		var fase_teste: Fase = load(caminho).instantiate()
 		root.add_child(fase_teste)
 		await _frames(2)
@@ -209,7 +210,7 @@ func _rodar() -> void:
 	await _frames(2)
 
 	print("3. wall slide e wall jump estilo Super Meat Boy (fase 02)")
-	fase = await _abrir("res://fases/02_parede.tscn")
+	fase = await _abrir("res://fases/03_parede.tscn")
 	slime = fase.slime
 	slime.global_position = Vector2(10 * TILE - 8.0, 9 * TILE + 5.0)
 	slime.velocity = Vector2(120.0, 180.0)
@@ -255,8 +256,9 @@ func _rodar() -> void:
 	fase.queue_free()
 	await _frames(2)
 
-	print("4. Atravessar (Portal de Gosma): brilho, parede, batida, quina e combo (fase 03)")
-	fase = await _abrir("res://fases/03_portal.tscn")
+	print("4. Atravessar (Portal de Gosma): brilho, parede, batida, quina e combo (fase de teste do portal)")
+	# Fase fixa só para o teste (layout antigo da 03): a 03 do jogo pode ser editada à vontade
+	fase = await _abrir("res://tools/fase_portal_teste.tscn")
 	slime = fase.slime
 
 	# 4A. Sem gosma nenhuma: não brilha e o botão não faz nada
@@ -494,7 +496,7 @@ func _rodar() -> void:
 	await _frames(2)
 
 	print("8. enquadramentos de câmera e zona de queda (fase 02 com zonas desenhadas)")
-	var cena_zonas: Fase = _instanciar_sem_extras("res://fases/02_parede.tscn")
+	var cena_zonas: Fase = _instanciar_sem_extras("res://fases/03_parede.tscn")
 	# Zona principal: só a parte de cima. Zona secreta: um poço estreito embaixo dela
 	var zona_principal := ReferenceRect.new()
 	zona_principal.position = Vector2(0, -64)
@@ -519,7 +521,7 @@ func _rodar() -> void:
 	await _frames(2)
 
 	print("9. Pixel Perdido: pega, volta se a run acaba, só salva chegando na bandeira")
-	var fase_pixel: Fase = _instanciar_sem_extras("res://fases/02_parede.tscn")
+	var fase_pixel: Fase = _instanciar_sem_extras("res://fases/03_parede.tscn")
 	var pixel: PixelPerdido = load("res://cenas/pixel_perdido.tscn").instantiate()
 	pixel.position = Vector2(120, 40)  # no ar, longe de qualquer parede (pintar não gasta a massa do bônus)
 	fase_pixel.add_child(pixel)
@@ -558,11 +560,13 @@ func _rodar() -> void:
 	_ok(no_jogo_pixel.tem_pixel_perdido(fase_pixel.scene_file_path) and fase_pixel.hud._resultado.get("pixel_perdido") == "novo"
 		and pixel.estado == PixelPerdido.Estado.COLETADO,
 		"chegou à bandeira com ele: só agora é coletado (salvo) e voa para o slot da placa")
+	_ok(int(fase_pixel.hud._resultado["medalha"]) == Fase.Medalha.PIXEL_PERFEITO,
+		"chegar com o pixel dentro do tempo dá a medalha Pixel Perfeito")
 	fase_pixel.queue_free()
 	await _frames(2)
 
 	# Pixel só com ouro: carregando, os tempos ganham o bônus do desvio; estourou o ouro, ele escapa
-	var fase_ouro_pixel: Fase = _instanciar_sem_extras("res://fases/02_parede.tscn")
+	var fase_ouro_pixel: Fase = _instanciar_sem_extras("res://fases/03_parede.tscn")
 	var pixel_ouro: PixelPerdido = load("res://cenas/pixel_perdido.tscn").instantiate()
 	pixel_ouro.position = Vector2(120, 40)
 	fase_ouro_pixel.add_child(pixel_ouro)
@@ -576,23 +580,73 @@ func _rodar() -> void:
 		"carregando o pixel, o ouro ganha o bônus do desvio (%.1f -> %.1f s)" % [ouro_sem_pixel, fase_ouro_pixel.limite_medalha(Fase.Medalha.OURO)])
 	fase_ouro_pixel.tempo_run = fase_ouro_pixel.limite_medalha(Fase.Medalha.OURO) + 0.05
 	await _frames(3)
-	_ok(not fase_ouro_pixel.pixel_na_run and fase_ouro_pixel.pixel_escapou_na_run
-		and (pixel_ouro.estado == PixelPerdido.Estado.VOLTANDO or pixel_ouro.esta_no_lugar()),
-		"passou do ouro com o pixel: ele larga a slime e volta para o lugar")
+	_ok(not fase_ouro_pixel.pixel_na_run and fase_ouro_pixel.pixel_escapou_na_run and pixel_ouro.esta_indo_embora(),
+		"passou do tempo com o pixel: ele larga a slime e vai embora da fase")
 	_ok(is_equal_approx(fase_ouro_pixel.limite_medalha(Fase.Medalha.PRATA), fase_ouro_pixel.tempo_prata + fase_ouro_pixel.bonus_pixel),
-		"o bônus do desvio continua valendo para a prata depois que ele escapou")
-	for indice in 120:
-		await process_frame
-		if pixel_ouro.esta_no_lugar():
-			break
-	fase_ouro_pixel.slime.global_position = pixel_ouro.global_position
+		"o bônus do desvio continua valendo para a prata depois que ele foi embora")
+	var altura_antes := pixel_ouro.global_position.y
+	await create_timer(PixelPerdido.DURACAO_EMBORA + 0.1).timeout
+	_ok(pixel_ouro.global_position.y < altura_antes - 40.0 and not pixel_ouro.visible, "a animação de ida sobe e some")
+	fase_ouro_pixel.slime.global_position = pixel_ouro._posicao_inicial
 	await _frames(3)
-	_ok(not fase_ouro_pixel.pixel_na_run, "na mesma run não dá para pegar de novo o pixel que escapou")
+	_ok(not fase_ouro_pixel.pixel_na_run, "na mesma run não dá para pegar de novo o pixel que foi embora")
 	fase_ouro_pixel.queue_free()
 	await _frames(2)
 
+	# Sem pegar: estourou o tempo para levar o pixel (ouro + bônus), ele vai embora do lugar
+	var fase_pixel_parado: Fase = _instanciar_sem_extras("res://fases/03_parede.tscn")
+	var pixel_parado: PixelPerdido = load("res://cenas/pixel_perdido.tscn").instantiate()
+	pixel_parado.position = Vector2(120, 40)
+	fase_pixel_parado.add_child(pixel_parado)
+	root.add_child(fase_pixel_parado)
+	await _frames(8)
+	fase_pixel_parado.tempo_run = fase_pixel_parado.tempo_ouro + fase_pixel_parado.bonus_pixel - 0.05
+	await _frames(2)
+	var ficou := pixel_parado.esta_no_lugar()
+	fase_pixel_parado.tempo_run = fase_pixel_parado.tempo_ouro + fase_pixel_parado.bonus_pixel + 0.05
+	await _frames(2)
+	_ok(ficou and pixel_parado.esta_indo_embora() and not fase_pixel_parado.pixel_foi_carregado
+		and is_equal_approx(fase_pixel_parado.limite_medalha(Fase.Medalha.OURO), fase_pixel_parado.tempo_ouro),
+		"sem pegar: o pixel vai embora do lugar quando não dá mais para levar (e o ouro fica sem bônus)")
+	var slime_parado := fase_pixel_parado.slime
+	slime_parado.morrer("reinicio")
+	for indice in 240:
+		await process_frame
+		if fase_pixel_parado.slime != slime_parado and is_instance_valid(fase_pixel_parado.slime):
+			break
+	await _frames(2)
+	_ok(pixel_parado.esta_no_lugar() and pixel_parado.visible and pixel_parado.position == Vector2(120, 40),
+		"run seguinte: o pixel que foi embora está de volta no lugar")
+	fase_pixel_parado.queue_free()
+	await _frames(2)
+
+	# Parada do portal: a slime congela ao entrar e o cronômetro da run para junto
+	var fase_parada: Fase = _instanciar_sem_extras("res://tools/fase_portal_teste.tscn")
+	root.add_child(fase_parada)
+	await _frames(8)
+	Slime.escala_congelamento = 1.0
+	var slime_parada := fase_parada.slime
+	slime_parada.congelamento_entrada_portal = 0.5  # longa o bastante para medir com folga
+	slime_parada.comecou = true
+	fase_parada.rastro.pintar(Vector2i(11, 8), Rastro.ESQUERDA)
+	fase_parada.rastro.pintar(Vector2i(12, 8), Rastro.DIREITA)
+	slime_parada.global_position = Vector2(11 * TILE - 6.0 - 4.0, 8 * TILE + 8.0)
+	slime_parada.velocity = Vector2.ZERO
+	await _frames(2)
+	Input.action_press("direita")
+	await _toque("atravessar")
+	Input.action_release("direita")
+	await _frames(2)
+	var tempo_na_parada := fase_parada.tempo_run
+	await create_timer(slime_parada.congelamento_entrada_portal * 0.5).timeout
+	_ok(slime_parada.esta_congelada() and is_equal_approx(fase_parada.tempo_run, tempo_na_parada),
+		"entrar no portal congela a slime e o cronômetro da run (%.2f s de parada)" % slime_parada.congelamento_entrada_portal)
+	Slime.escala_congelamento = 0.0
+	fase_parada.queue_free()
+	await _frames(2)
+
 	print("10. Chave e Blocos de Chave: pegou, voa sozinha até a fechadura, abre todos e tranca de novo na run nova")
-	var fase_chave: Fase = _instanciar_sem_extras("res://fases/02_parede.tscn")
+	var fase_chave: Fase = _instanciar_sem_extras("res://fases/03_parede.tscn")
 	var chave: Chave = load("res://cenas/chave.tscn").instantiate()
 	chave.position = Vector2(120, 40)  # no ar, longe das paredes
 	fase_chave.add_child(chave)
@@ -644,7 +698,7 @@ func _rodar() -> void:
 				print("    sem camada BlocosChave: ", caminho_fase)
 			instancia.free()
 	_ok(todas_com_camada, "toda fase tem a camada BlocosChave pronta para pintar")
-	var fase_camada: Fase = _instanciar_sem_extras("res://fases/02_parede.tscn")
+	var fase_camada: Fase = _instanciar_sem_extras("res://fases/03_parede.tscn")
 	var camada: TileMapLayer = fase_camada.get_node("BlocosChave")
 	for linha in 3:
 		camada.set_cell(Vector2i(7, 3 + linha), 0, Vector2i(0, 0))
@@ -658,7 +712,7 @@ func _rodar() -> void:
 	await _frames(2)
 
 	print("12. placa de fase vencida: TENTAR DE NOVO gasta a run como o Select")
-	var fase_vencida: Fase = _instanciar_sem_extras("res://fases/02_parede.tscn")
+	var fase_vencida: Fase = _instanciar_sem_extras("res://fases/03_parede.tscn")
 	root.add_child(fase_vencida)
 	await _frames(3)
 	var slime_vencedora := fase_vencida.slime
@@ -680,7 +734,7 @@ func _rodar() -> void:
 	var jogo_conquistas: Node = root.get_node("Jogo")
 	DirAccess.remove_absolute(ARQUIVO_CONFIG_TESTE)
 	# Fase 2, run 1, ouro, chegando no último pixel
-	var fase_conquista := await _fase_para_conquista("res://fases/02_parede.tscn")
+	var fase_conquista := await _fase_para_conquista("res://fases/03_parede.tscn")
 	fase_conquista.tempo_run = 0.1
 	fase_conquista.slime.massa = fase_conquista.slime.massa_ultimo_pixel
 	fase_conquista._chegou(fase_conquista.slime)
@@ -695,7 +749,7 @@ func _rodar() -> void:
 	await _frames(2)
 
 	# Run 2: encostar em gosma de outra run tira o SEM GOSMA GRÁTIS; sem encostar, ganha
-	fase_conquista = await _fase_para_conquista("res://fases/02_parede.tscn")
+	fase_conquista = await _fase_para_conquista("res://fases/03_parede.tscn")
 	fase_conquista.rastro.faces[Vector3i(3, 15, Rastro.CIMA)] = 0.0  # gosma pintada "antes" desta run
 	fase_conquista.inicio_run_no_rastro = 5.0
 	fase_conquista.tocou_rastro_antigo = false
@@ -707,7 +761,7 @@ func _rodar() -> void:
 	_ok(tocou and not jogo_conquistas.tem_conquista("sem_gosma_gratis"), "run 2 encostando em rastro antigo: sem SEM GOSMA GRÁTIS")
 	fase_conquista.queue_free()
 	await _frames(2)
-	fase_conquista = await _fase_para_conquista("res://fases/02_parede.tscn")
+	fase_conquista = await _fase_para_conquista("res://fases/03_parede.tscn")
 	fase_conquista.run = 2
 	fase_conquista.tempo_run = fase_conquista.tempo_prata
 	fase_conquista._chegou(fase_conquista.slime)
@@ -717,7 +771,7 @@ func _rodar() -> void:
 
 	# Passagem aberta não vale; trancada vale
 	for aberta in [true, false]:
-		fase_conquista = await _fase_para_conquista("res://fases/02_parede.tscn", true)
+		fase_conquista = await _fase_para_conquista("res://fases/03_parede.tscn", true)
 		if aberta:
 			fase_conquista.blocos_chave[0].abrir(0.0)
 		fase_conquista.tempo_run = fase_conquista.tempo_prata
@@ -737,6 +791,30 @@ func _rodar() -> void:
 	jogo_conquistas.marcar_medalha(fase_medalha, Fase.Medalha.PRATA)
 	_ok(sem_medalha == -1 and depois_prata == Fase.Medalha.PRATA and jogo_conquistas.melhor_medalha(fase_medalha) == Fase.Medalha.OURO,
 		"melhor medalha da fase: bronze não vence, prata fica salva, ouro não cai para prata")
+
+	# Pixel Perfeito fica acima do ouro e conta como ouro
+	jogo_conquistas.marcar_medalha(fase_medalha, Fase.Medalha.PIXEL_PERFEITO)
+	_ok(jogo_conquistas.melhor_medalha(fase_medalha) == Fase.Medalha.PIXEL_PERFEITO, "Pixel Perfeito substitui o ouro como melhor medalha")
+
+	# Save antigo (sem versão): ouro era 0 e prata 1; ao abrir, vira ouro e prata da ordem nova
+	var save_antigo := ConfigFile.new()
+	save_antigo.set_value("medalhas", "fase_a", 0)
+	save_antigo.set_value("medalhas", "fase_b", 1)
+	save_antigo.set_value("medalhas", "fase_c", 0)
+	save_antigo.set_value("pixels_perdidos", "fase_c", true)
+	save_antigo.save(ARQUIVO_CONFIG_TESTE + ".antigo")
+	var configuracao_atual: String = jogo_conquistas.arquivo_config
+	jogo_conquistas.arquivo_config = ARQUIVO_CONFIG_TESTE + ".antigo"
+	var save_para_migrar := ConfigFile.new()
+	save_para_migrar.load(jogo_conquistas.arquivo_config)
+	jogo_conquistas._migrar_medalhas(save_para_migrar)
+	jogo_conquistas._migrar_medalhas(save_para_migrar)  # segunda vez não pode empurrar de novo
+	_ok(jogo_conquistas.melhor_medalha("res://fases/fase_a.tscn") == Fase.Medalha.OURO
+		and jogo_conquistas.melhor_medalha("res://fases/fase_b.tscn") == Fase.Medalha.PRATA
+		and jogo_conquistas.melhor_medalha("res://fases/fase_c.tscn") == Fase.Medalha.PIXEL_PERFEITO,
+		"save antigo migra: ouro e prata continuam, ouro com pixel coletado vira Pixel Perfeito (uma vez só)")
+	jogo_conquistas.arquivo_config = configuracao_atual
+	DirAccess.remove_absolute(ARQUIVO_CONFIG_TESTE + ".antigo")
 
 	# Melhor tempo por fase, separado sem e com o Pixel Dourado; só melhora
 	jogo_conquistas.marcar_tempo(fase_medalha, 6.5, false)
@@ -822,7 +900,7 @@ func _rodar() -> void:
 	fase.tempo_run = fase.tempo_ouro * 0.5
 	fase._chegou(slime)
 	await process_frame
-	_ok(fase.hud._resultado["opcoes"].map(func(opcao): return opcao[1]) == ["proxima", "run", "repetir"], "ouro: tela de conclusão com próxima fase, tentar de novo e repetir")
+	_ok(fase.hud._resultado["opcoes"].map(func(opcao): return opcao[1]) == ["proxima", "run", "repetir", "menu"], "ouro: tela de conclusão com próxima fase, último ponto, reiniciar fase e menu inicial")
 	await create_timer(0.6).timeout
 	await _toque_menu("baixo")
 	await _toque_menu("baixo")
@@ -919,7 +997,7 @@ func _rodar() -> void:
 	await _frames(2)
 
 	print("16. olhar o mapa: Q/R3 + direções ou analógico direito movem a câmera, soltou volta")
-	var fase_olhar := await _abrir("res://fases/02_parede.tscn")
+	var fase_olhar := await _abrir("res://fases/03_parede.tscn")
 	var slime_olhar := fase_olhar.slime
 	await _frames(45)  # deixa a slime assentar no chão antes de medir que ela não anda
 	var camera_antes := fase_olhar.camera.global_position
@@ -950,7 +1028,7 @@ func _rodar() -> void:
 				print("    sem camada ParedeFalsa sem colisão: ", arquivo_fase)
 			instancia_fase.free()
 	_ok(todas_com_parede_falsa, "toda fase tem a camada ParedeFalsa (sem colisão) pronta para pintar")
-	var fase_falsa: Fase = _instanciar_sem_extras("res://fases/02_parede.tscn")
+	var fase_falsa: Fase = _instanciar_sem_extras("res://fases/03_parede.tscn")
 	var camada_parede: TileMapLayer = fase_falsa.get_node("ParedeFalsa")
 	for celula_falsa in [Vector2i(6, 13), Vector2i(7, 13), Vector2i(6, 14), Vector2i(7, 14), Vector2i(8, 10)]:
 		camada_parede.set_cell(celula_falsa, 0, Vector2i(0, 0))

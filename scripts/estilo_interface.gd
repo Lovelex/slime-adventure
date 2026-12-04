@@ -290,6 +290,13 @@ static func desenhar_medalha(item: CanvasItem, centro: Vector2, medalha: int, ra
 				if distancia_luz <= raio_quadrado_luz - 0.5:
 					cor = cores[0]
 			item.draw_rect(Rect2(ponto.x + deslocamento_x, ponto.y + deslocamento_y, 1, 1), cor)
+	# Pixel Perfeito: ouro com o Pixel Dourado no meio, trocando de cor
+	if medalha == Fase.Medalha.PIXEL_PERFEITO:
+		var cor_pixel: Color = PixelPerdido.CORES[int(Time.get_ticks_msec() / 160) % PixelPerdido.CORES.size()]
+		var meio := maxi(1, raio / 4)
+		item.draw_rect(Rect2(ponto - Vector2(meio + 1, meio + 1), Vector2(meio * 2 + 3, meio * 2 + 3)), Paleta.MEDALHA_CONTORNO)
+		item.draw_rect(Rect2(ponto - Vector2(meio, meio), Vector2(meio * 2 + 1, meio * 2 + 1)), cor_pixel)
+		return
 	# Brilhinho de 1-2px no topo esquerdo em medalhas maiores
 	if raio >= 6:
 		item.draw_rect(Rect2(ponto.x - int(raio * 0.45), ponto.y - int(raio * 0.45), 2, 1), Paleta.NUVEM_LUZ)

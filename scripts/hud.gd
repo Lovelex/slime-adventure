@@ -114,7 +114,7 @@ func piscar() -> void:
 func mostrar_resultado(medalha: int, tempo: float, estado_pixel := "nenhum", origem_pixel_na_tela := Vector2.ZERO) -> void:
 	# REINICIAR ÚLTIMO PONTO = o mesmo que o Select: gasta a run e volta com a vida que sobrar (rastro
 	# mantido); na última vida fica desabilitado
-	var opcoes := [["PRÓXIMA FASE", "proxima"], ["REINICIAR ÚLTIMO PONTO", "run"], ["REINICIAR FASE", "repetir"]]
+	var opcoes := [["PRÓXIMA FASE", "proxima"], ["REINICIAR ÚLTIMO PONTO", "run"], ["REINICIAR FASE", "repetir"], ["MENU INICIAL", "menu"]]
 	if medalha > Fase.MEDALHA_PARA_PASSAR:
 		opcoes = [["REINICIAR ÚLTIMO PONTO", "run"], ["REINICIAR FASE", "repetir"], ["MENU INICIAL", "menu"]]
 	var desabilitadas: Array[bool] = []
@@ -248,9 +248,6 @@ func _desenhar() -> void:
 	var medalha := fase.medalha_atual()
 	var limite := fase.limite_medalha(medalha)
 	var nome_medalha := tr(Fase.NOMES_MEDALHA[medalha])
-	# Com o Pixel Perdido, a meta do ouro é a do pixel (ouro + bônus do desvio): passou, ele escapa
-	if fase.pixel_na_run and medalha == Fase.Medalha.OURO:
-		nome_medalha = tr("PIXEL")
 	var meta: String = nome_medalha if limite == INF else tr("%s ATÉ %s") % [nome_medalha, _formatar(limite)]
 	var texto_total := _formatar(fase.tempo_total)
 	var texto_run := "RUN " + _formatar(fase.tempo_run)
@@ -416,8 +413,9 @@ func _desenhar_resultado() -> void:
 func _desenhar_slot_pixel_perdido(estado_pixel: String, placa: Rect2, y_linha: float) -> void:
 	var faixa := Rect2(placa.position.x + 14.0, y_linha, placa.size.x - 28.0, 17.0)
 	EstiloInterface.desenhar_rebaixado(_tela, faixa, Paleta.INTERFACE_SOMBRA, Paleta.INTERFACE_BORDA)
-	var texto := tr("PIXEL DOURADO")
-	var largura_texto := FontePixel.largura_linha(texto)
+	# A linha fica centrada pelo texto mais longo, para o slot não pular quando o pixel chega
+	var texto_capturado := tr("PIXEL DOURADO CAPTURADO")
+	var largura_texto := FontePixel.largura_linha(texto_capturado)
 	var centro_slot := Vector2(roundf(240.0 - (largura_texto + 16.0) * 0.5) + 5.0, faixa.position.y + 8.0)
 	var chegou := estado_pixel == "ja_tinha"
 	if estado_pixel == "novo":
@@ -444,6 +442,7 @@ func _desenhar_slot_pixel_perdido(estado_pixel: String, placa: Rect2, y_linha: f
 			var raio := 6.0 + desde_que_chegou * 20.0
 			for direcao: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 				_tela.draw_rect(Rect2((centro_slot + direcao * raio).round(), Vector2.ONE), Paleta.OURO_LUZ)
+	var texto := texto_capturado if chegou else tr("PIXEL DOURADO")
 	FontePixel.desenhar(_tela, texto, Vector2(centro_slot.x + 10.0, faixa.position.y + 5.0), Paleta.OURO_LUZ if chegou else Paleta.INTERFACE_TEXTO_APAGADO, 1)
 
 
@@ -484,11 +483,15 @@ func _desenhar_pausa() -> void:
 	# Faixa de metas das 3 medalhas da fase
 	var caixa_metas := Rect2(retangulo.position.x + 12.0, y_cursor + 2.0, retangulo.size.x - 24.0, 20.0)
 	EstiloInterface.desenhar_rebaixado(_tela, caixa_metas, Paleta.INTERFACE_CARTAO, Paleta.INTERFACE_BORDA)
-	# Só ouro e prata têm tempo (acima da prata é bronze, que não passa)
-	var largura_coluna := caixa_metas.size.x / 2.0
-	for medalha in [Fase.Medalha.OURO, Fase.Medalha.PRATA]:
-		var tempo_texto := _formatar(fase.limite_medalha(medalha)).trim_suffix(".00")
-		var x_coluna := caixa_metas.position.x + float(medalha) * largura_coluna
+	# Só Pixel Perfeito (se a fase tem pixel), ouro e prata têm tempo (acima da prata é bronze)
+	var medalhas_com_tempo: Array[int] = [Fase.Medalha.OURO, Fase.Medalha.PRATA]
+	if tem_pixel:
+		medalhas_com_tempo.push_front(Fase.Medalha.PIXEL_PERFEITO)
+	var largura_coluna := caixa_metas.size.x / float(medalhas_com_tempo.size())
+	for coluna in medalhas_com_tempo.size():
+		var medalha := medalhas_com_tempo[coluna]
+		var tempo_texto := _formatar(fase.tempo_base_medalha(medalha)).trim_suffix(".00")
+		var x_coluna := caixa_metas.position.x + float(coluna) * largura_coluna
 		var largura_conteudo := 10.0 + float(FontePixel.largura_linha(tempo_texto))
 		var x_inicio := roundf(x_coluna + (largura_coluna - largura_conteudo) * 0.5)
 		EstiloInterface.desenhar_medalha(_tela, Vector2(x_inicio + 3.0, caixa_metas.position.y + 10.0), medalha, 3)
@@ -512,7 +515,7 @@ func _desenhar_pausa() -> void:
 		EstiloInterface.desenhar_rebaixado(_tela, faixa_pixel, Paleta.INTERFACE_SOMBRA, Paleta.OURO_ESCURO if achado else Paleta.INTERFACE_BORDA)
 		FontePixel.desenhar(
 			_tela,
-			tr("PIXEL DOURADO: COLETADO") if achado else tr("PIXEL DOURADO: FALTA"),
+			tr("PIXEL DOURADO: CAPTURADO") if achado else tr("PIXEL DOURADO: FALTA"),
 			Vector2(faixa_pixel.position.x, faixa_pixel.position.y + 4.0),
 			Paleta.OURO_LUZ if achado else Paleta.INTERFACE_TEXTO_APAGADO,
 			1,

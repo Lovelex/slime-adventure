@@ -33,7 +33,7 @@ O jogo abre em **inglês** (padrão da jam). Para jogar em português: **Tab** o
 
 ## Medalhas
 
-Cada fase tem 2 tempos no nó raiz (Inspector > **Medalhas**): `Tempo Ouro` e `Tempo Prata`, em segundos, contados no cronômetro da run (cada run nova volta a valer ouro); o menu de pausa mostra os 2 tempos. Acima da prata é **bronze**: a slime chega, mas a fase recomeça; só passa de fase com prata ou melhor. O **Pixel Dourado só fica com ouro**: enquanto a slime carrega ele, todos os tempos ganham `Bonus Pixel` segundos (o custo do desvio até ele, padrão 2 s) e o HUD mostra "PIXEL ATÉ"; se o tempo passa do ouro + bônus, o pixel larga a slime e volta para o lugar (nessa run não dá para pegar de novo, mas o bônus continua valendo para a prata). A flâmula da bandeira muda de cor conforme a medalha que ainda dá para pegar. Na placa de conclusão e na pausa, **REINICIAR ÚLTIMO PONTO** faz o mesmo que o Select (gasta a run e volta com a vida que sobrar, rastro mantido) e fica desabilitado na última vida; **REINICIAR FASE** recomeça a fase com as 3 runs.
+Cada fase tem 2 tempos no nó raiz (Inspector > **Medalhas**): `Tempo Ouro` e `Tempo Prata`, em segundos, contados no cronômetro da run (cada run nova volta a valer ouro); o menu de pausa mostra os 2 tempos. Acima da prata é **bronze**: a slime chega, mas a fase recomeça; só passa de fase com prata ou melhor. O **Pixel Dourado é tudo ou nada**: carregando ele, a meta é a medalha **Pixel Perfeito** (acima do ouro), chegar até `Tempo Ouro` + `Bonus Pixel` (o custo do desvio até ele, padrão 2 s); o HUD mostra "PIXEL PERFEITO ATÉ" e a pausa mostra os 3 tempos. É o único jeito de coletar o pixel; se o tempo passa do ouro + bônus, o pixel **vai embora da fase**, esteja com a slime ou ainda no lugar (treme, sobe em ziguezague e some; escondido num segredo ainda fechado, some sem aparecer). Nessa run não dá para pegar de novo (se ele estava com a slime, o bônus continua valendo para a prata); na run seguinte ele está de volta no lugar. A flâmula da bandeira muda de cor conforme a medalha que ainda dá para pegar. Na placa de conclusão e na pausa, **REINICIAR ÚLTIMO PONTO** faz o mesmo que o Select (gasta a run e volta com a vida que sobrar, rastro mantido) e fica desabilitado na última vida; **REINICIAR FASE** recomeça a fase com as 3 runs.
 
 A melhor medalha de cada fase fica salva. No menu inicial, **COMEÇAR JOGO** abre a lista de fases com a melhor medalha de cada uma: dá para entrar nas já vencidas (prata ou melhor) e na seguinte à última vencida (a fase 1 sempre, marcada NOVA!); as outras aparecem trancadas. A lista abre na fase liberada mais adiantada. Cada fase vencida mostra também o melhor tempo de run sem o Pixel Dourado (relógio) e, se a fase tem um, o melhor tempo trazendo ele (salvos em `user://config.cfg` [tempos]). A pausa mostra os mesmos recordes da fase atual.
 
@@ -41,7 +41,7 @@ A melhor medalha de cada fase fica salva. No menu inicial, **COMEÇAR JOGO** abr
 
 As fases ficam em `fases/` e são carregadas automaticamente em ordem alfabética (`01_...`, `02_...`).
 
-1. Abra o projeto no Godot e abra qualquer cena em `fases/` (por exemplo `fases/03_portal.tscn`).
+1. Abra o projeto no Godot e abra qualquer cena em `fases/` (por exemplo `fases/02_portal.tscn`).
 2. Selecione o nó **Terreno** e, no painel **TileMap**, pinte o **único tile** (`solido`) com o botão esquerdo e apague com o botão direito (`@tool` desenha grama, bordas e cantos ao vivo).
 3. Posicione o **Inicio** (onde a slime nasce) e a **Bandeira** (chegada).
 4. Aperte **F6** para testar a fase aberta.
@@ -72,11 +72,22 @@ Exemplo de segredo: um retângulo para a área principal terminando na borda do 
 
 Para criar uma fase nova: duplique qualquer cena em `fases/` (ex.: `04_minha_fase.tscn`). A câmera com *look-ahead* (que centraliza fases mais estreitas que a tela), fundo, rastro e HUD são criados automaticamente por `scripts/fase.gd`. Cada tile tem `16 px` (a câmera mostra `30 x 16,9` tiles). Não há paredes invisíveis: sair da tela pelos lados ou cair abaixo do terreno acaba a run.
 
+## Build para o navegador (itch.io)
+
+O preset **Web (fases 1-3)** (`export_presets.cfg`) exporta só as fases 1 a 3 (filtro de exclusão das `fases/04_*` a `10_*` e de `tools/`); a lista de fases, as conquistas e a tela final contam só as fases que estão na build. Precisa dos templates de exportação do Godot 4.7.2 (Editor > Gerenciar Modelos de Exportação).
+
+```sh
+godot --headless --path . --export-release "Web (fases 1-3)" build/web/index.html
+cd build/web && zip -r ../slime-adventure-web.zip .
+```
+
+No itch.io: Kind of project **HTML**, envie o zip e marque **This file will be played in the browser**; tamanho do embed 960x540 e botão de tela cheia ligado. É single-threaded, então não precisa ligar SharedArrayBuffer. Na web, a escala usa múltiplo inteiro quando a tela está perto de um e fracionada no resto (`Jogo._ajustar_escala_na_web`); a tela de carregamento usa o logo da Lovelex (`boot_splash`).
+
 ## Arte e Ferramentas
 
 Os sprites (`arte/slime.png`, `arte/olhos.png`, `arte/tiles.png`) seguem a paleta oficial em `scripts/paleta.gd`.
 
-O jogo abre com o logo do estúdio Lovelex Ideas (`arte/lovelex_ideas.jpg`, o mesmo do Kage Arena, desenhado na resolução real da janela para ficar nítido em tela cheia; cena `cenas/abertura.tscn`). Qualquer tecla, botão ou clique pula para o menu.
+O jogo abre com o logo do estúdio Lovelex Ideas (`arte/lovelex_ideas.png`, o mesmo do Kage Arena, desenhado na resolução real da janela para ficar nítido em tela cheia; cena `cenas/abertura.tscn`). Qualquer tecla, botão ou clique pula para o menu.
 
 ```sh
 godot --headless --path . -s tools/gerar_arte.gd               # regera arte/slime.png, olhos.png e tiles.png

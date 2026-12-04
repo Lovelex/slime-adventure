@@ -4,6 +4,7 @@ extends Node
 ## As fases são todas as cenas .tscn em res://fases/, em ordem alfabética
 ## (01_..., 02_..., ...). Para criar uma fase nova basta duplicar uma cena lá.
 
+const VERSAO_MEDALHAS := 2  ## ver _migrar_medalhas
 const PASTA_FASES := "res://fases/"
 const CENA_FIM := "res://cenas/fim.tscn"
 const CENA_PIXEL_PERDIDO := "res://cenas/pixel_perdido.tscn"
@@ -73,6 +74,7 @@ func _ready() -> void:
 	Idioma.registrar()
 	var configuracao := ConfigFile.new()
 	configuracao.load(arquivo_config)
+	_migrar_medalhas(configuracao)
 	TranslationServer.set_locale(configuracao.get_value("jogo", "idioma", Idioma.CODIGO_INGLES))
 	_volume_passos = clampi(int(configuracao.get_value("jogo", "volume", VOLUME_PASSOS_PADRAO)), 0, VOLUME_PASSOS_MAXIMO)
 	_aplicar_volume()
@@ -85,6 +87,9 @@ func _ready() -> void:
 	# window_input chega antes de qualquer nó tratar o evento (as telas marcam como tratado)
 	get_window().window_input.connect(_detectar_dispositivo)
 	_listar_fases()
+	if OS.has_feature("web"):
+		get_window().size_changed.connect(_ajustar_escala_na_web)
+		_ajustar_escala_na_web()
 
 	som_interface = SomInterface.new()
 	add_child(som_interface)
@@ -95,6 +100,19 @@ func _ready() -> void:
 	add_child(camada_avisos)
 	_aviso_conquista = load("res://scripts/aviso_conquista.gd").new()
 	camada_avisos.add_child(_aviso_conquista)
+
+
+## No navegador o canvas pode vir 1 px menor que o múltiplo exato (iframe do itch.io), e a escala
+## inteira cairia para 1x com faixas pretas enormes. Perto de um múltiplo inteiro usa ele (pixels
+## iguais); longe, amplia fracionado para preencher a tela.
+func _ajustar_escala_na_web() -> void:
+	var tamanho := Vector2(get_window().size)
+	var tamanho_jogo := Vector2(get_window().content_scale_size)
+	if tamanho_jogo.x <= 0.0 or tamanho_jogo.y <= 0.0:
+		return
+	var fator := minf(tamanho.x / tamanho_jogo.x, tamanho.y / tamanho_jogo.y)
+	var perto_do_inteiro := fator >= 1.0 and fator - floorf(fator) < 0.08
+	get_window().content_scale_stretch = Window.CONTENT_SCALE_STRETCH_INTEGER if perto_do_inteiro else Window.CONTENT_SCALE_STRETCH_FRACTIONAL
 
 
 func _listar_fases() -> void:
@@ -498,6 +516,7 @@ func marcar_medalha(caminho_fase: String, medalha: int) -> void:
 		return
 	var configuracao := ConfigFile.new()
 	configuracao.load(arquivo_config)
+	configuracao.set_value("jogo", "versao_medalhas", VERSAO_MEDALHAS)
 	configuracao.set_value("medalhas", caminho_fase.get_file().get_basename(), medalha)
 	configuracao.save(arquivo_config)
 
@@ -520,9 +539,9 @@ func melhor_medalha(caminho_fase: String) -> int:
 	return -1
 
 
-## Quantas fases (das que existem hoje) têm cada melhor medalha: {Fase.Medalha.OURO: n, PRATA: n}
+## Quantas fases (das que existem hoje) têm cada melhor medalha: {PIXEL_PERFEITO: n, OURO: n, PRATA: n}
 func contar_medalhas() -> Dictionary:
-	var contagem := {Fase.Medalha.OURO: 0, Fase.Medalha.PRATA: 0}
+	var contagem := {Fase.Medalha.PIXEL_PERFEITO: 0, Fase.Medalha.OURO: 0, Fase.Medalha.PRATA: 0}
 	for caminho in fases:
 		var medalha := melhor_medalha(caminho)
 		if contagem.has(medalha):
@@ -530,9 +549,27 @@ func contar_medalhas() -> Dictionary:
 	return contagem
 
 
-## Quantas fases (das que existem hoje) já tiveram ouro
+## Quantas fases (das que existem hoje) já tiveram ouro (Pixel Perfeito também conta)
 func contar_ouros() -> int:
-	return contar_medalhas()[Fase.Medalha.OURO]
+	var contagem := contar_medalhas()
+	return contagem[Fase.Medalha.PIXEL_PERFEITO] + contagem[Fase.Medalha.OURO]
+
+
+## [medalhas] guarda o número de Fase.Medalha. Versão 1 (sem versao_medalhas) não tinha o Pixel
+## Perfeito na frente: ouro era 0 e prata 1. Ao abrir um save desses, empurra tudo uma posição; e
+## fase com o pixel já coletado era ouro com ele (só dava para levar com ouro): vira Pixel Perfeito.
+func _migrar_medalhas(configuracao: ConfigFile) -> void:
+	if not configuracao.has_section("medalhas"):
+		return
+	if int(configuracao.get_value("jogo", "versao_medalhas", 1)) >= VERSAO_MEDALHAS:
+		return
+	for nome_fase in configuracao.get_section_keys("medalhas"):
+		var medalha := int(configuracao.get_value("medalhas", nome_fase)) + 1
+		if medalha == Fase.Medalha.OURO and configuracao.get_value("pixels_perdidos", nome_fase, false):
+			medalha = Fase.Medalha.PIXEL_PERFEITO
+		configuracao.set_value("medalhas", nome_fase, medalha)
+	configuracao.set_value("jogo", "versao_medalhas", VERSAO_MEDALHAS)
+	configuracao.save(arquivo_config)
 
 
 ## Quantas fases (das que existem hoje) já foram vencidas (prata ou melhor)

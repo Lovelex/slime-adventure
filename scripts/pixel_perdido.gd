@@ -6,22 +6,31 @@ extends Area2D
 ## Coleta no estilo Celeste: ao encostar, ele passa a voar acima da slime, seguindo com um pequeno
 ## atraso. Só é coletado de verdade (salvo) quando ela chega à bandeira. Se a run acabar antes,
 ## ele voa de volta para o lugar. Já achado numa partida anterior, aparece translúcido.
+## Estourou o tempo para levar ele (ouro + bônus), ele vai embora da fase (treme, sobe em ziguezague
+## deixando faíscas, pisca e some no céu) e só volta na run seguinte.
 
 signal tocado(corpo: Node)
 
-enum Estado { NO_LUGAR, SEGUINDO, VOLTANDO, COLETADO }
+enum Estado { NO_LUGAR, SEGUINDO, VOLTANDO, COLETADO, INDO_EMBORA }
 
 const CORES := [Paleta.OURO_LUZ, Paleta.SLIME_BRILHO, Paleta.PORTAL_NUCLEO, Paleta.NUVEM_LUZ]
 const ALTURA_ACIMA_DA_SLIME := 18.0  ## quantos px acima do centro da slime ele voa
 const ATRASO_PARA_TRAS := 8.0  ## px para trás do lado em que a slime olha (fica "puxado" por ela)
 const SUAVIDADE_SEGUIR := 7.0  ## quanto maior, menor o atraso para alcançar a slime
 const VELOCIDADE_VOLTA := 260.0  ## px/s voando de volta para o lugar quando a run acaba
+const TREMOR_EMBORA := 0.4  ## segundos tremendo antes de ir embora
+const DURACAO_EMBORA := 1.6  ## segundos do tremor até sumir
+const ACELERACAO_EMBORA := 420.0  ## px/s² subindo
+const TAMANHO_RASTRO_EMBORA := 8  ## faíscas que ficam para trás
 
 var ja_achado := false  ## achado numa partida anterior (fica translúcido, mas ainda dá para levar)
 var estado := Estado.NO_LUGAR
 var _tempo := 0.0
 var _posicao_inicial := Vector2.ZERO
 var _slime: Slime
+var _tempo_embora := 0.0
+var _origem_embora := Vector2.ZERO
+var _rastro_embora: Array[Vector2] = []  # posições globais recentes enquanto sobe
 
 
 func _init() -> void:
@@ -54,6 +63,8 @@ func _process(delta: float) -> void:
 				position = position.move_toward(_posicao_inicial, VELOCIDADE_VOLTA * delta)
 				if position == _posicao_inicial:
 					_ficar_no_lugar()
+			Estado.INDO_EMBORA:
+				_animar_ida(delta)
 	queue_redraw()
 
 
@@ -75,6 +86,43 @@ func voltar(imediato := false) -> void:
 		estado = Estado.VOLTANDO
 
 
+## O tempo para levar ele acabou: vai embora da fase (na run seguinte, Fase chama voltar(true)).
+## discreto: some na hora, sem voo (escondido num segredo ainda fechado, não pode entregar o lugar)
+func ir_embora(discreto := false) -> void:
+	_slime = null
+	estado = Estado.INDO_EMBORA
+	visible = not discreto
+	_tempo_embora = DURACAO_EMBORA if discreto else 0.0
+	_origem_embora = global_position
+	_rastro_embora.clear()
+	set_deferred("monitoring", false)
+
+
+func esta_indo_embora() -> bool:
+	return estado == Estado.INDO_EMBORA
+
+
+func _animar_ida(delta: float) -> void:
+	if not visible:
+		return
+	_tempo_embora += delta
+	if _tempo_embora < TREMOR_EMBORA:
+		# Treme no lugar, cada vez mais forte ("vai fugir")
+		var forca := ceilf(2.0 * _tempo_embora / TREMOR_EMBORA)
+		global_position = _origem_embora + Vector2(forca if int(_tempo_embora * 30.0) % 2 == 0 else -forca, 0.0)
+		return
+	# Sobe acelerando em ziguezague, deixando faíscas para trás
+	var subida := _tempo_embora - TREMOR_EMBORA
+	var altura := 0.5 * ACELERACAO_EMBORA * subida * subida + 30.0 * subida
+	var ziguezague := sin(subida * 14.0) * minf(10.0, subida * 24.0)
+	global_position = _origem_embora + Vector2(ziguezague, -altura)
+	_rastro_embora.push_front(global_position)
+	if _rastro_embora.size() > TAMANHO_RASTRO_EMBORA:
+		_rastro_embora.pop_back()
+	if _tempo_embora >= DURACAO_EMBORA:
+		visible = false
+
+
 ## Chegou à bandeira: some daqui (a placa de conclusão mostra ele indo para o slot)
 func coletar() -> void:
 	_slime = null
@@ -93,6 +141,16 @@ func _ficar_no_lugar() -> void:
 
 
 func _draw() -> void:
+	# Indo embora: no fim pisca até sumir; as faíscas do rastro ficam para trás, apagando
+	if estado == Estado.INDO_EMBORA:
+		for indice in _rastro_embora.size():
+			if indice % 2 == 1:
+				continue
+			var faisca := (_rastro_embora[indice] - global_position).round()
+			var cor_faisca: Color = CORES[(indice / 2 + int(_tempo * 10.0)) % CORES.size()]
+			draw_rect(Rect2(faisca, Vector2.ONE), Color(cor_faisca, 1.0 - float(indice) / float(TAMANHO_RASTRO_EMBORA)))
+		if _tempo_embora > DURACAO_EMBORA - 0.5 and int(_tempo_embora * 16.0) % 2 == 0:
+			return
 	# Desenha alinhado à grade de pixels mesmo quando o nó está em posição quebrada (seguindo a slime)
 	var ajuste_grade := global_position.round() - global_position
 	# Parado, flutua 1 px para cima e para baixo em degraus inteiros

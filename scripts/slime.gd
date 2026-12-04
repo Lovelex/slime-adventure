@@ -85,6 +85,9 @@ enum Pose {
 @export var velocidade_portal := 520.0
 @export var velocidade_saida_portal := 380.0
 @export var portal_pulo_horizontal := 380.0
+## Parada (hitstop) ao entrar e ao sair do portal; o cronômetro da fase para junto
+@export var congelamento_entrada_portal := 0.05
+@export var congelamento_saida_portal := 0.05
 
 @export_group("Massa")
 @export var massa_maxima := 100.0
@@ -112,6 +115,7 @@ var _textura_slime: Texture2D
 var _textura_olhos: Texture2D
 static var _textura_olhos_branco: Texture2D  # olhos sem pupila: a pupila é desenhada por cima, olhando para a mira
 static var _pupilas := {}  # pose -> Array de {area: Rect2i (miolo branco do olho), tamanho: Vector2i (pupila)}
+static var escala_congelamento := 1.0  ## tools/teste.gd zera para medir a física sem as paradas do portal
 static var _pixels_estagio: Array[int] = []  # pixels opacos do sprite (pose parada) em cada estágio
 var _textura_silhueta: Texture2D  # sprite todo branco, para o contorno de luz do "pode atravessar"
 var _direcao_portal := Vector2.ZERO
@@ -569,6 +573,11 @@ func _atravessar() -> void:
 	_entrar_portal(info)
 
 
+## Parada do portal em andamento (Fase não conta o cronômetro enquanto isso)
+func esta_congelada() -> bool:
+	return _tempo_congelado > 0.0
+
+
 func _entrar_portal(info: Dictionary) -> void:
 	estado = Estado.PORTAL
 	mira_portal = {}
@@ -577,7 +586,7 @@ func _entrar_portal(info: Dictionary) -> void:
 	var distancia := _portal_inicio.distance_to(_portal_fim)
 	_portal_duracao = clampf(distancia / velocidade_portal, 0.08, 0.45)
 	_tempo_portal = 0.0
-	_tempo_congelado = 0.03
+	_tempo_congelado = congelamento_entrada_portal * escala_congelamento
 	_tempo_fantasma = 0.0
 	velocity = _direcao_portal * velocidade_portal
 	fase.registrar_portal_usado(info, _portal_duracao)
@@ -602,7 +611,7 @@ func _sair_portal() -> void:
 	_tempo_coyote = coyote_portal
 	_saiu_portal = true
 	_pulando = false
-	_tempo_congelado = 0.025
+	_tempo_congelado = congelamento_saida_portal * escala_congelamento
 	fase.registrar_saida_portal(global_position, _direcao_portal)
 	velocity = _direcao_portal * velocidade_saida_portal
 	if velocity.y < 0.0:

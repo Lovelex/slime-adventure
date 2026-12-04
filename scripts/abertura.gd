@@ -4,7 +4,7 @@ extends Node2D
 ## Só aqui a janela desenha na resolução real (sem a tela 480x270 ampliada), para o logo ficar
 ## nítido em tela cheia; ao sair, volta para o modo do jogo.
 
-const LOGO := preload("res://arte/lovelex_ideas.jpg")
+const LOGO := preload("res://arte/lovelex_ideas.png")
 const LARGURA_NA_TELA := 0.7  # fração da largura da janela, como no Kage Arena (min(70vw, 720px))
 const COR_FUNDO := Color("060213")  # o mesmo fundo da imagem do logo
 const ENTRADA := 0.65

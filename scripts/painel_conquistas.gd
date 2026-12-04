@@ -179,7 +179,7 @@ func desenhar(item: CanvasItem) -> void:
 		FontePixel.desenhar(item, texto_vencidas, Vector2(x_resumo + 10.0, y_resumo), Paleta.INTERFACE_TEXTO_SUAVE)
 		x_resumo += 18.0 + float(FontePixel.largura_linha(texto_vencidas))
 		x_resumo = _desenhar_separador_resumo(item, x_resumo, y_resumo)
-		for medalha: int in [Fase.Medalha.OURO, Fase.Medalha.PRATA]:
+		for medalha: int in [Fase.Medalha.PIXEL_PERFEITO, Fase.Medalha.OURO, Fase.Medalha.PRATA]:
 			EstiloInterface.desenhar_medalha(item, Vector2(x_resumo + 4.0, y_resumo + 3.0), medalha, 4)
 			var texto_medalha := str(_medalhas.get(medalha, 0))
 			FontePixel.desenhar(item, texto_medalha, Vector2(x_resumo + 12.0, y_resumo), Paleta.INTERFACE_TEXTO_SUAVE)
