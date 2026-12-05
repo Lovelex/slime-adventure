@@ -1,27 +1,61 @@
 class_name Fundo
 extends CanvasLayer
-## Fundo do Matagal em camadas de paralaxe pixel-perfect (480x270):
-## céu ensolarado com faixas pontilhadas, nuvens blocadas, montanhas nevadas facetadas,
-## serra azulada, colinas verdes e linha de mato. Cada camada é assada uma única vez
-## numa textura repetível (PERIODO = 640 px) e deslocada em pixels inteiros.
+## Fundo ilustrado em pixel art do Laboratório Alquimista (480x270):
+##   - Paralaxe apenas nos castelos e céu noturno através das janelas ogivais vazadas;
+##   - Salão inteiro em camada única nítida (sem borrado de JPEG e sem paralaxe quebrado nos móveis);
+##   - Sprites próprios animados em pixel art puro (zero círculos translúcidos):
+##     * Lanterna com chama em 6 frames soprada pelo vento;
+##     * Balões de poção roxa e verde com líquido se mexendo e bolhinhas em 6 frames;
+##     * Caldeirão com borbulhas leves na superfície, brasa em pixels e fumaça roxa de pixels juntos e isolados;
+##     * Bandeiras alquímicas balançando suavemente.
 
 const LARGURA_TELA := 480
 const ALTURA_TELA := 270
-const PERIODO := 640
+const PERIODO := 480
+
+const FATOR_CASTELO_X := 0.08
+const FATOR_CASTELO_Y := 0.02
+const FATOR_SALAO_X := 0.14
+const FATOR_SALAO_Y := 0.03
+
+const QUADROS_LANTERNA := 6
+const QUADROS_BALAO := 6
+
+const POSICAO_CALDEIRAO := Vector2(240, 112)
+const POSICOES_BANDEIRAS := [Vector2(194, 19), Vector2(345, 19)]
+const POSICAO_LANTERNA := Vector2(148, 16)
+const POSICAO_BALAO_ROXO := Vector2(44, 123)
+const POSICAO_BALAO_VERDE := Vector2(368, 118)
+
+## Padrões de fumaça em pixels juntos (próximo da boca) que se quebram em pixels isolados ao subir
+const AGLOMERADOS_FUMACA := [
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, -1), Vector2i(0, 1)],
+	[Vector2i(0, 0), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, 1)],
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 1), Vector2i(1, -1)],
+]
+
+const PARTICULAS_MAGICAS := [
+	Vector3(64, 116, 0.40),
+	Vector3(122, 86, 0.30),
+	Vector3(168, 108, 0.36),
+	Vector3(268, 92, 0.48),
+	Vector3(304, 78, 0.52),
+	Vector3(362, 118, 0.34),
+	Vector3(418, 84, 0.42),
+	Vector3(452, 132, 0.28),
+]
 
 var camera: Camera2D
 var _tela: Node2D
 var _tempo := 0.0
-var _textura_ceu: ImageTexture
-var _camadas: Array[Dictionary] = []  # {textura: ImageTexture, fator_x: float, fator_y: float}
 
-const NUVENS := [
-	Vector3i(24, 18, 52),
-	Vector3i(150, 40, 34),
-	Vector3i(274, 14, 62),
-	Vector3i(408, 32, 42),
-	Vector3i(538, 20, 50),
-]
+var _textura_castelo: Texture2D
+var _textura_salao: Texture2D
+var _textura_caldeirao: Texture2D
+var _textura_bandeira: Texture2D
+var _textura_lanterna: Texture2D
+var _textura_balao_roxo: Texture2D
+var _textura_balao_verde: Texture2D
 
 
 func _init() -> void:
@@ -29,7 +63,14 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_assar_camadas()
+	_textura_castelo = load("res://arte/laboratorio/ceu_castelo.png")
+	_textura_salao = load("res://arte/laboratorio/salao.png")
+	_textura_caldeirao = load("res://arte/laboratorio/caldeirao.png")
+	_textura_bandeira = load("res://arte/laboratorio/bandeira_alquimica.png")
+	_textura_lanterna = load("res://arte/laboratorio/lanterna.png")
+	_textura_balao_roxo = load("res://arte/laboratorio/balao_roxo.png")
+	_textura_balao_verde = load("res://arte/laboratorio/balao_verde.png")
+
 	_tela = Node2D.new()
 	_tela.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_tela.draw.connect(_desenhar)
@@ -41,195 +82,179 @@ func _process(delta: float) -> void:
 	_tela.queue_redraw()
 
 
-func _hash(numero: int) -> float:
-	var valor := (numero * 374761393) & 0x7fffffff
-	valor = ((valor ^ (valor >> 13)) * 1274126177) & 0x7fffffff
-	return float(valor ^ (valor >> 16)) / 2147483647.0
-
-
-func _distancia_ciclica(x: int, pico_x: int) -> int:
-	var distancia_x := (x - pico_x) % PERIODO
-	if distancia_x > PERIODO / 2:
-		distancia_x -= PERIODO
-	elif distancia_x < -PERIODO / 2:
-		distancia_x += PERIODO
-	return distancia_x
-
-
-func _assar_camadas() -> void:
-	_textura_ceu = _pintar_ceu()
-	var picos_longe := [
-		Vector3(58, 56, 1.05),
-		Vector3(176, 84, 1.32),
-		Vector3(296, 42, 0.92),
-		Vector3(442, 74, 1.15),
-		Vector3(568, 58, 1.08),
-	]
-	var picos_meio := [
-		Vector3(24, 108, 0.92),
-		Vector3(142, 94, 0.86),
-		Vector3(264, 118, 1.06),
-		Vector3(382, 90, 0.84),
-		Vector3(520, 106, 0.90),
-	]
-	_camadas = [
-		{
-			"textura": _pintar_montanhas(picos_longe, Paleta.MONTE_LONGE_LUZ, Paleta.MONTE_LONGE_SOMBRA, Paleta.NEVE_LUZ, Paleta.NEVE_SOMBRA, 20, 1),
-			"fator_x": 0.08, "fator_y": 0.02,
-		},
-		{
-			"textura": _pintar_montanhas(picos_meio, Paleta.MONTE_MEIO_LUZ, Paleta.MONTE_MEIO_SOMBRA, Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 2),
-			"fator_x": 0.16, "fator_y": 0.04,
-		},
-		{
-			"textura": _pintar_colinas(),
-			"fator_x": 0.28, "fator_y": 0.07,
-		},
-		{
-			"textura": _pintar_mato(),
-			"fator_x": 0.44, "fator_y": 0.10,
-		},
-	]
-
-
-func _pintar_ceu() -> ImageTexture:
-	var imagem := Image.create(LARGURA_TELA, ALTURA_TELA, false, Image.FORMAT_RGBA8)
-	for y in ALTURA_TELA:
-		for x in LARGURA_TELA:
-			var cor := Paleta.CEU_TOPO
-			var xadrez_1px := (x + y) % 2 == 0
-			if y >= 168:
-				cor = Paleta.CEU_HORIZONTE
-			elif y >= 162:
-				cor = Paleta.CEU_HORIZONTE if xadrez_1px else Paleta.CEU_MEIO
-			elif y >= 126:
-				cor = Paleta.CEU_MEIO
-			elif y >= 120:
-				cor = Paleta.CEU_MEIO if xadrez_1px else Paleta.CEU_TOPO
-			imagem.set_pixel(x, y, cor)
-	return ImageTexture.create_from_image(imagem)
-
-
-func _pintar_montanhas(
-	picos: Array,
-	cor_luz: Color,
-	cor_sombra: Color,
-	neve_luz: Color,
-	neve_sombra: Color,
-	profundidade_neve: int,
-	degrau: int
-) -> ImageTexture:
-	var altura_imagem := ALTURA_TELA + 36
-	var imagem := Image.create(PERIODO, altura_imagem, false, Image.FORMAT_RGBA8)
-	for x in PERIODO:
-		var melhor_y := float(altura_imagem)
-		var melhor_pico := Vector3.ZERO
-		var melhor_dx := 0
-		var achou := false
-		for pico: Vector3 in picos:
-			var distancia_x := _distancia_ciclica(x, int(pico.x))
-			var y := pico.y + absf(float(distancia_x)) * pico.z
-			if y < melhor_y:
-				melhor_y = y
-				melhor_pico = pico
-				melhor_dx = distancia_x
-				achou = true
-		if not achou:
-			continue
-		var y_topo := maxi(0, (floori(melhor_y) / degrau) * degrau)
-		if y_topo >= altura_imagem:
-			continue
-		var ensolarado := melhor_dx <= 0
-		var cor_base := cor_luz if ensolarado else cor_sombra
-		for y in range(y_topo, altura_imagem):
-			imagem.set_pixel(x, y, cor_base)
-		if profundidade_neve > 0 and neve_luz.a > 0.0:
-			var recorte := floori(_hash(x * 7 + int(melhor_pico.x)) * 5.0) - 1
-			var fim_neve := int(melhor_pico.y) + profundidade_neve + recorte + (3 if ensolarado else 0)
-			if y_topo < fim_neve:
-				var cor_neve := neve_luz if ensolarado else neve_sombra
-				for y in range(y_topo, mini(altura_imagem, maxi(y_topo + 1, fim_neve))):
-					imagem.set_pixel(x, y, cor_neve)
-	return ImageTexture.create_from_image(imagem)
-
-
-func _pintar_colinas() -> ImageTexture:
-	var altura_imagem := ALTURA_TELA + 36
-	var imagem := Image.create(PERIODO, altura_imagem, false, Image.FORMAT_RGBA8)
-	var morros := [
-		Vector3(46, 98, 152),
-		Vector3(204, 122, 146),
-		Vector3(352, 84, 160),
-		Vector3(484, 114, 150),
-		Vector3(602, 82, 162),
-	]
-	for x in PERIODO:
-		var melhor_y := float(altura_imagem)
-		for morro: Vector3 in morros:
-			var distancia_x := float(_distancia_ciclica(x, int(morro.x)))
-			if absf(distancia_x) >= morro.y:
-				continue
-			var proporcao := distancia_x / morro.y
-			var y := morro.z + (1.0 - sqrt(maxf(0.0, 1.0 - proporcao * proporcao))) * 56.0
-			if y < melhor_y:
-				melhor_y = y
-		var y_topo := floori(melhor_y)
-		if y_topo >= altura_imagem:
-			continue
-		for y in range(maxi(0, y_topo), altura_imagem):
-			imagem.set_pixel(x, y, Paleta.COLINA_LUZ if y < y_topo + 2 else Paleta.COLINA)
-	return ImageTexture.create_from_image(imagem)
-
-
-func _pintar_mato() -> ImageTexture:
-	var altura_imagem := ALTURA_TELA + 36
-	var imagem := Image.create(PERIODO, altura_imagem, false, Image.FORMAT_RGBA8)
-	var base := 204.0
-	for x in PERIODO:
-		var x_degrau := float((x / 2) * 2)
-		var onda := sin(x_degrau * 0.075) * 4.0 + sin(x_degrau * 0.19 + 1.3) * 2.5
-		var y_topo := roundi(base - 4.0 + onda)
-		for y in range(maxi(0, y_topo), altura_imagem):
-			var cor := Paleta.MATO
-			if y == y_topo and ((x / 2) % 3 == 0):
-				cor = Paleta.MATO_LUZ
-			elif y >= y_topo + 10:
-				cor = Paleta.MATO_ESCURO
-			imagem.set_pixel(x, y, cor)
-		if _hash(x * 3 + 11) > 0.74:
-			var altura_capim := 2 + floori(_hash(x + 91) * 4.0)
-			for y_capim in range(maxi(0, y_topo - altura_capim), y_topo):
-				imagem.set_pixel(x, y_capim, Paleta.MATO_LUZ if y_capim == y_topo - altura_capim else Paleta.MATO)
-	return ImageTexture.create_from_image(imagem)
-
-
 func _desenhar() -> void:
 	var centro_camera := camera.get_screen_center_position() if camera else Vector2(240, 135)
-	_tela.draw_texture(_textura_ceu, Vector2.ZERO)
-	_desenhar_nuvens(centro_camera.x)
-	for camada: Dictionary in _camadas:
-		var textura: ImageTexture = camada["textura"]
-		var fator_x: float = camada["fator_x"]
-		var fator_y: float = camada["fator_y"]
-		var deslocamento_x := posmod(floori(centro_camera.x * fator_x), PERIODO)
-		var deslocamento_y := clampf(roundf((135.0 - centro_camera.y) * fator_y), -24.0, 10.0)
-		_tela.draw_texture(textura, Vector2(-deslocamento_x, deslocamento_y))
-		if PERIODO - deslocamento_x < LARGURA_TELA:
-			_tela.draw_texture(textura, Vector2(PERIODO - deslocamento_x, deslocamento_y))
+	_tela.draw_rect(Rect2(0, 0, LARGURA_TELA, ALTURA_TELA), Paleta.LABORATORIO_PAREDE_FUNDO)
 
+	# 1. Céu noturno + castelos lá fora (paralaxe própria atrás das janelas vazadas)
+	if _textura_castelo:
+		_desenhar_repetido(_textura_castelo, centro_camera, FATOR_CASTELO_X, FATOR_CASTELO_Y)
 
-func _desenhar_nuvens(camera_x: float) -> void:
-	var deriva := floori(_tempo * 2.5)
-	var periodo_nuvens := PERIODO
-	for nuvem: Vector3i in NUVENS:
-		var x_nuvem := posmod(nuvem.x - floori(camera_x * 0.04) - deriva, periodo_nuvens) - 70
-		var y_nuvem := nuvem.y
-		var largura_nuvem := nuvem.z
-		if x_nuvem > LARGURA_TELA or x_nuvem + largura_nuvem < 0:
+	# 2. Salão inteiro em camada única firme + sprites animados presos às posições exatas dele
+	var deslocamento_x := posmod(floori(centro_camera.x * FATOR_SALAO_X), PERIODO)
+	var deslocamento_y := clampf(roundf((135.0 - centro_camera.y) * FATOR_SALAO_Y), -10.0, 10.0)
+
+	for repeticao in 2:
+		var x_origem := -float(deslocamento_x) + float(repeticao * PERIODO)
+		if x_origem > float(LARGURA_TELA) or x_origem + float(PERIODO) < 0.0:
 			continue
-		var altura_nuvem := 10
-		_tela.draw_rect(Rect2(x_nuvem, y_nuvem + altura_nuvem - 2, largura_nuvem, 2), Paleta.NUVEM_SOMBRA)
-		_tela.draw_rect(Rect2(x_nuvem + 2, y_nuvem + 2, largura_nuvem - 4, altura_nuvem - 4), Paleta.NUVEM_LUZ)
-		_tela.draw_rect(Rect2(x_nuvem, y_nuvem + 4, largura_nuvem, altura_nuvem - 6), Paleta.NUVEM_LUZ)
-		_tela.draw_rect(Rect2(x_nuvem + int(largura_nuvem * 0.2), y_nuvem - 2, int(largura_nuvem * 0.36), 6), Paleta.NUVEM_LUZ)
-		_tela.draw_rect(Rect2(x_nuvem + int(largura_nuvem * 0.52), y_nuvem, int(largura_nuvem * 0.30), 4), Paleta.NUVEM_LUZ)
+		var base := Vector2(x_origem, deslocamento_y)
+		if _textura_salao:
+			_tela.draw_texture(_textura_salao, base)
+		_desenhar_elementos_animados(base)
+
+	# 3. Poeirinhas mágicas em 1px flutuando devagar
+	_desenhar_particulas_magicas()
+
+
+func _desenhar_repetido(textura: Texture2D, centro_camera: Vector2, fator_x: float, fator_y: float) -> void:
+	var largura := textura.get_width()
+	if largura <= 0:
+		return
+	var deslocamento_x := posmod(floori(centro_camera.x * fator_x), largura)
+	var deslocamento_y := clampf(roundf((135.0 - centro_camera.y) * fator_y), -12.0, 12.0)
+	_tela.draw_texture(textura, Vector2(-float(deslocamento_x), deslocamento_y))
+	if largura - deslocamento_x < LARGURA_TELA:
+		_tela.draw_texture(textura, Vector2(float(largura - deslocamento_x), deslocamento_y))
+
+
+func _desenhar_elementos_animados(base: Vector2) -> void:
+	# --- Bandeiras alquímicas balançando de leve ao redor da haste superior ---
+	if _textura_bandeira:
+		var tamanho_bandeira := _textura_bandeira.get_size()
+		for indice in POSICOES_BANDEIRAS.size():
+			var posicao_bandeira: Vector2 = POSICOES_BANDEIRAS[indice]
+			var origem_bandeira := base + posicao_bandeira
+			var pivo := Vector2(roundf(origem_bandeira.x + tamanho_bandeira.x * 0.5), roundf(origem_bandeira.y + 2.0))
+			var angulo := sin(_tempo * 1.35 + float(indice) * 1.9) * 0.022
+			_tela.draw_set_transform(pivo, angulo, Vector2.ONE)
+			_tela.draw_texture(_textura_bandeira, Vector2(-tamanho_bandeira.x * 0.5, -2.0))
+		_tela.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# --- Lanterna com chama pixel art soprada pelo vento (6 frames, zero círculo translúcido) ---
+	if _textura_lanterna:
+		var largura_quadro := float(_textura_lanterna.get_width()) / float(QUADROS_LANTERNA)
+		var altura_lanterna := float(_textura_lanterna.get_height())
+		var quadro_atual := int(_tempo * 5.2) % QUADROS_LANTERNA
+		var origem_lanterna := base + POSICAO_LANTERNA
+		var pivo_lanterna := Vector2(roundf(origem_lanterna.x + largura_quadro * 0.5), roundf(origem_lanterna.y))
+		var angulo_lanterna := sin(_tempo * 1.65) * 0.032
+		_tela.draw_set_transform(pivo_lanterna, angulo_lanterna, Vector2.ONE)
+		_tela.draw_texture_rect_region(
+			_textura_lanterna,
+			Rect2(-largura_quadro * 0.5, 0.0, largura_quadro, altura_lanterna),
+			Rect2(float(quadro_atual) * largura_quadro, 0.0, largura_quadro, altura_lanterna)
+		)
+		_tela.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# --- Caldeirão central: fumaça em pixels juntos e isolados + borbulhas leves + brasa em pixels ---
+	if _textura_caldeirao:
+		var origem_caldeirao := (base + POSICAO_CALDEIRAO).round()
+		var tamanho_caldeirao := _textura_caldeirao.get_size()
+		var boca_caldeirao := origem_caldeirao + Vector2(tamanho_caldeirao.x * 0.5, 11.0)
+		_desenhar_fumaca_pixels(boca_caldeirao)
+		_tela.draw_texture(_textura_caldeirao, origem_caldeirao)
+		_desenhar_borbulhas_caldeirao(boca_caldeirao)
+		_desenhar_brasas_fornalha(origem_caldeirao + Vector2(tamanho_caldeirao.x * 0.5, tamanho_caldeirao.y - 10.0))
+
+	# --- Balões de vidro de poção (roxo e verde): líquido se mexendo + bolhinhas nos 6 frames ---
+	_desenhar_balao_animado(_textura_balao_roxo, base + POSICAO_BALAO_ROXO, 0.0)
+	_desenhar_balao_animado(_textura_balao_verde, base + POSICAO_BALAO_VERDE, 2.5)
+
+
+## Fumaça roxa em pixel art puro: aglomerados de pixels juntos perto da boca que se partem em
+## pixels isolados enquanto sobem e curvam suavemente no ar (sem draw_circle).
+func _desenhar_fumaca_pixels(boca: Vector2) -> void:
+	for indice in 10:
+		var ciclo := fmod(_tempo * 0.30 + float(indice) * 0.10, 1.0)
+		var deslocamento_base_x := float((indice * 11) % 30) - 15.0
+		var curva_x := sin(ciclo * TAU * 0.9 + float(indice) * 1.7) * (3.0 + ciclo * 9.0)
+		var centro := Vector2(roundf(boca.x + deslocamento_base_x + curva_x), roundf(boca.y - 3.0 - ciclo * 62.0))
+		var padrao: Array = AGLOMERADOS_FUMACA[indice % AGLOMERADOS_FUMACA.size()]
+
+		if ciclo < 0.45:
+			# Perto da boca: pixels juntos formando pequenos cachos de vapor mágico (blocos de 2x2 e 1x1)
+			var opacidade := clampf(ciclo / 0.14, 0.0, 1.0) * 0.78
+			for passo in padrao.size():
+				var offset_pixel: Vector2i = padrao[passo]
+				var cor := Paleta.LABORATORIO_MAGIA_MEIO if passo < 2 else Paleta.LABORATORIO_MAGIA_ESCURA
+				_tela.draw_rect(Rect2(centro + Vector2(offset_pixel) * 2.0, Vector2(2, 2)), Color(cor, opacidade))
+		elif ciclo < 0.76:
+			# Meio do caminho: o cacho se abre em 2-3 pixels menores se afastando
+			var separacao := (ciclo - 0.45) / 0.31
+			var opacidade_meio := (1.0 - separacao * 0.45) * 0.68
+			for passo in 3:
+				var offset_meio: Vector2i = padrao[passo]
+				var espalho := Vector2(offset_meio) * (1.0 + separacao * 3.0)
+				var cor_meio := Paleta.LABORATORIO_MAGIA_LUZ if passo == 0 else Paleta.LABORATORIO_MAGIA_MEIO
+				var tamanho_pixel := 2.0 if passo == 0 and separacao < 0.45 else 1.0
+				_tela.draw_rect(Rect2((centro + espalho).round(), Vector2(tamanho_pixel, tamanho_pixel)), Color(cor_meio, opacidade_meio))
+		else:
+			# Alto: pixels isolados de 1x1 sumindo devagar no ar
+			var fim := (ciclo - 0.76) / 0.24
+			var opacidade_fim := (1.0 - fim) * 0.62
+			_tela.draw_rect(Rect2(centro, Vector2.ONE), Color(Paleta.LABORATORIO_MAGIA_LUZ, opacidade_fim))
+			if indice % 2 == 0:
+				var vizinho_isolado := centro + Vector2(3.0 + roundf(fim * 3.0), -2.0)
+				_tela.draw_rect(Rect2(vizinho_isolado, Vector2.ONE), Color(Paleta.LABORATORIO_MAGIA_MEIO, opacidade_fim * 0.8))
+
+
+## Borbulhas leves estourando na superfície roxa do caldeirão (só pixels 1x1, sem círculos lisos)
+func _desenhar_borbulhas_caldeirao(boca: Vector2) -> void:
+	const POSICOES_X := [-18.0, -9.0, 0.0, 10.0, 17.0]
+	for indice in POSICOES_X.size():
+		var ciclo := fmod(_tempo * 0.85 + float(indice) * 0.23, 1.0)
+		var x_bolha := roundf(boca.x + POSICOES_X[indice])
+		var y_bolha := roundf(boca.y - 2.0 - ciclo * 3.0)
+		if ciclo < 0.35:
+			# Bolhinha nascendo (2x2 pixel com pontinho de luz)
+			_tela.draw_rect(Rect2(x_bolha, y_bolha, 2, 2), Paleta.LABORATORIO_MAGIA_MEIO)
+			_tela.draw_rect(Rect2(x_bolha, y_bolha, 1, 1), Paleta.LABORATORIO_MAGIA_BRILHO)
+		elif ciclo < 0.68:
+			# Bolha cheia (3x3 pixel em cruz/aro com reflexo branco)
+			_tela.draw_rect(Rect2(x_bolha, y_bolha - 1, 2, 1), Paleta.LABORATORIO_MAGIA_LUZ)
+			_tela.draw_rect(Rect2(x_bolha - 1, y_bolha, 1, 2), Paleta.LABORATORIO_MAGIA_LUZ)
+			_tela.draw_rect(Rect2(x_bolha + 2, y_bolha, 1, 2), Paleta.LABORATORIO_MAGIA_MEIO)
+			_tela.draw_rect(Rect2(x_bolha, y_bolha + 2, 2, 1), Paleta.LABORATORIO_MAGIA_ESCURA)
+			_tela.draw_rect(Rect2(x_bolha, y_bolha, 1, 1), Paleta.LABORATORIO_MAGIA_BRILHO)
+		elif ciclo < 0.82:
+			# Estourou: 3 pixels minúsculos se espalhando
+			_tela.draw_rect(Rect2(x_bolha - 1, y_bolha - 1, 1, 1), Paleta.LABORATORIO_MAGIA_BRILHO)
+			_tela.draw_rect(Rect2(x_bolha + 2, y_bolha - 1, 1, 1), Paleta.LABORATORIO_MAGIA_LUZ)
+			_tela.draw_rect(Rect2(x_bolha + 1, y_bolha + 1, 1, 1), Paleta.LABORATORIO_MAGIA_MEIO)
+
+
+## Brasinhas 1x1 piscando discretamente dentro da fornalha sob o caldeirão
+func _desenhar_brasas_fornalha(centro_fornalha: Vector2) -> void:
+	for indice in 4:
+		var fase := int(_tempo * 6.0 + float(indice) * 2.0) % 5
+		if fase >= 3:
+			continue
+		var x_brasa := roundf(centro_fornalha.x - 6.0 + float(indice) * 4.0)
+		var y_brasa := roundf(centro_fornalha.y - float(fase % 2))
+		var cor_brasa := Paleta.OURO_LUZ if fase == 0 else Paleta.LABORATORIO_BRASA
+		_tela.draw_rect(Rect2(x_brasa, y_brasa, 1, 1), cor_brasa)
+
+
+func _desenhar_balao_animado(textura: Texture2D, origem: Vector2, atraso: float) -> void:
+	if textura == null:
+		return
+	var largura_quadro := float(textura.get_width()) / float(QUADROS_BALAO)
+	var altura_balao := float(textura.get_height())
+	var quadro_atual := int((_tempo + atraso) * 3.8) % QUADROS_BALAO
+	var posicao := origem.round()
+	_tela.draw_texture_rect_region(
+		textura,
+		Rect2(posicao.x, posicao.y, largura_quadro, altura_balao),
+		Rect2(float(quadro_atual) * largura_quadro, 0.0, largura_quadro, altura_balao),
+		Color(0.92, 0.90, 0.96, 1.0)
+	)
+
+
+func _desenhar_particulas_magicas() -> void:
+	for particula: Vector3 in PARTICULAS_MAGICAS:
+		var x_particula := fmod(particula.x + _tempo * (2.5 + particula.z * 4.0), float(LARGURA_TELA))
+		var y_particula := particula.y + sin(_tempo * 1.5 + particula.x * 0.08) * 4.0
+		var opacidade := 0.30 + 0.35 * sin(_tempo * 2.2 + particula.y)
+		var cor := Paleta.LABORATORIO_MAGIA_LUZ if int(particula.x) % 2 == 0 else Paleta.OURO_LUZ
+		_tela.draw_rect(Rect2(roundf(x_particula), roundf(y_particula), 1, 1), Color(cor, opacidade))

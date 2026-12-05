@@ -5,6 +5,6 @@
 [node name="Fim" type="Node2D"]
 script = ExtResource("1")
 titulo = "THE LAST PIXEL"
-subtitulo = "VOCÊ ATRAVESSOU O MATAGAL!"
+subtitulo = "VOCÊ ESCAPOU DO LABORATÓRIO!"
 fase_seguinte = 0
 mostrar_pixels_perdidos = true

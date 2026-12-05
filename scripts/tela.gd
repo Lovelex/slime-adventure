@@ -250,56 +250,59 @@ func _draw() -> void:
 		_painel_debug.desenhar(self, jogo)
 
 
-## Cenário ilustrado fixo (sem gameplay rodando): colina suave de grama, flores,
-## poeira de sol lenta e a slime descansando sobre o rastro rosa.
+## Cenário ilustrado fixo (sem gameplay rodando): piso de pedra do laboratório alquimista,
+## faíscas mágicas lentas e a slime descansando sobre a poça de gosma brilhante com gotas.
 func _desenhar_cenario_calmo() -> void:
-	# Partículas discretas de sol flutuando no ar
+	# Poeira mágica discreta flutuando no ar do laboratório
 	for particula: Vector3 in PARTICULAS_SOL:
 		var x_particula := fmod(particula.x + _tempo * (4.0 + particula.z * 8.0), 480.0)
 		var y_particula := particula.y + sin(_tempo * 1.4 + particula.x * 0.1) * 3.0
-		draw_rect(Rect2(roundf(x_particula), roundf(y_particula), 1, 1), Color(Paleta.NUVEM_LUZ, 0.72))
+		var cor_particula := Paleta.LABORATORIO_MAGIA_LUZ if int(particula.x) % 2 == 0 else Paleta.OURO_LUZ
+		draw_rect(Rect2(roundf(x_particula), roundf(y_particula), 1, 1), Color(cor_particula, 0.72))
 
-	# Relevo calmo do terreno: mais baixo à esquerda (menu) e um degrau aconchegante à direita (slime)
+	# Piso de pedra do laboratório: mais baixo à esquerda (menu) e um degrau à direita (slime)
 	for x in 480:
 		var y_chao := _altura_chao(x)
 		draw_rect(Rect2(x, y_chao, 1, 270 - y_chao), Paleta.TERRA_MEIO)
-		# Faixa de terra mais funda na parte inferior
-		var profundidade_terra := y_chao + 18 + ((x * 3 + 7) % 4)
-		if profundidade_terra < 270:
-			draw_rect(Rect2(x, profundidade_terra, 1, 270 - profundidade_terra), Paleta.TERRA_ESCURA)
-		# Camada de grama pixel-perfect
-		draw_rect(Rect2(x, y_chao, 1, 1), Paleta.GRAMA_CONTORNO)
-		draw_rect(Rect2(x, y_chao + 1, 1, 2), Paleta.GRAMA_TOPO)
-		var caida_grama := 3 + ((x * 5 + 3) % 3)
-		draw_rect(Rect2(x, y_chao + 3, 1, caida_grama), Paleta.GRAMA_MEIO)
-		draw_rect(Rect2(x, y_chao + 3 + caida_grama, 1, 1), Paleta.GRAMA_ESCURA)
-		draw_rect(Rect2(x, y_chao + 4 + caida_grama, 1, 1), Paleta.TERRA_ESCURA)
-		# Tufinhos de grama pontuais
-		if x % 17 == 5:
-			draw_rect(Rect2(x, y_chao - 2, 1, 2), Paleta.GRAMA_MEIO)
-			draw_rect(Rect2(x, y_chao - 2, 1, 1), Paleta.GRAMA_TOPO)
+		var profundidade_sombra := y_chao + 20 + ((x * 3 + 7) % 4)
+		if profundidade_sombra < 270:
+			draw_rect(Rect2(x, profundidade_sombra, 1, 270 - profundidade_sombra), Paleta.TERRA_ESCURA)
+		# Laje de pedra chanfrada no topo com juntas verticais irregulares
+		var altura_laje := 4 + ((x / 6 + x / 13) % 2)
+		var eh_junta := (x % 14 == 0) or (x % 23 == 7)
+		draw_rect(Rect2(x, y_chao, 1, 1), Paleta.PEDRA_TOPO_CONTORNO)
+		if eh_junta:
+			draw_rect(Rect2(x, y_chao + 1, 1, altura_laje), Paleta.PEDRA_TOPO_CONTORNO)
+			draw_rect(Rect2(x, y_chao + 1 + altura_laje, 1, 1), Paleta.PEDRA_TOPO_FUNDA)
+		else:
+			draw_rect(Rect2(x, y_chao + 1, 1, 1), Paleta.PEDRA_TOPO_LUZ)
+			draw_rect(Rect2(x, y_chao + 2, 1, altura_laje - 2), Paleta.PEDRA_TOPO_MEIO)
+			draw_rect(Rect2(x, y_chao + altura_laje, 1, 1), Paleta.PEDRA_TOPO_SOMBRA)
+			draw_rect(Rect2(x, y_chao + altura_laje + 1, 1, 1), Paleta.PEDRA_TOPO_CONTORNO)
+			draw_rect(Rect2(x, y_chao + altura_laje + 2, 1, 1), Paleta.PEDRA_TOPO_FUNDA)
 
-	# Florzinhas minúsculas na grama
-	var cores_flores := [Paleta.NUVEM_LUZ, Paleta.OURO_LUZ, Paleta.SLIME_LUZ]
-	for flor: Vector3i in FLORES:
-		var y_base := _altura_chao(flor.x)
-		draw_rect(Rect2(flor.x, y_base - 3, 1, 3), Paleta.GRAMA_ESCURA)
-		draw_rect(Rect2(flor.x - 1, y_base - 4, 3, 1), cores_flores[flor.z])
-		draw_rect(Rect2(flor.x, y_base - 5, 1, 2), cores_flores[flor.z])
-
-	# Rastro rosa brilhante descansando atrás da slime
+	# Rastro de gosma alquímica brilhante com gotas escorrendo pela pedra atrás da slime
 	var x_slime := 362 if not mostrar_pixels_perdidos else 442
 	var y_slime_chao := _altura_chao(x_slime)
 	var x_rastro_inicio := x_slime - (74 if not mostrar_pixels_perdidos else 44)
 	for x_rastro in range(x_rastro_inicio, x_slime + 6):
 		var y_local := _altura_chao(x_rastro)
-		draw_rect(Rect2(x_rastro, y_local - 1, 1, 4), Paleta.SLIME_CONTORNO)
-		draw_rect(Rect2(x_rastro, y_local - 1, 1, 3), Paleta.SLIME_SOMBRA)
-		draw_rect(Rect2(x_rastro, y_local - 1, 1, 2), Paleta.SLIME_COR)
+		draw_rect(Rect2(x_rastro, y_local - 2, 1, 5), Paleta.RASTRO_CONTORNO)
+		draw_rect(Rect2(x_rastro, y_local - 1, 1, 3), Paleta.RASTRO_ESCURO)
+		draw_rect(Rect2(x_rastro, y_local - 1, 1, 2), Paleta.RASTRO_MEIO)
+		draw_rect(Rect2(x_rastro, y_local - 1, 1, 1), Paleta.RASTRO_LUZ)
+	for x_gota in range(x_rastro_inicio + 6, x_slime - 2, 14):
+		var y_gota := _altura_chao(x_gota) + 1
+		var altura_gota := 5 + ((x_gota * 7) % 6)
+		draw_rect(Rect2(x_gota - 1, y_gota, 4, altura_gota), Paleta.RASTRO_CONTORNO)
+		draw_rect(Rect2(x_gota, y_gota + altura_gota, 2, 1), Paleta.RASTRO_CONTORNO)
+		draw_rect(Rect2(x_gota, y_gota, 2, altura_gota), Paleta.RASTRO_ESCURO)
+		draw_rect(Rect2(x_gota, y_gota, 1, altura_gota - 1), Paleta.RASTRO_MEIO)
+		draw_rect(Rect2(x_gota, y_gota + altura_gota - 2, 1, 1), Paleta.RASTRO_LUZ)
 	var faixa_brilho := 58 if not mostrar_pixels_perdidos else 30
 	var x_brilho := x_rastro_inicio + 6 + (int(_tempo * 12.0) % faixa_brilho)
 	var y_brilho := _altura_chao(x_brilho)
-	draw_rect(Rect2(x_brilho, y_brilho - 1, 5, 1), Paleta.SLIME_BRILHO)
+	draw_rect(Rect2(x_brilho, y_brilho - 1, 5, 1), Paleta.RASTRO_BRILHO)
 
 	# Slime parada na colina à direita: mesmo idle do jogo (Slime._pose_corpo e Slime._draw),
 	# tamanho cheio, olhando para a direita (para onde andou deixando o rastro)

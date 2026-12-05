@@ -48,56 +48,86 @@ func limpar() -> void:
 
 func _draw() -> void:
 	var tamanho_tile := float(Fase.TILE)
-	var passo_animacao := int(_tempo * 8.0)
+	var passo_animacao := int(_tempo * 6.0)
 	for face: Vector3i in faces:
 		var origem := Vector2(face.x, face.y) * tamanho_tile
 		var semente := absi(face.x * 73856093 ^ face.y * 19349663 ^ face.z * 83492791)
-		var idade := clampf((_tempo - float(faces[face])) / 0.20, 0.0, 1.0)
+		var idade := clampf((_tempo - float(faces[face])) / 0.22, 0.0, 1.0)
 		var grossura := roundf(lerpf(5.0, 3.0, idade))
-		var posicao_brilho := posmod(semente + passo_animacao, 12)
+		var posicao_brilho := posmod(semente + passo_animacao, 11)
 		match face.z:
 			CIMA:
 				var esquerda_tem := tem(Vector2i(face.x - 1, face.y), CIMA)
 				var direita_tem := tem(Vector2i(face.x + 1, face.y), CIMA)
 				var x_inicio := 0.0 if esquerda_tem else 1.0
 				var largura := tamanho_tile - x_inicio - (0.0 if direita_tem else 1.0)
-				draw_rect(Rect2(origem.x + x_inicio, origem.y - 1, largura, grossura + 1), Paleta.SLIME_CONTORNO)
-				draw_rect(Rect2(origem.x + x_inicio, origem.y - 1, largura, grossura), Paleta.SLIME_SOMBRA)
-				draw_rect(Rect2(origem.x + x_inicio, origem.y - 1, largura, 2), Paleta.SLIME_COR)
-				draw_rect(Rect2(origem.x + 2 + (semente % 8), origem.y - 1, 4, 1), Paleta.SLIME_LUZ)
-				draw_rect(Rect2(origem.x + 2 + posicao_brilho, origem.y - 1, 2, 1), Paleta.SLIME_BRILHO)
+				# Camada principal brilhante sobre a laje de pedra
+				draw_rect(Rect2(origem.x + x_inicio, origem.y - 2, largura, grossura + 2), Paleta.RASTRO_CONTORNO)
+				draw_rect(Rect2(origem.x + x_inicio, origem.y - 1, largura, grossura), Paleta.RASTRO_ESCURO)
+				draw_rect(Rect2(origem.x + x_inicio, origem.y - 1, largura, 2), Paleta.RASTRO_MEIO)
+				draw_rect(Rect2(origem.x + x_inicio + 1, origem.y - 1, maxf(1.0, largura - 2), 1), Paleta.RASTRO_LUZ)
+				draw_rect(Rect2(origem.x + 2 + posicao_brilho, origem.y - 1, 2, 1), Paleta.RASTRO_BRILHO)
+				# Gotas orgânicas escorrendo pela frente da laje (como na poção derramada da referência)
+				var balanco := 1.0 if ((passo_animacao / 3 + semente) % 5 == 0) else 0.0
+				if semente % 2 == 0 or not esquerda_tem or not direita_tem:
+					var x_gota_1 := origem.x + 2.0 + float(semente % 5)
+					var altura_gota_1 := 4.0 + float((semente / 7) % 5) + balanco
+					_desenhar_gota_vertical(x_gota_1, origem.y + 1.0, 2.0, altura_gota_1)
+				if semente % 3 == 0:
+					var x_gota_2 := origem.x + 9.0 + float((semente / 11) % 4)
+					var altura_gota_2 := 3.0 + float((semente / 13) % 6)
+					_desenhar_gota_vertical(x_gota_2, origem.y + 1.0, 2.0, altura_gota_2)
+				# Bolhinha mágica subindo de leve na poça
 				if semente % 4 == 0 and (passo_animacao + semente) % 14 < 5:
-					var x_bolha := origem.x + 4 + (semente % 7)
-					draw_rect(Rect2(x_bolha, origem.y - 3, 2, 2), Paleta.SLIME_CONTORNO)
-					draw_rect(Rect2(x_bolha, origem.y - 2, 1, 1), Paleta.SLIME_BRILHO)
+					var x_bolha := origem.x + 4.0 + float(semente % 7)
+					draw_rect(Rect2(x_bolha, origem.y - 4, 2, 2), Paleta.RASTRO_CONTORNO)
+					draw_rect(Rect2(x_bolha, origem.y - 3, 1, 1), Paleta.RASTRO_BRILHO)
 			BAIXO:
 				var esquerda_tem := tem(Vector2i(face.x - 1, face.y), BAIXO)
 				var direita_tem := tem(Vector2i(face.x + 1, face.y), BAIXO)
 				var x_inicio := 0.0 if esquerda_tem else 1.0
 				var largura := tamanho_tile - x_inicio - (0.0 if direita_tem else 1.0)
-				draw_rect(Rect2(origem.x + x_inicio, origem.y + tamanho_tile - grossura, largura, grossura + 1), Paleta.SLIME_CONTORNO)
-				draw_rect(Rect2(origem.x + x_inicio, origem.y + tamanho_tile - grossura + 1, largura, grossura - 1), Paleta.SLIME_SOMBRA)
-				draw_rect(Rect2(origem.x + x_inicio, origem.y + tamanho_tile - 1, largura, 2), Paleta.SLIME_COR)
+				draw_rect(Rect2(origem.x + x_inicio, origem.y + tamanho_tile - grossura, largura, grossura + 2), Paleta.RASTRO_CONTORNO)
+				draw_rect(Rect2(origem.x + x_inicio, origem.y + tamanho_tile - grossura + 1, largura, grossura), Paleta.RASTRO_ESCURO)
+				draw_rect(Rect2(origem.x + x_inicio, origem.y + tamanho_tile - 1, largura, 2), Paleta.RASTRO_MEIO)
+				draw_rect(Rect2(origem.x + 2 + posicao_brilho, origem.y + tamanho_tile, 2, 1), Paleta.RASTRO_LUZ)
 				if semente % 2 == 0:
 					var pinga := float(((passo_animacao + semente) % 16) / 4)
-					var x_pingo := origem.x + 4 + (semente % 8)
-					draw_rect(Rect2(x_pingo, origem.y + tamanho_tile, 2, 2 + pinga), Paleta.SLIME_CONTORNO)
-					draw_rect(Rect2(x_pingo, origem.y + tamanho_tile, 2, 1 + pinga), Paleta.SLIME_COR)
+					var x_pingo := origem.x + 4.0 + float(semente % 8)
+					_desenhar_gota_vertical(x_pingo, origem.y + tamanho_tile, 2.0, 2.0 + pinga)
 			DIREITA:
 				var cima_tem := tem(Vector2i(face.x, face.y - 1), DIREITA)
 				var baixo_tem := tem(Vector2i(face.x, face.y + 1), DIREITA)
 				var y_inicio := 0.0 if cima_tem else 1.0
 				var altura := tamanho_tile - y_inicio - (0.0 if baixo_tem else 1.0)
-				draw_rect(Rect2(origem.x + tamanho_tile - grossura, origem.y + y_inicio, grossura + 1, altura), Paleta.SLIME_CONTORNO)
-				draw_rect(Rect2(origem.x + tamanho_tile - grossura + 1, origem.y + y_inicio, grossura - 1, altura), Paleta.SLIME_SOMBRA)
-				draw_rect(Rect2(origem.x + tamanho_tile - 1, origem.y + y_inicio, 2, altura), Paleta.SLIME_COR)
-				draw_rect(Rect2(origem.x + tamanho_tile, origem.y + 2 + posicao_brilho, 1, 2), Paleta.SLIME_LUZ)
+				draw_rect(Rect2(origem.x + tamanho_tile - grossura, origem.y + y_inicio, grossura + 2, altura), Paleta.RASTRO_CONTORNO)
+				draw_rect(Rect2(origem.x + tamanho_tile - grossura + 1, origem.y + y_inicio, grossura, altura), Paleta.RASTRO_ESCURO)
+				draw_rect(Rect2(origem.x + tamanho_tile - 1, origem.y + y_inicio, 2, altura), Paleta.RASTRO_MEIO)
+				draw_rect(Rect2(origem.x + tamanho_tile, origem.y + 2 + posicao_brilho, 1, 3), Paleta.RASTRO_LUZ)
+				if semente % 2 == 0:
+					var y_calo := origem.y + 3.0 + float(semente % 8)
+					draw_rect(Rect2(origem.x + tamanho_tile + 1, y_calo, 2, 4), Paleta.RASTRO_CONTORNO)
+					draw_rect(Rect2(origem.x + tamanho_tile + 1, y_calo + 1, 1, 2), Paleta.RASTRO_MEIO)
 			ESQUERDA:
 				var cima_tem := tem(Vector2i(face.x, face.y - 1), ESQUERDA)
 				var baixo_tem := tem(Vector2i(face.x, face.y + 1), ESQUERDA)
 				var y_inicio := 0.0 if cima_tem else 1.0
 				var altura := tamanho_tile - y_inicio - (0.0 if baixo_tem else 1.0)
-				draw_rect(Rect2(origem.x - 1, origem.y + y_inicio, grossura + 1, altura), Paleta.SLIME_CONTORNO)
-				draw_rect(Rect2(origem.x - 1, origem.y + y_inicio, grossura, altura), Paleta.SLIME_SOMBRA)
-				draw_rect(Rect2(origem.x - 1, origem.y + y_inicio, 2, altura), Paleta.SLIME_COR)
-				draw_rect(Rect2(origem.x - 1, origem.y + 2 + posicao_brilho, 1, 2), Paleta.SLIME_BRILHO)
+				draw_rect(Rect2(origem.x - 2, origem.y + y_inicio, grossura + 2, altura), Paleta.RASTRO_CONTORNO)
+				draw_rect(Rect2(origem.x - 1, origem.y + y_inicio, grossura, altura), Paleta.RASTRO_ESCURO)
+				draw_rect(Rect2(origem.x - 1, origem.y + y_inicio, 2, altura), Paleta.RASTRO_MEIO)
+				draw_rect(Rect2(origem.x - 1, origem.y + 2 + posicao_brilho, 1, 3), Paleta.RASTRO_BRILHO)
+				if semente % 2 == 1:
+					var y_calo_esq := origem.y + 3.0 + float(semente % 8)
+					draw_rect(Rect2(origem.x - 3, y_calo_esq, 2, 4), Paleta.RASTRO_CONTORNO)
+					draw_rect(Rect2(origem.x - 2, y_calo_esq + 1, 1, 2), Paleta.RASTRO_MEIO)
+
+
+## Gota arredondada escorrendo para baixo com contorno escuro, corpo magenta e brilho na ponta
+func _desenhar_gota_vertical(x: float, y: float, largura: float, altura: float) -> void:
+	draw_rect(Rect2(x - 1.0, y, largura + 2.0, altura), Paleta.RASTRO_CONTORNO)
+	draw_rect(Rect2(x, y + altura, largura, 1.0), Paleta.RASTRO_CONTORNO)
+	draw_rect(Rect2(x, y, largura, altura), Paleta.RASTRO_ESCURO)
+	draw_rect(Rect2(x, y, maxf(1.0, largura - 1.0), maxf(1.0, altura - 1.0)), Paleta.RASTRO_MEIO)
+	if altura >= 4.0:
+		draw_rect(Rect2(x, y + altura - 2.0, 1.0, 1.0), Paleta.RASTRO_LUZ)

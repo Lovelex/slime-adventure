@@ -11,13 +11,17 @@ extends TileMapLayer
 
 # --- Constantes -------------------------------------------------------------
 # const = valor fixo, nunca muda durante o jogo. ":=" deixa o Godot deduzir o tipo.
-# Três padrões de "franja" de grama. Cada número é uma coluna de 1 pixel do tile
-# (16 colunas) e diz quantos pixels a grama desce ali. Ter 3 variações evita
-# que todos os tiles fiquem com a grama idêntica (repetição fica feia).
-const FRANJAS := [
-	[2, 3, 2, 1, 2, 4, 3, 2, 1, 2, 3, 2, 2, 4, 2, 1],
-	[1, 2, 4, 3, 2, 1, 2, 3, 2, 4, 2, 1, 3, 2, 1, 2],
-	[2, 1, 2, 3, 4, 2, 1, 2, 3, 2, 1, 3, 4, 2, 2, 3],
+# Padrões de altura da laje de pedra no topo do bloco (16 colunas = 1 tile).
+# Valores = profundidade da pedra em pixels; juntas verticais criam os blocos irregulares.
+const LAJES_ALTURA := [
+	[4, 4, 4, 4, 3, 4, 5, 5, 5, 4, 3, 4, 4, 5, 4, 4],
+	[4, 5, 5, 4, 4, 3, 4, 4, 4, 5, 5, 4, 3, 4, 4, 4],
+	[5, 4, 4, 3, 4, 4, 5, 4, 3, 4, 5, 5, 4, 4, 3, 4],
+]
+const LAJES_JUNTAS := [
+	[4, 10],
+	[5, 12],
+	[3, 8, 14],
 ]
 
 # --- Variáveis ----------------------------------------------------------------
@@ -117,53 +121,77 @@ func _desenhar_solido(celula: Vector2i, tamanho: float) -> void:
 	# Ordem importa: o que é desenhado depois fica POR CIMA (como camadas de tinta).
 	# Por isso as bordas de terra vêm antes e a grama do topo cobre tudo no fim.
 
+	var semente := posmod(celula.x * 31 + celula.y * 73, 997)
+
 	# Base exposta: faixa de sombra funda + linha de contorno no último pixel.
 	if baixo_livre:
 		_decoracao.draw_rect(Rect2(origem + Vector2(0, tamanho - 3), Vector2(tamanho, 2)), Paleta.TERRA_FUNDA)
 		_decoracao.draw_rect(Rect2(origem + Vector2(0, tamanho - 1), Vector2(tamanho, 1)), Paleta.TERRA_CONTORNO)
-	# Lado esquerdo exposto: a luz vem da esquerda, então borda CLARA + contorno.
+	# Lado esquerdo exposto: borda de pedra levemente iluminada + contorno.
 	if esquerda_livre:
 		_decoracao.draw_rect(Rect2(origem + Vector2(1, 0), Vector2(1, tamanho)), Paleta.TERRA_LUZ)
 		_decoracao.draw_rect(Rect2(origem, Vector2(1, tamanho)), Paleta.TERRA_CONTORNO)
-	# Lado direito exposto: lado da sombra, borda ESCURA + contorno.
+		if semente % 4 == 0:
+			var y_rachadura := 6.0 + float(semente % 6)
+			_decoracao.draw_rect(Rect2(origem + Vector2(2, y_rachadura), Vector2(2, 1)), Paleta.TERRA_CONTORNO)
+			_decoracao.draw_rect(Rect2(origem + Vector2(3, y_rachadura + 1), Vector2(2, 1)), Paleta.TERRA_ESCURA)
+	# Lado direito exposto: lado da sombra, borda escura + contorno.
 	if direita_livre:
 		_decoracao.draw_rect(Rect2(origem + Vector2(tamanho - 2, 0), Vector2(1, tamanho)), Paleta.TERRA_ESCURA)
 		_decoracao.draw_rect(Rect2(origem + Vector2(tamanho - 1, 0), Vector2(1, tamanho)), Paleta.TERRA_CONTORNO)
+		if semente % 4 == 2:
+			var y_rachadura_dir := 6.0 + float(semente % 6)
+			_decoracao.draw_rect(Rect2(origem + Vector2(tamanho - 4, y_rachadura_dir), Vector2(2, 1)), Paleta.TERRA_CONTORNO)
+			_decoracao.draw_rect(Rect2(origem + Vector2(tamanho - 5, y_rachadura_dir + 1), Vector2(2, 1)), Paleta.TERRA_ESCURA)
 
-	# Topo exposto: desenha a grama pendurada, coluna por coluna de pixel.
+	# Pedra interior: textura bem discreta em poucos tiles para dar alvenaria sem poluir
+	if not cima_livre and not baixo_livre and not esquerda_livre and not direita_livre:
+		if semente % 9 == 0:
+			var x_pedra := 3.0 + float(semente % 7)
+			var y_pedra := 4.0 + float((semente / 7) % 7)
+			_decoracao.draw_rect(Rect2(origem + Vector2(x_pedra, y_pedra), Vector2(4, 1)), Paleta.TERRA_ESCURA)
+			_decoracao.draw_rect(Rect2(origem + Vector2(x_pedra + 1, y_pedra + 1), Vector2(3, 1)), Paleta.TERRA_FUNDA)
+
+	# Topo exposto: laje de pedra alquímica chanfrada com blocos irregulares e sombra projetada.
 	if cima_livre:
-		# Escolhe uma das 3 franjas a partir da posição. Sem aleatoriedade de verdade:
-		# o mesmo tile sempre ganha a mesma grama (não "pisca" a cada redesenho).
-		# posmod = resto da divisão sempre positivo (funciona com coordenadas negativas).
-		var indice_variacao := posmod(celula.x * 7 + celula.y * 3, FRANJAS.size())
-		var padrao: Array = FRANJAS[indice_variacao]
-		# Nas pontas expostas pulamos a coluna do contorno lateral.
+		var indice_variacao := posmod(celula.x * 7 + celula.y * 3, LAJES_ALTURA.size())
+		var alturas: Array = LAJES_ALTURA[indice_variacao]
+		var juntas: Array = LAJES_JUNTAS[indice_variacao]
 		var x_inicio := 1 if esquerda_livre else 0
 		var x_fim := int(tamanho) - (1 if direita_livre else 0)
-		# Linha de contorno no topo do tile.
-		_decoracao.draw_rect(Rect2(origem, Vector2(tamanho, 1)), Paleta.GRAMA_CONTORNO)
-		# range(a, b) = de a até b-1. lx = coluna local (0..15) dentro do tile.
+		# Contorno escuro no topo da laje.
+		_decoracao.draw_rect(Rect2(origem, Vector2(tamanho, 1)), Paleta.PEDRA_TOPO_CONTORNO)
 		for coluna in range(x_inicio, x_fim):
-			var profundidade: int = padrao[coluna % padrao.size()]
-			# Nas quinas a grama desce mais, para "abraçar" a borda do bloco.
-			if esquerda_livre and coluna == 1:
-				profundidade = maxi(profundidade, 3)
-			if direita_livre and coluna == int(tamanho) - 2:
-				profundidade = maxi(profundidade, 3)
-			# Cada coluna é uma pilha de pixels: topo claro, miolo, sombra e terra escura.
-			_decoracao.draw_rect(Rect2(origem.x + coluna, origem.y + 1, 1, 1), Paleta.GRAMA_TOPO)
-			# De 3 em 3 colunas, 1 pixel extra de luz (textura, quebra a monotonia).
-			var luz_extra := 1 if (coluna + indice_variacao) % 3 == 0 else 0
-			if luz_extra > 0:
-				_decoracao.draw_rect(Rect2(origem.x + coluna, origem.y + 2, 1, 1), Paleta.GRAMA_TOPO)
-			_decoracao.draw_rect(Rect2(origem.x + coluna, origem.y + 2 + luz_extra, 1, profundidade - luz_extra + 1), Paleta.GRAMA_MEIO)
-			_decoracao.draw_rect(Rect2(origem.x + coluna, origem.y + 3 + profundidade, 1, 1), Paleta.GRAMA_ESCURA)
-			_decoracao.draw_rect(Rect2(origem.x + coluna, origem.y + 4 + profundidade, 1, 1), Paleta.TERRA_ESCURA)
-		# Contorno lateral da grama nas pontas, para a grama não "vazar" para fora do bloco.
+			var profundidade: int = alturas[coluna % alturas.size()]
+			if esquerda_livre and coluna <= 2:
+				profundidade = maxi(profundidade, 5)
+			if direita_livre and coluna >= int(tamanho) - 3:
+				profundidade = maxi(profundidade, 5)
+			var eh_junta := juntas.has(coluna)
+			if eh_junta:
+				# Fresta vertical entre duas pedras da laje
+				_decoracao.draw_rect(Rect2(origem.x + coluna, origem.y + 1, 1, profundidade), Paleta.PEDRA_TOPO_CONTORNO)
+				_decoracao.draw_rect(Rect2(origem.x + coluna, origem.y + 1 + profundidade, 1, 1), Paleta.PEDRA_TOPO_FUNDA)
+				continue
+			# Chanfro iluminado no topo, miolo lilás-ardósia, sombra inferior e contorno da laje
+			var luz_extra := 1 if (coluna + indice_variacao) % 4 == 0 else 0
+			_decoracao.draw_rect(Rect2(origem.x + coluna, origem.y + 1, 1, 1 + luz_extra), Paleta.PEDRA_TOPO_LUZ)
+			var altura_meio := maxi(1, profundidade - 2 - luz_extra)
+			_decoracao.draw_rect(Rect2(origem.x + coluna, origem.y + 2 + luz_extra, 1, altura_meio), Paleta.PEDRA_TOPO_MEIO)
+			_decoracao.draw_rect(Rect2(origem.x + coluna, origem.y + profundidade, 1, 1), Paleta.PEDRA_TOPO_SOMBRA)
+			_decoracao.draw_rect(Rect2(origem.x + coluna, origem.y + profundidade + 1, 1, 1), Paleta.PEDRA_TOPO_CONTORNO)
+			_decoracao.draw_rect(Rect2(origem.x + coluna, origem.y + profundidade + 2, 1, 1), Paleta.PEDRA_TOPO_FUNDA)
+		# Contorno lateral da laje + rachadura característica na quina (igual à referência)
 		if esquerda_livre:
-			_decoracao.draw_rect(Rect2(origem, Vector2(1, 7)), Paleta.GRAMA_CONTORNO)
+			_decoracao.draw_rect(Rect2(origem, Vector2(1, 7)), Paleta.PEDRA_TOPO_CONTORNO)
+			_decoracao.draw_rect(Rect2(origem + Vector2(2, 8), Vector2(2, 1)), Paleta.TERRA_CONTORNO)
+			_decoracao.draw_rect(Rect2(origem + Vector2(4, 9), Vector2(1, 2)), Paleta.TERRA_CONTORNO)
+			_decoracao.draw_rect(Rect2(origem + Vector2(3, 11), Vector2(2, 1)), Paleta.TERRA_ESCURA)
 		if direita_livre:
-			_decoracao.draw_rect(Rect2(origem + Vector2(tamanho - 1, 0), Vector2(1, 7)), Paleta.GRAMA_CONTORNO)
+			_decoracao.draw_rect(Rect2(origem + Vector2(tamanho - 1, 0), Vector2(1, 7)), Paleta.PEDRA_TOPO_CONTORNO)
+			_decoracao.draw_rect(Rect2(origem + Vector2(tamanho - 4, 8), Vector2(2, 1)), Paleta.TERRA_CONTORNO)
+			_decoracao.draw_rect(Rect2(origem + Vector2(tamanho - 5, 9), Vector2(1, 2)), Paleta.TERRA_CONTORNO)
+			_decoracao.draw_rect(Rect2(origem + Vector2(tamanho - 5, 11), Vector2(2, 1)), Paleta.TERRA_ESCURA)
 
 	# Cantos internos (quinas côncavas, em forma de "L"): os dois lados têm vizinho,
 	# mas a diagonal está vazia. Um único pixel de contorno fecha o canto.

@@ -33,7 +33,47 @@ const PORTAL_FAGULHAS := [
 const OLHO_CONTORNO := Color("241722")
 const OLHO_BRANCO := Color("fffdf5")
 
-# --- Céu e Paralaxe do Matagal -----------------------------------------------
+# --- Rastro de Gosma Alquímica (magenta-violeta vibrante com gotas) ----------
+const RASTRO_CONTORNO := Color("2b0f38")
+const RASTRO_ESCURO := Color("7d1fa3")
+const RASTRO_MEIO := Color("cc38c2")
+const RASTRO_LUZ := Color("ff6be8")
+const RASTRO_BRILHO := Color("ffe3ff")
+
+# --- Laboratório Alquimista (fundo em paralaxe noturno) ----------------------
+const LABORATORIO_CEU_TOPO := Color("3b266e")
+const LABORATORIO_CEU_MEIO := Color("5f3ea8")
+const LABORATORIO_CEU_LUZ := Color("8c66de")
+const LABORATORIO_CASTELO_LONGE := Color("332259")
+const LABORATORIO_CASTELO_PERTO := Color("261945")
+
+const LABORATORIO_PAREDE_FUNDO := Color("1e1730")
+const LABORATORIO_PAREDE_TIJOLO := Color("2a2140")
+const LABORATORIO_PAREDE_TIJOLO_LUZ := Color("362b52")
+const LABORATORIO_ARCO := Color("3f335e")
+const LABORATORIO_ARCO_LUZ := Color("55467a")
+const LABORATORIO_MOLDURA := Color("161024")
+
+const LABORATORIO_MADEIRA_ESCURA := Color("241830")
+const LABORATORIO_MADEIRA_MEIO := Color("3a264a")
+const LABORATORIO_MADEIRA_LUZ := Color("543b66")
+
+const LABORATORIO_BANDEIRA_FUNDO := Color("592766")
+const LABORATORIO_BANDEIRA_BORDA := Color("3a1945")
+const LABORATORIO_BANDEIRA_SIMBOLO := Color("a376bf")
+
+const LABORATORIO_MAGIA_ESCURA := Color("6b21a8")
+const LABORATORIO_MAGIA_MEIO := Color("a838e8")
+const LABORATORIO_MAGIA_LUZ := Color("e070ff")
+const LABORATORIO_MAGIA_BRILHO := Color("ffd6ff")
+
+const LABORATORIO_POCAO_VERDE_ESCURA := Color("2b6e56")
+const LABORATORIO_POCAO_VERDE_LUZ := Color("5ce091")
+const LABORATORIO_VIDRO := Color("7f8fb8")
+const LABORATORIO_VIDRO_BRILHO := Color("cbd6f5")
+const LABORATORIO_BRASA := Color("d64550")
+
+# --- Céu e cores auxiliares mantidas para interface e blocos -----------------
 const CEU_TOPO := Color("7ec8eb")
 const CEU_MEIO := Color("9dd8f2")
 const CEU_HORIZONTE := Color("bce6f7")
@@ -51,23 +91,30 @@ const COLINA_LUZ := Color("63a37f")
 const COLINA := Color("4f876d")
 const MATO_LUZ := Color("488264")
 const MATO := Color("396b54")
+const MATO_ESCURA_LEGADO := Color("26593e")
 const MATO_ESCURO := Color("26593e")
 
-# --- Terreno Sólido (Grama e Terra lisa) -------------------------------------
+# --- Terreno Sólido (Pedra do Laboratório + cores verdes mantidas para UI) ---
 const GRAMA_CONTORNO := Color("193829")
 const GRAMA_TOPO := Color("86de59")
 const GRAMA_MEIO := Color("52b04b")
 const GRAMA_ESCURA := Color("2f7038")
 
-const TERRA_CONTORNO := Color("2b1b12")
-const TERRA_LUZ := Color("a86b47")
-const TERRA_MEIO := Color("8a5236")
-const TERRA_ESCURA := Color("633926")
-const TERRA_FUNDA := Color("45261a")
-# Caverna (fundo revelado atrás de uma Parede Falsa): terra mais funda que a do terreno
-const CAVERNA_FUNDO := Color("361e14")
-const CAVERNA_PEDRA := Color("4a2a1c")
-const CAVERNA_PEDRA_LUZ := Color("5c3624")
+const PEDRA_TOPO_CONTORNO := Color("171024")
+const PEDRA_TOPO_LUZ := Color("9388b5")
+const PEDRA_TOPO_MEIO := Color("6a5f8a")
+const PEDRA_TOPO_SOMBRA := Color("4b4166")
+const PEDRA_TOPO_FUNDA := Color("29213b")
+
+const TERRA_CONTORNO := Color("171024")
+const TERRA_LUZ := Color("5e537a")
+const TERRA_MEIO := Color("3b334f")
+const TERRA_ESCURA := Color("2a223b")
+const TERRA_FUNDA := Color("20192e")
+# Caverna (fundo revelado atrás de uma Parede Falsa): nicho de masmorra funda
+const CAVERNA_FUNDO := Color("191326")
+const CAVERNA_PEDRA := Color("271f3b")
+const CAVERNA_PEDRA_LUZ := Color("362b50")
 
 # --- Madeira, Bandeira e Molduras de UI --------------------------------------
 const MADEIRA_CONTORNO := Color("382012")
