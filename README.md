@@ -39,9 +39,9 @@ A melhor medalha de cada fase fica salva. No menu inicial, **COMEÇAR JOGO** abr
 
 ## Como editar e criar fases
 
-As fases ficam em `fases/` e são carregadas automaticamente em ordem alfabética (`01_...`, `02_...`).
+As fases ficam em `fases/` e são carregadas automaticamente em ordem alfabética (`01_...`, `02_...`): para mudar a ordem, basta renomear o prefixo do arquivo. O número que aparece no jogo ("2. ESCADA DE GOSMA") vem dessa posição; no `nome_fase` da raiz da cena vai só o nome, sem número (nome novo = acrescentar a tradução em `scripts/idioma.gd`).
 
-1. Abra o projeto no Godot e abra qualquer cena em `fases/` (por exemplo `fases/02_portal.tscn`).
+1. Abra o projeto no Godot e abra qualquer cena em `fases/` (por exemplo `fases/03_portal.tscn`).
 2. Selecione o nó **Terreno** e, no painel **TileMap**, pinte o **único tile** (`solido`) com o botão esquerdo e apague com o botão direito (`@tool` desenha grama, bordas e cantos ao vivo).
 3. Posicione o **Inicio** (onde a slime nasce) e a **Bandeira** (chegada).
 4. Aperte **F6** para testar a fase aberta.

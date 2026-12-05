@@ -10,7 +10,7 @@
 
 [node name="Fase" type="Node2D" unique_id=1762181515]
 script = ExtResource("1_hyoth")
-nome_fase = "9. TORRE"
+nome_fase = "TORRE"
 tempo_ouro = 5.0
 tempo_prata = 8.0
 

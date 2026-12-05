@@ -10,7 +10,7 @@
 
 [node name="Fase" type="Node2D" unique_id=276328070]
 script = ExtResource("1_db84q")
-nome_fase = "10. O ÚLTIMO PIXEL"
+nome_fase = "O ÚLTIMO PIXEL"
 tempo_ouro = 5.0
 tempo_prata = 8.0
 

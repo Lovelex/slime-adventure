@@ -10,7 +10,7 @@
 
 [node name="Fase" type="Node2D" unique_id=1401611305]
 script = ExtResource("1_m0qno")
-nome_fase = "5. POÇO DAS PAREDES"
+nome_fase = "POÇO DAS PAREDES"
 tempo_ouro = 3.0
 tempo_prata = 5.0
 

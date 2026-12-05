@@ -9,7 +9,7 @@ const TILE := 16
 const FASES := {
 	"01_rastro": {
 		"medalhas": [3.3, 7.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
-		"nome": "1. RASTRO NO MATAGAL",
+		"nome": "RASTRO NO MATAGAL",
 		"largura": 38,
 		"inicio": Vector2i(2, 11),
 		"bandeira": Vector2i(34, 8),
@@ -33,10 +33,10 @@ const FASES := {
 			"################....########....######",
 		],
 	},
-	"02_portal": {
+	"03_portal": {
 		"medalhas": [4.0, 8.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
 		"bonus_pixel": 2.4,  # Pixel Perfeito = ouro + bônus = 6.4 s
-		"nome": "2. PORTAL DE GOSMA",
+		"nome": "PORTAL DE GOSMA",
 		"largura": 38,
 		"inicio": Vector2i(2, 9),
 		"bandeira": Vector2i(33, 7),
@@ -60,10 +60,10 @@ const FASES := {
 			"###############....#####....##########",
 		],
 	},
-	"03_parede": {
+	"04_parede": {
 		"medalhas": [6.5, 9.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
 		"bonus_pixel": 1.5,  # Pixel Perfeito = ouro + bônus = 8 s
-		"nome": "3. VALE DAS PAREDES",
+		"nome": "VALE DAS PAREDES",
 		"largura": 30,
 		"inicio": Vector2i(2, 14),
 		"bandeira": Vector2i(25, 4),
@@ -88,9 +88,9 @@ const FASES := {
 			"#############.....############",
 		],
 	},
-	"04_escada": {
+	"02_escada": {
 		"medalhas": [2.5, 4.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
-		"nome": "4. ESCADA DE GOSMA",
+		"nome": "ESCADA DE GOSMA",
 		"largura": 36,
 		"inicio": Vector2i(2, 13),
 		"bandeira": Vector2i(33, 7),
@@ -116,7 +116,7 @@ const FASES := {
 	},
 	"05_poco": {
 		"medalhas": [3.0, 5.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
-		"nome": "5. POÇO DAS PAREDES",
+		"nome": "POÇO DAS PAREDES",
 		"largura": 20,
 		"inicio": Vector2i(7, 26),
 		"bandeira": Vector2i(16, 5),
@@ -155,7 +155,7 @@ const FASES := {
 	},
 	"06_buracos": {
 		"medalhas": [3.0, 5.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
-		"nome": "6. PONTE DE BURACOS",
+		"nome": "PONTE DE BURACOS",
 		"largura": 44,
 		"inicio": Vector2i(2, 11),
 		"bandeira": Vector2i(41, 11),
@@ -181,7 +181,7 @@ const FASES := {
 	},
 	"07_muralha": {
 		"medalhas": [4.0, 6.5],  # ouro, prata (segundos; acima da prata é bronze, não passa)
-		"nome": "7. MURALHA",
+		"nome": "MURALHA",
 		"largura": 40,
 		"inicio": Vector2i(2, 12),
 		"bandeira": Vector2i(37, 12),
@@ -207,7 +207,7 @@ const FASES := {
 	},
 	"08_teto": {
 		"medalhas": [2.5, 4.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
-		"nome": "8. TETO BAIXO",
+		"nome": "TETO BAIXO",
 		"largura": 40,
 		"inicio": Vector2i(2, 12),
 		"bandeira": Vector2i(37, 12),
@@ -233,7 +233,7 @@ const FASES := {
 	},
 	"09_torre": {
 		"medalhas": [5.0, 8.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
-		"nome": "9. TORRE",
+		"nome": "TORRE",
 		"largura": 24,
 		"inicio": Vector2i(5, 30),
 		"bandeira": Vector2i(19, 4),
@@ -276,7 +276,7 @@ const FASES := {
 	},
 	"10_ultimo_pixel": {
 		"medalhas": [5.0, 8.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
-		"nome": "10. O ÚLTIMO PIXEL",
+		"nome": "O ÚLTIMO PIXEL",
 		"largura": 60,
 		"inicio": Vector2i(2, 12),
 		"bandeira": Vector2i(57, 8),

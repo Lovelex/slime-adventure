@@ -12,9 +12,15 @@ signal foi_revelada
 
 const DURACAO_REVELAR := 0.35
 const COR_NO_EDITOR := Color(0.78, 0.88, 1.0, 0.9)
+const INTERVALO_BRISA_MINIMO := 0.95
+const INTERVALO_BRISA_MAXIMO := 1.85
 
 var revelada := false
 var _caverna: Node2D  # fundo de caverna, desenhado atrás da slime depois de revelar
+var _brisa: Node2D  # partículas sutis de poeira/folha escapando das faces de entrada
+var _entradas: Array[Dictionary] = []  # [{origem: Vector2, normal: Vector2, tamanho: float}]
+var _particulas: Array[Dictionary] = []
+var _tempo_proxima_particula := 0.6
 
 
 func _ready() -> void:
@@ -33,6 +39,42 @@ func _ready() -> void:
 	add_child(_caverna, false, Node.INTERNAL_MODE_FRONT)
 	_caverna.draw.connect(_desenhar_caverna)
 
+	_brisa = Node2D.new()
+	_brisa.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_brisa.z_index = 1  # logo à frente da parede fechada (z=5 -> 6) para a poeira sair pro ar
+	add_child(_brisa, false, Node.INTERNAL_MODE_FRONT)
+	_brisa.draw.connect(_desenhar_brisa)
+	_tempo_proxima_particula = randf_range(0.3, INTERVALO_BRISA_MINIMO)
+
+
+func _process(delta: float) -> void:
+	if Engine.is_editor_hint() or _brisa == null:
+		return
+	if revelada:
+		if not _particulas.is_empty():
+			_particulas.clear()
+			_brisa.queue_redraw()
+		return
+	if not _entradas.is_empty():
+		_tempo_proxima_particula -= delta
+		if _tempo_proxima_particula <= 0.0:
+			_tempo_proxima_particula = randf_range(INTERVALO_BRISA_MINIMO, INTERVALO_BRISA_MAXIMO)
+			_emitir_particula_brisa()
+	if _particulas.is_empty():
+		return
+	for indice in range(_particulas.size() - 1, -1, -1):
+		var particula: Dictionary = _particulas[indice]
+		particula["idade"] = float(particula["idade"]) + delta
+		if float(particula["idade"]) >= float(particula["duracao"]):
+			_particulas.remove_at(indice)
+			continue
+		var direcao: Vector2 = particula["normal"]
+		var tangente := Vector2(-direcao.y, direcao.x)
+		var velocidade: float = particula["velocidade"]
+		var balanco := sin(float(particula["idade"]) * 5.0 + float(particula["fase"])) * 6.0
+		particula["posicao"] = Vector2(particula["posicao"]) + (direcao * velocidade + tangente * balanco) * delta
+	_brisa.queue_redraw()
+
 
 func revelar() -> void:
 	if revelada:
@@ -40,12 +82,116 @@ func revelar() -> void:
 	revelada = true
 	_caverna.visible = true
 	_caverna.queue_redraw()
-	# A terra falsa (tiles + grama/bordas) some enquanto o fundo da caverna aparece
+	# A terra falsa (tiles + grama/bordas + pistas) some enquanto o fundo da caverna aparece
 	var transicao := create_tween().set_parallel()
 	transicao.tween_property(self, "self_modulate:a", 0.0, DURACAO_REVELAR)
 	transicao.tween_property(_decoracao, "modulate:a", 0.0, DURACAO_REVELAR)
+	if _brisa:
+		transicao.tween_property(_brisa, "modulate:a", 0.0, DURACAO_REVELAR * 0.6)
 	transicao.tween_property(_caverna, "modulate:a", 1.0, DURACAO_REVELAR)
 	foi_revelada.emit()
+
+
+# --- Pistas sutis na boca da entrada (borda solta e brisa) --------------------
+
+func _desenhar() -> void:
+	super()
+	_entradas.clear()
+	if revelada:
+		return
+	var tamanho := float(tile_set.tile_size.x) if tile_set else 16.0
+	for celula in get_used_cells():
+		_desenhar_pistas_entrada(celula, tamanho)
+
+
+func _desenhar_pistas_entrada(celula: Vector2i, tamanho: float) -> void:
+	var origem := Vector2(celula) * tamanho
+	var cima_livre := not _tem_tile(celula + Vector2i.UP)
+	var baixo_livre := not _tem_tile(celula + Vector2i.DOWN)
+	var esquerda_livre := not _tem_tile(celula + Vector2i.LEFT)
+	var direita_livre := not _tem_tile(celula + Vector2i.RIGHT)
+	if not (cima_livre or baixo_livre or esquerda_livre or direita_livre):
+		return
+
+	var semente := posmod(celula.x * 37 + celula.y * 89, 997)
+
+	if esquerda_livre:
+		_entradas.append({"origem": origem + Vector2(0.0, tamanho * 0.5), "normal": Vector2.LEFT, "tamanho": tamanho})
+		_desenhar_pista_lateral(celula, origem, tamanho, -1, semente)
+	if direita_livre:
+		_entradas.append({"origem": origem + Vector2(tamanho, tamanho * 0.5), "normal": Vector2.RIGHT, "tamanho": tamanho})
+		_desenhar_pista_lateral(celula, origem, tamanho, 1, semente + 17)
+	if cima_livre:
+		_entradas.append({"origem": origem + Vector2(tamanho * 0.5, 0.0), "normal": Vector2.UP, "tamanho": tamanho})
+		_desenhar_pista_horizontal(celula, origem, tamanho, -1, semente + 31)
+	if baixo_livre:
+		_entradas.append({"origem": origem + Vector2(tamanho * 0.5, tamanho), "normal": Vector2.DOWN, "tamanho": tamanho})
+		_desenhar_pista_horizontal(celula, origem, tamanho, 1, semente + 53)
+
+
+## Lado = -1 (parede voltada para a esquerda) ou +1 (voltada para a direita)
+func _desenhar_pista_lateral(celula: Vector2i, origem: Vector2, tamanho: float, lado: int, semente: int) -> void:
+	var x_borda := origem.x if lado < 0 else origem.x + tamanho - 1.0
+	var dentro := -float(lado)  # direção para dentro da parede (+1 na esquerda, -1 na direita)
+
+	# Borda levemente solta: pequenas falhas de 1 px na linha reta + emenda onde encosta na terra firme
+	var y_falha_1 := 3.0 + float(posmod(semente, 4))
+	var y_falha_2 := 10.0 + float(posmod(semente / 3, 4))
+	_decoracao.draw_rect(Rect2(x_borda, origem.y + y_falha_1, 1.0, 2.0), Paleta.TERRA_FUNDA)
+	_decoracao.draw_rect(Rect2(x_borda + dentro, origem.y + y_falha_1, 1.0, 2.0), Paleta.TERRA_CONTORNO)
+	_decoracao.draw_rect(Rect2(x_borda + dentro, origem.y + y_falha_2, 1.0, 2.0), Paleta.TERRA_FUNDA)
+	if not _tem_tile_proprio(celula + Vector2i.UP) and _tem_tile(celula + Vector2i.UP):
+		_decoracao.draw_rect(Rect2(x_borda + dentro, origem.y, 1.0, 1.0), Paleta.TERRA_CONTORNO)
+		_decoracao.draw_rect(Rect2(x_borda + dentro * 2.0, origem.y, 1.0, 1.0), Paleta.TERRA_FUNDA)
+	if not _tem_tile_proprio(celula + Vector2i.DOWN) and _tem_tile(celula + Vector2i.DOWN):
+		_decoracao.draw_rect(Rect2(x_borda + dentro, origem.y + tamanho - 1.0, 1.0, 1.0), Paleta.TERRA_CONTORNO)
+		_decoracao.draw_rect(Rect2(x_borda + dentro * 2.0, origem.y + tamanho - 1.0, 1.0, 1.0), Paleta.TERRA_FUNDA)
+
+
+## Lado = -1 (topo/chão exposto) ou +1 (base/teto exposto)
+func _desenhar_pista_horizontal(celula: Vector2i, origem: Vector2, tamanho: float, lado: int, semente: int) -> void:
+	var y_borda := origem.y if lado < 0 else origem.y + tamanho - 1.0
+	var dentro := -float(lado)
+	var x_falha := 4.0 + float(posmod(semente, 8))
+
+	# Borda solta / emenda lateral onde encontra o terreno sólido
+	_decoracao.draw_rect(Rect2(origem.x + x_falha, y_borda, 2.0, 1.0), Paleta.CAVERNA_FUNDO)
+	_decoracao.draw_rect(Rect2(origem.x + x_falha, y_borda + dentro, 1.0, 2.0), Paleta.TERRA_CONTORNO)
+	_decoracao.draw_rect(Rect2(origem.x + x_falha + 1.0, y_borda + dentro * 2.0, 1.0, 1.0), Paleta.TERRA_FUNDA)
+	if not _tem_tile_proprio(celula + Vector2i.LEFT) and _tem_tile(celula + Vector2i.LEFT):
+		_decoracao.draw_rect(Rect2(origem.x, y_borda + dentro, 1.0, 2.0), Paleta.TERRA_CONTORNO)
+	if not _tem_tile_proprio(celula + Vector2i.RIGHT) and _tem_tile(celula + Vector2i.RIGHT):
+		_decoracao.draw_rect(Rect2(origem.x + tamanho - 1.0, y_borda + dentro, 1.0, 2.0), Paleta.TERRA_CONTORNO)
+
+
+# --- Poeirinha sutil saindo da entrada (corrente de ar) -----------------------
+
+func _emitir_particula_brisa() -> void:
+	if _entradas.is_empty():
+		return
+	var entrada: Dictionary = _entradas[randi() % _entradas.size()]
+	var normal: Vector2 = entrada["normal"]
+	var tangente := Vector2(-normal.y, normal.x)
+	var deslocamento := randf_range(-float(entrada["tamanho"]) * 0.35, float(entrada["tamanho"]) * 0.35)
+	var ponto: Vector2 = Vector2(entrada["origem"]) + tangente * deslocamento + normal * 1.0
+	var poeira_clara := randf() < 0.65
+	_particulas.append({
+		"posicao": ponto,
+		"normal": normal,
+		"velocidade": randf_range(8.0, 14.0),
+		"idade": 0.0,
+		"duracao": randf_range(0.85, 1.35),
+		"fase": randf() * TAU,
+		"cor": Paleta.NUVEM_LUZ if poeira_clara else Paleta.TERRA_LUZ,
+	})
+
+
+func _desenhar_brisa() -> void:
+	for particula: Dictionary in _particulas:
+		var progresso := clampf(float(particula["idade"]) / maxf(0.01, float(particula["duracao"])), 0.0, 1.0)
+		var opacidade := sin(progresso * PI) * 0.85
+		var cor: Color = particula["cor"]
+		_brisa.draw_rect(Rect2(Vector2(particula["posicao"]).round(), Vector2.ONE), Color(cor, opacidade))
 
 
 func contem(celula: Vector2i) -> bool:

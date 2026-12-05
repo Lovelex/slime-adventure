@@ -7,13 +7,13 @@
 [ext_resource type="PackedScene" path="res://cenas/chave.tscn" id="7_8ilf4"]
 [ext_resource type="PackedScene" path="res://cenas/pixel_perdido.tscn" id="8_74rjb"]
 [ext_resource type="Texture2D" uid="uid://cast8478tk4ti" path="res://arte/placas/placa_correr.png" id="9_2shdy"]
-[ext_resource type="Texture2D" uid="uid://cnff6ypvhrskq" path="res://arte/placas/placa_portal.png" id="10_uxia3"]
+[ext_resource type="Texture2D" uid="uid://bcrigcd7l7bv7" path="res://arte/placas/placa_pulo_portal.png" id="10_sgru1"]
 [ext_resource type="TileSet" uid="uid://duqwl8xhq0rmw" path="res://arte/blocos_chave.tres" id="blocos_chave_tileset"]
 [ext_resource type="Script" uid="uid://bml4xnj8n8dar" path="res://scripts/parede_falsa.gd" id="parede_falsa_script"]
 
 [node name="Fase" type="Node2D" unique_id=1108679974]
 script = ExtResource("1_5qii2")
-nome_fase = "2. PORTAL DE GOSMA"
+nome_fase = "PORTAL DE GOSMA"
 tempo_ouro = 4.0
 tempo_prata = 8.0
 bonus_pixel = 2.4
@@ -60,11 +60,11 @@ collision_layer = 0
 collision_mask = 4
 
 [node name="PlacaCorrer" type="Sprite2D" parent="." unique_id=1355776975]
-position = Vector2(220.03914, 211.875)
-scale = Vector2(0.10909982, 0.10909982)
+position = Vector2(223.54597, 216.375)
+scale = Vector2(0.095401175, 0.095401175)
 texture = ExtResource("9_2shdy")
 
-[node name="PlacaPortal" type="Sprite2D" parent="." unique_id=159289982]
-position = Vector2(296, 216)
-scale = Vector2(0.117549516, 0.117549516)
-texture = ExtResource("10_uxia3")
+[node name="PlacaPuloPortal" type="Sprite2D" parent="." unique_id=657934490]
+position = Vector2(295, 215.99997)
+scale = Vector2(0.093565896, 0.093565896)
+texture = ExtResource("10_sgru1")

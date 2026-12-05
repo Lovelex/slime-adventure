@@ -191,8 +191,21 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if estado == Estado.MORTO:
 		return
+	var jogo := get_node_or_null("/root/Jogo")
+	if jogo and jogo.debug_massa_infinita_ativa():
+		massa = massa_maxima
 	# A slime vive num relógio próprio, mais lento: toda a física e os timers dela usam este delta
 	delta *= ritmo
+
+	if fase and fase.em_apresentacao():
+		# Durante a apresentação da câmera a slime só assenta no chão, sem receber comandos
+		_tempo_buffer_pulo = 0.0
+		_tempo_buffer_atravessar = 0.0
+		velocity.x = 0.0
+		velocity.y = move_toward(velocity.y, queda_maxima, gravidade_queda * delta)
+		_mover(delta)
+		_pintar(delta)
+		return
 
 	# Captura buffers mesmo durante frames de congelamento!
 	if Input.is_action_just_pressed("pulo"):
@@ -244,7 +257,7 @@ func _process(delta: float) -> void:
 	# Globos oculares escorregam pelo corpo: sem mira, um pouco para o lado em que virou (mais correndo);
 	# mirando, vão até 3 px para o lado e 2 px para cima/baixo, inclusive nas diagonais
 	var alvo_olho := Vector2(olhar * (1.0 + clampf(absf(velocity.x) / velocidade_correr, 0.0, 1.0)), 0.0)
-	var mira := direcao_mira() if estado != Estado.MORTO else Vector2.ZERO
+	var mira := direcao_mira() if (estado != Estado.MORTO and (fase == null or not fase.em_apresentacao())) else Vector2.ZERO
 	if mira != Vector2.ZERO:
 		alvo_olho = Vector2(signf(mira.x) * 3.0 if absf(mira.x) > 0.1 else olhar, signf(mira.y) * 2.0 if absf(mira.y) > 0.1 else 0.0)
 	_deslocamento_olhos = _deslocamento_olhos.move_toward(alvo_olho, delta * 30.0)
@@ -273,6 +286,9 @@ func quase_ultimo_pixel() -> bool:
 
 
 func gastar(valor: float) -> void:
+	var jogo := get_node_or_null("/root/Jogo")
+	if jogo and jogo.debug_massa_infinita_ativa():
+		return
 	massa = maxf(0.0, massa - valor)
 
 

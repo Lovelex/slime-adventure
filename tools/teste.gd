@@ -27,7 +27,9 @@ func _preparar_jogo() -> void:
 		jogo.name = "Jogo"
 		root.add_child(jogo)
 	jogo.arquivo_config = ARQUIVO_CONFIG_TESTE  # nunca mexe no save de verdade do jogador
+	jogo.desligar_todo_debug()  # ignora o que o autor deixou ligado no próprio save durante dev
 	Slime.escala_congelamento = 0.0  # mede a física do portal sem as paradas (testadas à parte)
+	Fase.apresentar_ao_entrar = false  # abertura da câmera testada à parte na seção 19
 	DirAccess.remove_absolute(ARQUIVO_CONFIG_TESTE)
 	_ignorar_controles_fisicos()
 	_rodar()
@@ -145,7 +147,7 @@ func _rodar() -> void:
 			if evento is InputEventJoypadButton or evento is InputEventJoypadMotion:
 				InputMap.action_erase_event(acao, evento)
 
-	for caminho in ["res://fases/01_rastro.tscn", "res://fases/03_parede.tscn", "res://fases/02_portal.tscn"]:
+	for caminho in ["res://fases/01_rastro.tscn", "res://fases/04_parede.tscn", "res://fases/03_portal.tscn"]:
 		var fase_teste: Fase = load(caminho).instantiate()
 		root.add_child(fase_teste)
 		await _frames(2)
@@ -210,7 +212,7 @@ func _rodar() -> void:
 	await _frames(2)
 
 	print("3. wall slide e wall jump estilo Super Meat Boy (fase 02)")
-	fase = await _abrir("res://fases/03_parede.tscn")
+	fase = await _abrir("res://fases/04_parede.tscn")
 	slime = fase.slime
 	slime.global_position = Vector2(10 * TILE - 8.0, 9 * TILE + 5.0)
 	slime.velocity = Vector2(120.0, 180.0)
@@ -496,7 +498,7 @@ func _rodar() -> void:
 	await _frames(2)
 
 	print("8. enquadramentos de câmera e zona de queda (fase 02 com zonas desenhadas)")
-	var cena_zonas: Fase = _instanciar_sem_extras("res://fases/03_parede.tscn")
+	var cena_zonas: Fase = _instanciar_sem_extras("res://fases/04_parede.tscn")
 	# Zona principal: só a parte de cima. Zona secreta: um poço estreito embaixo dela
 	var zona_principal := ReferenceRect.new()
 	zona_principal.position = Vector2(0, -64)
@@ -521,7 +523,7 @@ func _rodar() -> void:
 	await _frames(2)
 
 	print("9. Pixel Perdido: pega, volta se a run acaba, só salva chegando na bandeira")
-	var fase_pixel: Fase = _instanciar_sem_extras("res://fases/03_parede.tscn")
+	var fase_pixel: Fase = _instanciar_sem_extras("res://fases/04_parede.tscn")
 	var pixel: PixelPerdido = load("res://cenas/pixel_perdido.tscn").instantiate()
 	pixel.position = Vector2(120, 40)  # no ar, longe de qualquer parede (pintar não gasta a massa do bônus)
 	fase_pixel.add_child(pixel)
@@ -539,6 +541,9 @@ func _rodar() -> void:
 		and not no_jogo_pixel.tem_pixel_perdido(fase_pixel.scene_file_path),
 		"encostar faz o Pixel Perdido voar acima da slime (a %.0f px), ainda sem coletar" % distancia_seguindo)
 	_ok(slime.massa > 50.0, "pegar o Pixel Perdido devolve massa (%.0f)" % slime.massa)
+	var silhueta: Node2D = fase_pixel.get_node_or_null("SilhuetaPixelPerdido")
+	_ok(silhueta != null and silhueta.visible and silhueta.position == Vector2(120, 40),
+		"seguindo a slime, fica uma silhueta no lugar de origem do pixel")
 	slime.set_physics_process(true)
 	slime.morrer("reinicio")
 	for indice in 240:
@@ -552,6 +557,8 @@ func _rodar() -> void:
 	_ok(not fase_pixel.pixel_na_run and pixel.esta_no_lugar() and pixel.position == Vector2(120, 40)
 		and not no_jogo_pixel.tem_pixel_perdido(fase_pixel.scene_file_path),
 		"run acabou sem chegar à bandeira: o pixel voa de volta para o lugar e não fica salvo")
+	await process_frame
+	_ok(not silhueta.visible, "pixel de volta no lugar: a silhueta some")
 	slime = fase_pixel.slime
 	slime.global_position = pixel.global_position
 	await _frames(4)
@@ -566,7 +573,7 @@ func _rodar() -> void:
 	await _frames(2)
 
 	# Pixel só com ouro: carregando, os tempos ganham o bônus do desvio; estourou o ouro, ele escapa
-	var fase_ouro_pixel: Fase = _instanciar_sem_extras("res://fases/03_parede.tscn")
+	var fase_ouro_pixel: Fase = _instanciar_sem_extras("res://fases/04_parede.tscn")
 	var pixel_ouro: PixelPerdido = load("res://cenas/pixel_perdido.tscn").instantiate()
 	pixel_ouro.position = Vector2(120, 40)
 	fase_ouro_pixel.add_child(pixel_ouro)
@@ -590,11 +597,16 @@ func _rodar() -> void:
 	fase_ouro_pixel.slime.global_position = pixel_ouro._posicao_inicial
 	await _frames(3)
 	_ok(not fase_ouro_pixel.pixel_na_run, "na mesma run não dá para pegar de novo o pixel que foi embora")
+	pixel_ouro.ja_achado = false  # o save do teste anterior já tem o pixel desta fase
+	fase_ouro_pixel._chegou(fase_ouro_pixel.slime)
+	await process_frame
+	_ok(fase_ouro_pixel.hud._resultado.get("pixel_perdido") == "escapou",
+		"passou sem o pixel porque ele escapou: a placa avisa que não chegou a tempo")
 	fase_ouro_pixel.queue_free()
 	await _frames(2)
 
 	# Sem pegar: estourou o tempo para levar o pixel (ouro + bônus), ele vai embora do lugar
-	var fase_pixel_parado: Fase = _instanciar_sem_extras("res://fases/03_parede.tscn")
+	var fase_pixel_parado: Fase = _instanciar_sem_extras("res://fases/04_parede.tscn")
 	var pixel_parado: PixelPerdido = load("res://cenas/pixel_perdido.tscn").instantiate()
 	pixel_parado.position = Vector2(120, 40)
 	fase_pixel_parado.add_child(pixel_parado)
@@ -646,7 +658,7 @@ func _rodar() -> void:
 	await _frames(2)
 
 	print("10. Chave e Blocos de Chave: pegou, voa sozinha até a fechadura, abre todos e tranca de novo na run nova")
-	var fase_chave: Fase = _instanciar_sem_extras("res://fases/03_parede.tscn")
+	var fase_chave: Fase = _instanciar_sem_extras("res://fases/04_parede.tscn")
 	var chave: Chave = load("res://cenas/chave.tscn").instantiate()
 	chave.position = Vector2(120, 40)  # no ar, longe das paredes
 	fase_chave.add_child(chave)
@@ -698,7 +710,7 @@ func _rodar() -> void:
 				print("    sem camada BlocosChave: ", caminho_fase)
 			instancia.free()
 	_ok(todas_com_camada, "toda fase tem a camada BlocosChave pronta para pintar")
-	var fase_camada: Fase = _instanciar_sem_extras("res://fases/03_parede.tscn")
+	var fase_camada: Fase = _instanciar_sem_extras("res://fases/04_parede.tscn")
 	var camada: TileMapLayer = fase_camada.get_node("BlocosChave")
 	for linha in 3:
 		camada.set_cell(Vector2i(7, 3 + linha), 0, Vector2i(0, 0))
@@ -712,7 +724,7 @@ func _rodar() -> void:
 	await _frames(2)
 
 	print("12. placa de fase vencida: TENTAR DE NOVO gasta a run como o Select")
-	var fase_vencida: Fase = _instanciar_sem_extras("res://fases/03_parede.tscn")
+	var fase_vencida: Fase = _instanciar_sem_extras("res://fases/04_parede.tscn")
 	root.add_child(fase_vencida)
 	await _frames(3)
 	var slime_vencedora := fase_vencida.slime
@@ -734,7 +746,7 @@ func _rodar() -> void:
 	var jogo_conquistas: Node = root.get_node("Jogo")
 	DirAccess.remove_absolute(ARQUIVO_CONFIG_TESTE)
 	# Fase 2, run 1, ouro, chegando no último pixel
-	var fase_conquista := await _fase_para_conquista("res://fases/03_parede.tscn")
+	var fase_conquista := await _fase_para_conquista("res://fases/04_parede.tscn")
 	fase_conquista.tempo_run = 0.1
 	fase_conquista.slime.massa = fase_conquista.slime.massa_ultimo_pixel
 	fase_conquista._chegou(fase_conquista.slime)
@@ -749,7 +761,7 @@ func _rodar() -> void:
 	await _frames(2)
 
 	# Run 2: encostar em gosma de outra run tira o SEM GOSMA GRÁTIS; sem encostar, ganha
-	fase_conquista = await _fase_para_conquista("res://fases/03_parede.tscn")
+	fase_conquista = await _fase_para_conquista("res://fases/04_parede.tscn")
 	fase_conquista.rastro.faces[Vector3i(3, 15, Rastro.CIMA)] = 0.0  # gosma pintada "antes" desta run
 	fase_conquista.inicio_run_no_rastro = 5.0
 	fase_conquista.tocou_rastro_antigo = false
@@ -761,7 +773,7 @@ func _rodar() -> void:
 	_ok(tocou and not jogo_conquistas.tem_conquista("sem_gosma_gratis"), "run 2 encostando em rastro antigo: sem SEM GOSMA GRÁTIS")
 	fase_conquista.queue_free()
 	await _frames(2)
-	fase_conquista = await _fase_para_conquista("res://fases/03_parede.tscn")
+	fase_conquista = await _fase_para_conquista("res://fases/04_parede.tscn")
 	fase_conquista.run = 2
 	fase_conquista.tempo_run = fase_conquista.tempo_prata
 	fase_conquista._chegou(fase_conquista.slime)
@@ -771,7 +783,7 @@ func _rodar() -> void:
 
 	# Passagem aberta não vale; trancada vale
 	for aberta in [true, false]:
-		fase_conquista = await _fase_para_conquista("res://fases/03_parede.tscn", true)
+		fase_conquista = await _fase_para_conquista("res://fases/04_parede.tscn", true)
 		if aberta:
 			fase_conquista.blocos_chave[0].abrir(0.0)
 		fase_conquista.tempo_run = fase_conquista.tempo_prata
@@ -956,8 +968,8 @@ func _rodar() -> void:
 	var painel_fases: PainelFases = cena_inicio._painel_fases
 	_ok(painel_fases.aberto and painel_fases._selecao == 1 and painel_fases.quantidade_vencidas() == 1
 		and painel_fases._liberada(1) and not painel_fases._liberada(2)
-		and painel_fases._nomes[0] == jogo_menu.nome_da_fase(0) and not painel_fases._nomes[0].is_empty(),
-		"COMEÇAR JOGO abre a lista na próxima fase (a seguinte à vencida), com o nome de cada fase")
+		and painel_fases._nomes[0] == "1. " + jogo_menu.tr(jogo_menu.nome_da_fase(0)) and not painel_fases._nomes[0].is_empty(),
+		"COMEÇAR JOGO abre a lista na próxima fase (a seguinte à vencida), numerada pela ordem dos arquivos")
 	await _toque_menu("baixo")
 	await _toque_menu("confirmar")
 	_ok(painel_fases.aberto and painel_fases._selecao == 3, "fase trancada não entra (continua na lista)")
@@ -997,7 +1009,7 @@ func _rodar() -> void:
 	await _frames(2)
 
 	print("16. olhar o mapa: Q/R3 + direções ou analógico direito movem a câmera, soltou volta")
-	var fase_olhar := await _abrir("res://fases/03_parede.tscn")
+	var fase_olhar := await _abrir("res://fases/04_parede.tscn")
 	var slime_olhar := fase_olhar.slime
 	await _frames(45)  # deixa a slime assentar no chão antes de medir que ela não anda
 	var camera_antes := fase_olhar.camera.global_position
@@ -1028,7 +1040,7 @@ func _rodar() -> void:
 				print("    sem camada ParedeFalsa sem colisão: ", arquivo_fase)
 			instancia_fase.free()
 	_ok(todas_com_parede_falsa, "toda fase tem a camada ParedeFalsa (sem colisão) pronta para pintar")
-	var fase_falsa: Fase = _instanciar_sem_extras("res://fases/03_parede.tscn")
+	var fase_falsa: Fase = _instanciar_sem_extras("res://fases/04_parede.tscn")
 	var camada_parede: TileMapLayer = fase_falsa.get_node("ParedeFalsa")
 	for celula_falsa in [Vector2i(6, 13), Vector2i(7, 13), Vector2i(6, 14), Vector2i(7, 14), Vector2i(8, 10)]:
 		camada_parede.set_cell(celula_falsa, 0, Vector2i(0, 0))
@@ -1045,6 +1057,163 @@ func _rodar() -> void:
 	_ok(trecho_atravessado.revelada and not trecho_longe.revelada, "entrar revela só o trecho em que entrou")
 	_ok(not fase_falsa.escondida(Vector2i(6, 13)) and fase_falsa.escondida(Vector2i(8, 10)), "revelado deixa de esconder; o outro trecho continua escondendo")
 	fase_falsa.queue_free()
+	await _frames(2)
+
+	print("18. modo debug: só em dev, menu inicial/pausa, massa/vidas infinitas, relógio trancado e save protegido")
+	var jogo_debug: Node = root.get_node("Jogo")
+	jogo_debug.desligar_todo_debug()
+	# Simula build de lançamento: botão e opções somem completamente
+	jogo_debug.debug_forcado = 0
+	jogo_debug.debug_massa_infinita = true
+	_ok(not jogo_debug.debug_disponivel() and not jogo_debug.debug_massa_infinita_ativa(),
+		"build de lançamento: modo debug indisponível mesmo se flag estiver marcada")
+	var inicio_lancamento: Node = load("res://cenas/inicio.tscn").instantiate()
+	root.add_child(inicio_lancamento)
+	await _frames(2)
+	_ok(inicio_lancamento._quantidade_botoes_inicio(jogo_debug) == 3, "build de lançamento: menu inicial sem botão DEBUG")
+	inicio_lancamento.queue_free()
+	await _frames(2)
+	var fase_lancamento := await _abrir("res://fases/01_rastro.tscn")
+	_ok(not fase_lancamento.hud._opcoes_pausa_atuais().has("DEBUG"), "build de lançamento: menu de pausa sem botão DEBUG")
+	fase_lancamento.queue_free()
+	await _frames(2)
+
+	# Build de desenvolvimento: menu inicial e pausa têm DEBUG, chaves funcionam
+	jogo_debug.desligar_todo_debug()
+	jogo_debug.debug_forcado = 1
+	var inicio_dev: Node = load("res://cenas/inicio.tscn").instantiate()
+	root.add_child(inicio_dev)
+	await _frames(3)
+	_ok(inicio_dev._quantidade_botoes_inicio(jogo_debug) == 4, "build de dev: menu inicial tem botão DEBUG")
+	# Navega até DEBUG (índice 3) e liga todas as chaves pelo controle/teclado
+	await _toque_menu("cima")
+	await _toque_menu("confirmar")
+	_ok(inicio_dev._painel_debug.aberto, "menu inicial > DEBUG abre o painel de debug")
+	await _toque_menu("direita")  # massa infinita
+	await _toque_menu("baixo")
+	await _toque_menu("confirmar")  # vidas infinitas
+	await _toque_menu("baixo")
+	await _toque_menu("direita")  # trancar relógio
+	await _toque_menu("baixo")
+	await _toque_menu("confirmar")  # liberar fases
+	_ok(jogo_debug.debug_massa_infinita_ativa() and jogo_debug.debug_vidas_infinitas_ativas()
+		and jogo_debug.debug_relogio_trancado() and jogo_debug.debug_fases_liberadas(),
+		"chaves do painel de debug ligam por controle/teclado")
+	# Persistência: opções salvas em [debug] são recarregadas em dev e ignoradas em lançamento
+	var configuracao_debug := ConfigFile.new()
+	configuracao_debug.load(ARQUIVO_CONFIG_TESTE)
+	jogo_debug.debug_massa_infinita = false
+	jogo_debug.debug_vidas_infinitas = false
+	jogo_debug.debug_trancar_relogio = false
+	jogo_debug.debug_liberar_fases = false
+	jogo_debug._carregar_debug(configuracao_debug)
+	_ok(jogo_debug.debug_massa_infinita_ativa() and jogo_debug.debug_vidas_infinitas_ativas()
+		and jogo_debug.debug_relogio_trancado() and jogo_debug.debug_fases_liberadas(),
+		"opções de debug ficam salvas e voltam ao abrir o jogo em dev")
+	jogo_debug.debug_forcado = 0
+	_ok(not jogo_debug.debug_massa_infinita_ativa() and not jogo_debug.debug_fases_liberadas(),
+		"build de lançamento ignora opções de debug mesmo salvas no config.cfg")
+	jogo_debug.debug_forcado = 1
+	await _toque_menu("voltar_menu")
+	_ok(not inicio_dev._painel_debug.aberto, "voltar fecha o painel de debug")
+	# Com LIBERAR FASES ligado, todas as fases ficam abertas no painel de fases
+	inicio_dev._painel_fases.abrir(jogo_debug)
+	_ok(inicio_dev._painel_fases._liberada(jogo_debug.fases.size() - 1), "debug LIBERAR FASES abre a última fase no seletor")
+	inicio_dev._painel_fases.fechar()
+	inicio_dev.queue_free()
+	await _frames(2)
+
+	# Dentro da fase: pausa abre debug, massa infinita não gasta, relógio trancado não anda,
+	# vidas infinitas mantém gosma e não perde vida, e o save fica protegido
+	DirAccess.remove_absolute(ARQUIVO_CONFIG_TESTE)
+	var fase_debug := await _abrir("res://fases/01_rastro.tscn")
+	_ok(fase_debug.hud._opcoes_pausa_atuais().has("DEBUG"), "build de dev: menu de pausa tem opção DEBUG")
+	await _toque_menu("pausar")
+	await _toque_menu("cima")
+	await _toque_menu("confirmar")
+	_ok(fase_debug.hud._painel_debug.aberto, "pausa > DEBUG abre o painel de debug")
+	await _toque_menu("voltar_menu")
+	await _toque_menu("pausar")
+	await _frames(2)
+	Input.action_press("direita")
+	await _frames(35)
+	_soltar()
+	_ok(fase_debug.slime.comecou and fase_debug.rastro.faces.size() > 0 and is_equal_approx(fase_debug.slime.massa, fase_debug.slime.massa_maxima),
+		"massa infinita: pinta rastro normalmente sem perder massa (massa=%.1f, faces=%d)" % [fase_debug.slime.massa, fase_debug.rastro.faces.size()])
+	_ok(is_equal_approx(fase_debug.tempo_run, 0.0) and is_equal_approx(fase_debug.tempo_total, 0.0),
+		"trancar relógio: cronômetros ficam parados mesmo com a slime andando (run=%.2f, total=%.2f)" % [fase_debug.tempo_run, fase_debug.tempo_total])
+	var faces_antes_reinicio := fase_debug.rastro.faces.size()
+	var slime_antes_reinicio := fase_debug.slime
+	fase_debug.run = Fase.RUNS
+	_ok(not fase_debug.hud._na_ultima_vida(), "vidas infinitas: opção de reiniciar último ponto segue habilitada mesmo na run 3")
+	fase_debug.reiniciar_run()
+	for quadro_espera in 240:
+		await process_frame
+		if fase_debug.slime != slime_antes_reinicio and is_instance_valid(fase_debug.slime):
+			break
+	await _frames(2)
+	_ok(fase_debug.run == Fase.RUNS and fase_debug.rastro.faces.size() >= faces_antes_reinicio,
+		"vidas infinitas: repetir run mantém a gosma e não gasta vida nem limpa a fase (run=%d, faces=%d)" % [fase_debug.run, fase_debug.rastro.faces.size()])
+	fase_debug._chegou(fase_debug.slime)
+	await process_frame
+	_ok(bool(fase_debug.hud._resultado.get("debug", false))
+		and jogo_debug.melhor_medalha(fase_debug.scene_file_path) == -1
+		and jogo_debug.melhor_tempo(fase_debug.scene_file_path, false) == INF,
+		"chegada com debug ativo avisa na placa e não grava medalha nem recorde no save")
+	fase_debug.queue_free()
+	await _frames(2)
+	jogo_debug.desligar_todo_debug()
+	jogo_debug.debug_forcado = -1
+
+	print("19. apresentação da câmera ao entrar na fase (zoom até a bandeira, volta mais rápido, pulável)")
+	Fase.apresentar_ao_entrar = true
+	var fase_abertura: Fase = _instanciar_sem_extras("res://fases/04_parede.tscn")
+	root.add_child(fase_abertura)
+	await _frames(3)
+	_ok(fase_abertura.em_apresentacao(), "ao entrar na fase, a apresentação da câmera começa ativa")
+	var posicao_inicial_camera := fase_abertura.camera.global_position
+	# Avança até o foco na bandeira (pausa inicial + ida + metade do foco)
+	fase_abertura._atualizar_apresentacao(Fase.APRESENTACAO_PAUSA_INICIAL + Fase.APRESENTACAO_IDA + Fase.APRESENTACAO_FOCO_BANDEIRA * 0.5)
+	_ok(fase_abertura.camera.global_position.distance_to(posicao_inicial_camera) > 40.0
+		and fase_abertura.camera.zoom.x > Fase.ZOOM_NORMAL + 0.05,
+		"apresentação leva a câmera até a bandeira com zoom gentil (zoom=%.2f)" % fase_abertura.camera.zoom.x)
+	_ok(not fase_abertura.slime.comecou and is_equal_approx(fase_abertura.tempo_run, 0.0),
+		"durante a apresentação, o cronômetro fica zerado e a slime aguarda")
+	# Avança o restante até terminar a volta
+	fase_abertura._atualizar_apresentacao(Fase.APRESENTACAO_FOCO_BANDEIRA + Fase.APRESENTACAO_VOLTA)
+	await _frames(2)
+	_ok(not fase_abertura.em_apresentacao()
+		and is_equal_approx(fase_abertura.camera.zoom.x, Fase.ZOOM_NORMAL)
+		and fase_abertura.camera.get_screen_center_position().distance_to(posicao_inicial_camera) < 4.0,
+		"ao terminar, devolve o controle na slime com o zoom normal")
+	fase_abertura.reiniciar_fase()
+	await _frames(2)
+	_ok(not fase_abertura.em_apresentacao(), "reiniciar fase não repete a apresentação")
+	fase_abertura.queue_free()
+	await _frames(2)
+
+	var fase_pular: Fase = _instanciar_sem_extras("res://fases/01_rastro.tscn")
+	root.add_child(fase_pular)
+	await _frames(3)
+	fase_pular._tempo_apresentacao = Fase.APRESENTACAO_CARENCIA_PULO + 0.1
+	await _toque_menu("pulo")
+	_ok(not fase_pular.em_apresentacao(), "apertar um comando pula a apresentação imediatamente")
+	fase_pular.queue_free()
+	await _frames(2)
+	Fase.apresentar_ao_entrar = false
+
+	# Portal na beirada (1 px apoiado na quina do bloco): centro fora do bloco, mas pé ainda em cima
+	var fase_beirada := await _abrir("res://tools/fase_portal_teste.tscn")
+	# Coluna 14..16, linha 10 é o bloco isolado (ou parede): pinta topo e face esquerda de (26, 13)
+	var celula_beirada := Vector2i(26, 13)
+	fase_beirada.terreno.set_cell(celula_beirada, 0, Vector2i(0, 0))
+	fase_beirada.terreno.set_cell(celula_beirada + Vector2i.DOWN, -1)
+	fase_beirada.rastro.pintar(celula_beirada, Rastro.CIMA)
+	fase_beirada.rastro.pintar(celula_beirada, Rastro.ESQUERDA)
+	var origem_beirada := Vector2(float(celula_beirada.x * TILE) - 5.0, float(celula_beirada.y * TILE) - 6.0)
+	var portal_beirada := fase_beirada.buscar_portal(origem_beirada, Vector2.DOWN, 18.0)
+	_ok(portal_beirada.has("destino"), "apoiada só por 1 px na beirada do bloco ainda encontra o portal para baixo")
+	fase_beirada.queue_free()
 	await _frames(2)
 
 	DirAccess.remove_absolute(ARQUIVO_CONFIG_TESTE)

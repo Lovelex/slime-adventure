@@ -16,6 +16,7 @@ const TELA := Vector2i(480, 270)
 const MAX_COMPRIMENTO_PORTAL := 512.0
 const VIZINHOS := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 
+## Nome sem número: o número vem da posição do arquivo em fases/ (prefixo 01_, 02_, ...)
 @export var nome_fase := ""
 @export_group("Medalhas (tempo da run, em segundos)")
 @export var tempo_ouro := 1.5
@@ -40,6 +41,7 @@ var hud: Hud
 var run := 1
 var tempo_total := 0.0  ## cronômetro da fase: zera quando as 3 runs acabam
 var tempo_run := 0.0  ## cronômetro da run atual
+var usou_debug_na_fase := false  ## se alguma trapaça do Modo Debug ficou ativa nesta fase (não grava save)
 ## Os dois só andam com a slime viva e depois do primeiro comando do jogador na run
 var _posicao_retorno := Vector2.INF  # pixel voltando ao início entre runs (INF = sem animação)
 var _trocando := false
@@ -52,6 +54,22 @@ const VELOCIDADE_OLHAR := 240.0  ## px/s que a câmera anda olhando o mapa
 const SUAVIDADE_VOLTA_OLHAR := 6.0  ## quanto maior, mais rápido a câmera volta para a slime
 const ZOOM_NORMAL := 1.02  ## câmera 2% mais perto que o padrão
 const ZOOM_CORRENDO := 1.0  ## correndo, afasta 2% para ver mais à frente
+
+## Apresentação ao entrar na fase pela primeira vez: vai suave até a bandeira com zoom gentil e volta
+## mais rápido para a slime. Pulável a qualquer momento apertando um comando; nunca repete ao reiniciar.
+static var apresentar_ao_entrar := true  ## tools/teste.gd desliga para os testes fora da seção de abertura
+const APRESENTACAO_PAUSA_INICIAL := 0.35
+const APRESENTACAO_IDA := 1.65
+const APRESENTACAO_FOCO_BANDEIRA := 0.65
+const APRESENTACAO_VOLTA := 0.90
+const APRESENTACAO_CARENCIA_PULO := 0.18
+const ZOOM_APRESENTACAO_VIAGEM := 0.93
+const ZOOM_APRESENTACAO_BANDEIRA := 1.12
+var _em_apresentacao := false
+var _tempo_apresentacao := 0.0
+var _apresentacao_origem := Vector2.ZERO
+var _apresentacao_alvo := Vector2.ZERO
+var _apresentacao_zoom_viagem := ZOOM_APRESENTACAO_VIAGEM
 ## Enquadramentos (zonas de câmera): retângulos ReferenceRect filhos da fase. A câmera fica presa no
 ## enquadramento onde a slime está e desliza para o próximo quando ela troca de zona. Sair de todos
 ## eles pelos lados ou por baixo é queda. Sem nenhum, vale um enquadramento automático em volta do terreno.
@@ -129,14 +147,108 @@ func _ready() -> void:
 			var jogo := get_node_or_null("/root/Jogo")
 			pixel_perdido.ja_achado = jogo != null and jogo.tem_pixel_perdido(scene_file_path)
 			break
+	var jogo_inicio := get_node_or_null("/root/Jogo")
+	usou_debug_na_fase = jogo_inicio != null and jogo_inicio.debug_ativo()
 	_nova_slime()
+	if apresentar_ao_entrar:
+		_iniciar_apresentacao(bandeira)
+
+
+func em_apresentacao() -> bool:
+	return _em_apresentacao
+
+
+func _iniciar_apresentacao(bandeira: Node2D) -> void:
+	if bandeira == null or camera == null or not is_instance_valid(slime):
+		return
+	var area_total := limites_da_camera(_area_de_todos_enquadramentos())
+	var area_origem := limites_da_camera(_enquadramento_atual)
+	var zona_bandeira: Variant = _enquadramento_em(bandeira.global_position)
+	var area_destino := limites_da_camera(zona_bandeira if zona_bandeira != null else _area_de_todos_enquadramentos())
+	var zoom_minimo_seguro := maxf(ZOOM_APRESENTACAO_VIAGEM, maxf(float(TELA.x) / maxf(1.0, area_total.size.x), float(TELA.y) / maxf(1.0, area_total.size.y)))
+	_apresentacao_zoom_viagem = minf(ZOOM_NORMAL, zoom_minimo_seguro)
+	camera.zoom = Vector2(ZOOM_NORMAL, ZOOM_NORMAL)
+	_apresentacao_origem = _limitar_a_area(slime.global_position + _look_ahead, area_origem)
+	_apresentacao_alvo = _limitar_a_area(bandeira.global_position + Vector2(0.0, -16.0), area_destino)
+	_em_apresentacao = true
+	_tempo_apresentacao = 0.0
+	_limites_camera = area_total
+	_aplicar_limites_camera()
+	camera.position_smoothing_enabled = false
+	camera.global_position = _apresentacao_origem.round()
+
+
+func _encerrar_apresentacao(pulada: bool) -> void:
+	if not _em_apresentacao:
+		return
+	_em_apresentacao = false
+	camera.position_smoothing_enabled = true
+	if not pulada and is_instance_valid(slime):
+		camera.zoom = Vector2(ZOOM_NORMAL, ZOOM_NORMAL)
+		_pular_para_enquadramento(slime.global_position)
+		camera.global_position = (slime.global_position + _look_ahead).round()
+		camera.reset_smoothing()
+
+
+func _jogador_pulou_apresentacao() -> bool:
+	for acao: String in ["pulo", "atravessar", "confirmar", "correr", "esquerda", "direita", "cima", "baixo"]:
+		if InputMap.has_action(acao) and Input.is_action_just_pressed(acao):
+			return true
+	return false
+
+
+func _atualizar_apresentacao(delta: float) -> void:
+	_tempo_apresentacao += delta
+	if _tempo_apresentacao >= APRESENTACAO_CARENCIA_PULO and _jogador_pulou_apresentacao():
+		_encerrar_apresentacao(true)
+		return
+	var fim_pausa := APRESENTACAO_PAUSA_INICIAL
+	var fim_ida := fim_pausa + APRESENTACAO_IDA
+	var fim_foco := fim_ida + APRESENTACAO_FOCO_BANDEIRA
+	var fim_volta := fim_foco + APRESENTACAO_VOLTA
+	if _tempo_apresentacao >= fim_volta:
+		_encerrar_apresentacao(false)
+		return
+
+	var posicao := _apresentacao_origem
+	var zoom_alvo := ZOOM_NORMAL
+	if _tempo_apresentacao < fim_pausa:
+		posicao = _apresentacao_origem
+		zoom_alvo = ZOOM_NORMAL
+	elif _tempo_apresentacao < fim_ida:
+		var progresso := clampf((_tempo_apresentacao - fim_pausa) / APRESENTACAO_IDA, 0.0, 1.0)
+		var suave := progresso * progresso * (3.0 - 2.0 * progresso)
+		posicao = _apresentacao_origem.lerp(_apresentacao_alvo, suave)
+		var afastamento := sin(progresso * PI) * (ZOOM_NORMAL - _apresentacao_zoom_viagem)
+		zoom_alvo = lerpf(ZOOM_NORMAL, ZOOM_APRESENTACAO_BANDEIRA, suave) - afastamento
+	elif _tempo_apresentacao < fim_foco:
+		var progresso_foco := clampf((_tempo_apresentacao - fim_ida) / APRESENTACAO_FOCO_BANDEIRA, 0.0, 1.0)
+		var suave_foco := progresso_foco * progresso_foco * (3.0 - 2.0 * progresso_foco)
+		posicao = _apresentacao_alvo
+		zoom_alvo = lerpf(ZOOM_APRESENTACAO_BANDEIRA, ZOOM_APRESENTACAO_BANDEIRA + 0.03, suave_foco)
+	else:
+		var progresso_volta := clampf((_tempo_apresentacao - fim_foco) / APRESENTACAO_VOLTA, 0.0, 1.0)
+		var suave_volta := progresso_volta * progresso_volta * (3.0 - 2.0 * progresso_volta)
+		var desacelerado := 1.0 - pow(1.0 - progresso_volta, 3.0)
+		var curva_volta := lerpf(suave_volta, desacelerado, 0.45)
+		posicao = _apresentacao_alvo.lerp(_apresentacao_origem, curva_volta)
+		zoom_alvo = lerpf(ZOOM_APRESENTACAO_BANDEIRA + 0.03, ZOOM_NORMAL, curva_volta)
+
+	camera.zoom = Vector2(zoom_alvo, zoom_alvo)
+	camera.global_position = _limitar_ao_mapa(posicao).round()
 
 
 func _process(delta: float) -> void:
-	if is_instance_valid(slime) and slime.comecou and slime.estado != Slime.Estado.MORTO and not slime.feliz and not slime.esta_congelada():
+	var jogo_quadro := get_node_or_null("/root/Jogo")
+	if jogo_quadro and jogo_quadro.debug_ativo():
+		usou_debug_na_fase = true
+	var relogio_trancado: bool = jogo_quadro != null and jogo_quadro.debug_relogio_trancado()
+	if not relogio_trancado and not _em_apresentacao and is_instance_valid(slime) and slime.comecou and slime.estado != Slime.Estado.MORTO and not slime.feliz and not slime.esta_congelada():
 		tempo_total += delta
 		tempo_run += delta
-	if _posicao_retorno != Vector2.INF:
+	if _em_apresentacao:
+		_atualizar_apresentacao(delta)
+	elif _posicao_retorno != Vector2.INF:
 		_atualizar_enquadramento(_posicao_retorno, delta)
 		camera.global_position = (_posicao_retorno + Vector2(0.0, -16.0)).round()
 	elif slime and is_instance_valid(slime):
@@ -151,16 +263,17 @@ func _process(delta: float) -> void:
 			# Parte de onde a tela realmente está (o centro normal pode estar além da borda do mapa)
 			centro_normal = _limitar_ao_mapa(centro_normal)
 		camera.global_position = (centro_normal + _deslocamento_olhar).round()
-		# Zoom suave: perto andando/parada, afasta correndo
+		# Zoom suave: perto andando/parada, afasta correndo (volta rápido se pulou a apresentação)
 		var alvo_zoom := ZOOM_CORRENDO if slime.correndo_rapido() else ZOOM_NORMAL
-		var zoom_atual := move_toward(camera.zoom.x, alvo_zoom, delta * 0.05)  # ~0,4 s para ir e voltar
+		var velocidade_zoom := 0.45 if absf(camera.zoom.x - alvo_zoom) > 0.03 else 0.05
+		var zoom_atual := move_toward(camera.zoom.x, alvo_zoom, delta * velocidade_zoom)
 		camera.zoom = Vector2(zoom_atual, zoom_atual)
 		_atualizar_preview_portal()
 		_verificar_paredes_falsas()
 	_verificar_ouro_do_pixel()
 	_tremor = maxf(_tremor - delta, 0.0)
 	camera.offset = Vector2(randi_range(-1, 1), randi_range(-1, 1)) * (2.0 if _tremor > 0.0 else 0.0)
-	if Input.is_action_just_pressed("reiniciar_run") and not _trocando:
+	if Input.is_action_just_pressed("reiniciar_run") and not _trocando and not _em_apresentacao:
 		reiniciar_run()
 
 
@@ -180,11 +293,15 @@ func _atualizar_olhar(centro_normal: Vector2, delta: float) -> bool:
 	return _deslocamento_olhar != Vector2.ZERO
 
 
-## Centro de tela mais perto de `centro` que não mostra nada fora da área de todos os enquadramentos
-func _limitar_ao_mapa(centro: Vector2) -> Vector2:
-	var area := limites_da_camera(_area_de_todos_enquadramentos())
+## Centro de tela mais perto de `centro` que não mostra nada fora de `area`
+func _limitar_a_area(centro: Vector2, area: Rect2) -> Vector2:
 	var meia_tela := Vector2(TELA) / camera.zoom * 0.5
 	return centro.clamp(area.position + meia_tela, (area.end - meia_tela).max(area.position + meia_tela))
+
+
+## Centro de tela mais perto de `centro` que não mostra nada fora da área de todos os enquadramentos
+func _limitar_ao_mapa(centro: Vector2) -> Vector2:
+	return _limitar_a_area(centro, limites_da_camera(_area_de_todos_enquadramentos()))
 
 
 func _area_de_todos_enquadramentos() -> Rect2:
@@ -313,10 +430,11 @@ func buscar_portal(origem: Vector2, direcao: Vector2, alcance_entrada := 16.0) -
 		return {}
 	var direcao_normalizada := direcao.normalized()
 	var perpendicular := Vector2(-direcao_normalizada.y, direcao_normalizada.x)
-	# Testa o raio central e duas faixas laterais (±4 px) para perdoar quinas e diagonais.
+	# Testa o raio central, duas faixas internas (±4 px) e as pontas da caixa da slime (±5,9 px)
+	# para não falhar quando ela está apoiada só por 1 pixel na beirada de um bloco.
 	# Devolve o portal completo (tem "destino") ou, se só a entrada tem gosma, a batida (sem "destino").
 	var batida := {}
-	for deslocamento: float in [0.0, 4.0, -4.0]:
+	for deslocamento: float in [0.0, 4.0, -4.0, 5.9, -5.9]:
 		var resultado := _tracar_portal(origem + perpendicular * deslocamento, direcao_normalizada, alcance_entrada)
 		if resultado.has("destino"):
 			return resultado
@@ -576,22 +694,27 @@ func _fim_da_run(motivo: String) -> void:
 	await get_tree().create_timer(0.85 if motivo == "massa" else (0.25 if motivo == "reinicio" else 0.45), false).timeout
 	if not is_inside_tree():
 		return
-	run += 1
+	var vidas_infinitas: bool = jogo != null and jogo.debug_vidas_infinitas_ativas()
+	if vidas_infinitas:
+		usou_debug_na_fase = true
+	else:
+		run += 1
 	if is_instance_valid(slime):
 		slime.queue_free()
-	if run > RUNS:
+	if not vidas_infinitas and run > RUNS:
 		# Acabaram as 3 runs: fase limpa na hora, como antes
 		_limpar()
 	else:
-		# Ainda tem run: avisa quantas vidas extras sobram (igual à pílula do HUD, sem contar a slime
-		# que vai nascer) e o último pixel volta voando até o início
-		var vidas_extras := RUNS - run
-		if vidas_extras == 0:
-			hud.mostrar_aviso("ÚLTIMA CHANCE!", 0, 1.8)
-		elif vidas_extras == 1:
-			hud.mostrar_aviso("1 VIDA RESTANTE", 1, 1.8)
-		else:
-			hud.mostrar_aviso("%d VIDAS RESTANTES", vidas_extras, 1.8)
+		if not vidas_infinitas:
+			# Ainda tem run: avisa quantas vidas extras sobram (igual à pílula do HUD, sem contar a slime
+			# que vai nascer) e o último pixel volta voando até o início
+			var vidas_extras := RUNS - run
+			if vidas_extras == 0:
+				hud.mostrar_aviso("ÚLTIMA CHANCE!", 0, 1.8)
+			elif vidas_extras == 1:
+				hud.mostrar_aviso("1 VIDA RESTANTE", 1, 1.8)
+			else:
+				hud.mostrar_aviso("%d VIDAS RESTANTES", vidas_extras, 1.8)
 		await _animar_retorno(posicao_morte)
 		if not is_inside_tree() or not _trocando:
 			return
@@ -629,6 +752,8 @@ func _animar_retorno(de: Vector2) -> void:
 
 
 func _recomecar_fase() -> void:
+	if _em_apresentacao:
+		_encerrar_apresentacao(false)
 	_trocando = false
 	if pixel_perdido:
 		pixel_perdido.voltar(true)
@@ -711,6 +836,8 @@ func reiniciar_fase() -> void:
 func _limpar() -> void:
 	run = 1
 	tempo_total = 0.0
+	var jogo := get_node_or_null("/root/Jogo")
+	usou_debug_na_fase = jogo != null and jogo.debug_ativo()
 	_posicao_retorno = Vector2.INF
 	rastro.limpar()
 	efeitos.limpar()
@@ -723,6 +850,8 @@ func _chegou(corpo: Node) -> void:
 	slime.feliz = true
 	slime.velocity = Vector2.ZERO
 	slime.set_physics_process(false)
+	var jogo := get_node_or_null("/root/Jogo")
+	var com_debug: bool = usou_debug_na_fase or (jogo != null and jogo.debug_ativo())
 	var medalha := medalha_atual()
 	efeitos.estouro_portal(slime.global_position + Vector2(0, -6), Vector2.UP, 14)
 	# Pixel Perdido: só aqui ele é coletado de verdade (salvo) e voa para o slot da placa
@@ -734,19 +863,24 @@ func _chegou(corpo: Node) -> void:
 			estado_pixel = "novo"
 			origem_pixel_na_tela = get_viewport().get_canvas_transform() * pixel_perdido.global_position
 			pixel_perdido.coletar()
-			pixel_perdido.ja_achado = true
-			var jogo := get_node_or_null("/root/Jogo")
-			if jogo:
-				jogo.marcar_pixel_perdido(scene_file_path)
-		elif pixel_na_run:
-			pixel_perdido.voltar()  # chegou com ele, mas fora do ouro (no mesmo quadro em que estourou)
-	_verificar_conquistas(medalha)
-	# Melhor tempo da fase (só de quem passou), separado com e sem o Pixel Dourado
-	var jogo_tempos := get_node_or_null("/root/Jogo")
-	if jogo_tempos and medalha <= MEDALHA_PARA_PASSAR:
-		jogo_tempos.marcar_tempo(scene_file_path, tempo_run, estado_pixel == "novo")
+			if not com_debug:
+				pixel_perdido.ja_achado = true
+				if jogo:
+					jogo.marcar_pixel_perdido(scene_file_path)
+		else:
+			# Estourou o prazo (ouro + bônus): ele foi embora antes, ou estourou no mesmo quadro da chegada
+			var escapou := pixel_escapou_na_run or pixel_na_run
+			if pixel_na_run:
+				pixel_perdido.voltar()
+			if escapou and not pixel_perdido.ja_achado:
+				estado_pixel = "escapou"
+	if not com_debug:
+		_verificar_conquistas(medalha)
+		# Melhor tempo da fase (só de quem passou), separado com e sem o Pixel Dourado
+		if jogo and medalha <= MEDALHA_PARA_PASSAR:
+			jogo.marcar_tempo(scene_file_path, tempo_run, estado_pixel == "novo")
 	# Tela de conclusão: o jogador escolhe avançar ou repetir (bronze só deixa repetir)
-	hud.mostrar_resultado(medalha, tempo_run, estado_pixel, origem_pixel_na_tela)
+	hud.mostrar_resultado(medalha, tempo_run, estado_pixel, origem_pixel_na_tela, com_debug)
 
 
 ## O Pixel Dourado só fica com ouro: estourou o tempo para levar ele (ouro + bônus), ele vai embora
@@ -783,6 +917,17 @@ func _pegou_pixel_perdido(corpo: Node) -> void:
 	var jogo := get_node_or_null("/root/Jogo")
 	if jogo:
 		jogo.vibrar(0.30, 0.50, 0.10)
+
+
+## "N. NOME" traduzido, com N pela ordem dos arquivos em fases/; fora da lista, só o nome
+func titulo() -> String:
+	if nome_fase.is_empty():
+		return ""
+	var jogo := get_node_or_null("/root/Jogo")
+	var indice: int = jogo.fases.find(scene_file_path) if jogo else -1
+	if indice < 0:
+		return tr(nome_fase)
+	return "%d. %s" % [indice + 1, tr(nome_fase)]
 
 
 # --- Conquistas da chegada (lista em scripts/conquistas.gd) --------------------

@@ -15,9 +15,8 @@ config/description="Jogo de plataforma da jam The Last Pixel"
 run/main_scene="res://cenas/abertura.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(0.023529412, 0.007843138, 0.07450981, 1)
+boot_splash/stretch_mode=0
 boot_splash/image="res://arte/lovelex_ideas.png"
-boot_splash/fullsize=false
-boot_splash/use_filter=true
 
 [autoload]
 

@@ -8,6 +8,7 @@ extends Area2D
 ## ele voa de volta para o lugar. Já achado numa partida anterior, aparece translúcido.
 ## Estourou o tempo para levar ele (ouro + bônus), ele vai embora da fase (treme, sobe em ziguezague
 ## deixando faíscas, pisca e some no céu) e só volta na run seguinte.
+## Fora do lugar (seguindo a slime, voltando ou ido embora), deixa uma silhueta apagada onde estava.
 
 signal tocado(corpo: Node)
 
@@ -31,6 +32,7 @@ var _slime: Slime
 var _tempo_embora := 0.0
 var _origem_embora := Vector2.ZERO
 var _rastro_embora: Array[Vector2] = []  # posições globais recentes enquanto sobe
+var _silhueta: Node2D  # marca do lugar de origem; irmã (não filha) para continuar visível com ele escondido
 
 
 func _init() -> void:
@@ -48,6 +50,18 @@ func _init() -> void:
 
 func _ready() -> void:
 	_posicao_inicial = position
+	if Engine.is_editor_hint():
+		return
+	_silhueta = Node2D.new()
+	_silhueta.name = "SilhuetaPixelPerdido"
+	_silhueta.position = position
+	_silhueta.z_index = 1  # junto do rastro: atrás da slime e da parede falsa fechada (não entrega segredo)
+	_silhueta.visible = false
+	_silhueta.draw.connect(_desenhar_silhueta)
+	get_parent().add_child.call_deferred(_silhueta)
+	tree_exiting.connect(func() -> void:
+		if is_instance_valid(_silhueta):
+			_silhueta.queue_free())
 
 
 func _process(delta: float) -> void:
@@ -65,7 +79,38 @@ func _process(delta: float) -> void:
 					_ficar_no_lugar()
 			Estado.INDO_EMBORA:
 				_animar_ida(delta)
+		if is_instance_valid(_silhueta):
+			_silhueta.visible = mostra_silhueta()
+			if _silhueta.visible:
+				_silhueta.queue_redraw()
 	queue_redraw()
+
+
+## Fora do lugar e ainda na fase (coletado na bandeira não deixa marca)
+func mostra_silhueta() -> bool:
+	return estado != Estado.NO_LUGAR and estado != Estado.COLETADO
+
+
+## Silhueta do lugar de origem: a moldura 3x3 vazia e os 4 raios em cruz, apagados e respirando devagar,
+## com o prazo do Pixel Perfeito em cima (relógio + tempo no formato do cronômetro da run)
+func _desenhar_silhueta() -> void:
+	var opacidade := 0.35 + 0.15 * sin(_tempo * 2.5)
+	var cor_contorno := Color(Paleta.MEDALHA_CONTORNO, opacidade)
+	var cor_marca := Color(Paleta.OURO_LUZ, opacidade * 0.7)
+	for borda: Rect2 in [Rect2(-1, -1, 3, 1), Rect2(-1, 1, 3, 1), Rect2(-1, 0, 1, 1), Rect2(1, 0, 1, 1)]:
+		_silhueta.draw_rect(borda, cor_contorno)
+	for direcao: Vector2 in [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:
+		_silhueta.draw_rect(Rect2(direcao * 4.0, Vector2.ONE), cor_marca)
+	var fase := get_parent() as Fase
+	if not fase:
+		return
+	var prazo := EstiloInterface.texto_recorde(fase.limite_medalha(Fase.Medalha.PIXEL_PERFEITO))
+	var largura_icone := 7.0
+	var largura_total := largura_icone + 2.0 + float(FontePixel.largura_linha(prazo))
+	var origem := Vector2(-floorf(largura_total * 0.5), -16.0)
+	EstiloInterface.desenhar_icone(_silhueta, "relogio", origem, cor_marca)
+	FontePixel.desenhar(_silhueta, prazo, origem + Vector2(largura_icone + 2.0, 0.0), cor_marca, 1,
+		HORIZONTAL_ALIGNMENT_LEFT, 0.0, cor_contorno)
 
 
 ## A slime encostou: passa a seguir ela (ainda não está coletado)

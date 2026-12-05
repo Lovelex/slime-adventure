@@ -23,10 +23,12 @@ var _tempos_com_pixel: Array[float] = []  # melhor tempo trazendo o Pixel Dourad
 var _tem_pixel: Array[bool] = []  # a fase tem Pixel Dourado
 var _tempo := 0.0
 var _tempo_recusa := 0.0  # balança o cartão trancado quando tenta entrar nele
+var _todas_liberadas := false
 
 
 func abrir(jogo: Node) -> void:
 	aberto = true
+	_todas_liberadas = jogo != null and jogo.debug_fases_liberadas()
 	_nomes.clear()
 	_medalhas.clear()
 	_tempos.clear()
@@ -34,7 +36,7 @@ func abrir(jogo: Node) -> void:
 	_tem_pixel.clear()
 	for indice in jogo.fases.size():
 		var caminho: String = jogo.fases[indice]
-		_nomes.append(jogo.nome_da_fase(indice))
+		_nomes.append(jogo.titulo_da_fase(indice))
 		_medalhas.append(jogo.melhor_medalha(caminho))
 		_tempos.append(jogo.melhor_tempo(caminho, false))
 		_tempos_com_pixel.append(jogo.melhor_tempo(caminho, true))
@@ -42,7 +44,7 @@ func abrir(jogo: Node) -> void:
 	# Começa na fase liberada mais adiantada (a próxima a jogar)
 	_selecao = SELECAO_VOLTAR
 	for indice in _medalhas.size():
-		if _liberada(indice):
+		if _liberada_normalmente(indice):
 			_selecao = indice
 
 
@@ -59,10 +61,16 @@ func _vencida(indice: int) -> bool:
 	return indice >= 0 and indice < _medalhas.size() and _medalhas[indice] >= 0
 
 
-func _liberada(indice: int) -> bool:
+func _liberada_normalmente(indice: int) -> bool:
 	if indice < 0 or indice >= _medalhas.size():
 		return false
 	return indice == 0 or _vencida(indice) or _vencida(indice - 1)
+
+
+func _liberada(indice: int) -> bool:
+	if indice < 0 or indice >= _medalhas.size():
+		return false
+	return _todas_liberadas or _liberada_normalmente(indice)
 
 
 func quantidade_vencidas() -> int:
@@ -222,7 +230,7 @@ func _desenhar_cartao(item: CanvasItem, indice: int) -> void:
 		item.draw_rect(Rect2(cartao.position.x + 1, cartao.position.y + 2, 2, cartao.size.y - 4), Paleta.SLIME_LUZ)
 
 	var cor_nome := Paleta.INTERFACE_TEXTO if liberada else Paleta.INTERFACE_TEXTO_APAGADO
-	FontePixel.desenhar(item, item.tr(_nomes[indice]), Vector2(cartao.position.x + 10.0, cartao.position.y + 8.0), cor_nome)
+	FontePixel.desenhar(item, _nomes[indice], Vector2(cartao.position.x + 10.0, cartao.position.y + 8.0), cor_nome)
 	var centro_direita := Vector2(cartao.end.x - 14.0, cartao.position.y + cartao.size.y * 0.5)
 	if liberada and not _vencida(indice):
 		FontePixel.desenhar(item, item.tr("NOVA!"), Vector2(cartao.position.x + 10.0, cartao.position.y + 19.0), Paleta.SLIME_LUZ)

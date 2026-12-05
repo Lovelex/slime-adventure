@@ -14,7 +14,7 @@
 
 [node name="Fase" type="Node2D" unique_id=105589632]
 script = ExtResource("1_rykwb")
-nome_fase = "1. RASTRO NO MATAGAL"
+nome_fase = "RASTRO NO MATAGAL"
 tempo_ouro = 3.3
 tempo_prata = 7.0
 
@@ -75,10 +75,10 @@ collision_mask = 4
 
 [node name="PlacaDesfazendo" parent="." unique_id=480508892 instance=ExtResource("placa_desfazendo")]
 position = Vector2(131.6219, 192)
-scale = Vector2(0.11940299, 0.11940299)
+scale = Vector2(0.11940296, 0.11940296)
 
 [node name="PlacaChave" parent="." unique_id=737943778 instance=ExtResource("placa_chave")]
-position = Vector2(452.95883, 192.00002)
+position = Vector2(423.20584, 192.00002)
 scale = Vector2(0.11622281, 0.11622281)
 
 [node name="PlacaPixel" parent="." unique_id=442953981 instance=ExtResource("11_mdr72")]

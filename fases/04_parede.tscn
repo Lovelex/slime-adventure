@@ -6,12 +6,13 @@
 [ext_resource type="PackedScene" path="res://cenas/bandeira.tscn" id="4_rfj2e"]
 [ext_resource type="PackedScene" path="res://cenas/chave.tscn" id="7_rfj2e"]
 [ext_resource type="PackedScene" path="res://cenas/pixel_perdido.tscn" id="8_up7nw"]
+[ext_resource type="Texture2D" uid="uid://bd64vht5wu8cm" path="res://arte/placas/placa_pulo_walljump.png" id="9_gjcfx"]
 [ext_resource type="TileSet" uid="uid://duqwl8xhq0rmw" path="res://arte/blocos_chave.tres" id="blocos_chave_tileset"]
 [ext_resource type="Script" uid="uid://bml4xnj8n8dar" path="res://scripts/parede_falsa.gd" id="parede_falsa_script"]
 
 [node name="Fase" type="Node2D" unique_id=1335455858]
 script = ExtResource("1_fpu6h")
-nome_fase = "3. VALE DAS PAREDES"
+nome_fase = "VALE DAS PAREDES"
 tempo_ouro = 6.5
 tempo_prata = 9.0
 bonus_pixel = 1.5
@@ -57,3 +58,8 @@ texture_filter = 1
 position = Vector2(16, 64)
 collision_layer = 0
 collision_mask = 4
+
+[node name="PlacaPuloWalljump" type="Sprite2D" parent="." unique_id=110902928]
+position = Vector2(121.03755, 216.3125)
+scale = Vector2(0.10733999, 0.10734)
+texture = ExtResource("9_gjcfx")

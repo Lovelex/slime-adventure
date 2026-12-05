@@ -10,7 +10,7 @@
 
 [node name="Fase" type="Node2D" unique_id=1651053353]
 script = ExtResource("1_a2h33")
-nome_fase = "6. PONTE DE BURACOS"
+nome_fase = "PONTE DE BURACOS"
 tempo_ouro = 3.0
 tempo_prata = 5.0
 

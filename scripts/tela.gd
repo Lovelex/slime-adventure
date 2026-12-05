@@ -21,6 +21,7 @@ var _segurando := {}
 var _painel_opcoes := PainelOpcoes.new()
 var _painel_conquistas := PainelConquistas.new()
 var _painel_fases := PainelFases.new()
+var _painel_debug := PainelDebug.new()
 
 var _pixels_perdidos := Vector2i.ZERO
 var _conquistas_contagem := Vector2i.ZERO
@@ -87,6 +88,10 @@ func _input(evento: InputEvent) -> void:
 		if _painel_fases.tratar_mouse(evento, jogo):
 			get_viewport().set_input_as_handled()
 		return
+	if _painel_debug.aberto:
+		if _painel_debug.tratar_mouse(evento, jogo):
+			get_viewport().set_input_as_handled()
+		return
 	if evento is InputEventMouseMotion:
 		var indice_alvo := _indice_botao_sob_mouse(evento.position)
 		if indice_alvo >= 0 and indice_alvo != _selecao:
@@ -129,6 +134,8 @@ func _process(delta: float) -> void:
 			_atualizar_resumo()
 	elif _painel_fases.aberto:
 		_painel_fases.processar_comandos(comandos, jogo)
+	elif _painel_debug.aberto:
+		_painel_debug.processar_comandos(comandos, jogo)
 	else:
 		_processar_menu_principal(comandos, jogo)
 
@@ -148,16 +155,23 @@ func _processar_menu_principal(comandos: Dictionary, jogo: Node) -> void:
 		elif comandos["confirmar"]:
 			_executar_opcao_menu()
 	else:
+		var quantidade_botoes := _quantidade_botoes_inicio(jogo)
+		if _selecao >= quantidade_botoes:
+			_selecao = 0
 		if comandos["cima"]:
-			_selecao = posmod(_selecao - 1, BOTOES_INICIO)
+			_selecao = posmod(_selecao - 1, quantidade_botoes)
 			if jogo and jogo.som_interface:
 				jogo.som_interface.tocar_mover()
 		elif comandos["baixo"]:
-			_selecao = posmod(_selecao + 1, BOTOES_INICIO)
+			_selecao = posmod(_selecao + 1, quantidade_botoes)
 			if jogo and jogo.som_interface:
 				jogo.som_interface.tocar_mover()
 		elif comandos["confirmar"]:
 			_executar_opcao_menu()
+
+
+func _quantidade_botoes_inicio(jogo: Node) -> int:
+	return BOTOES_INICIO + (1 if jogo != null and jogo.debug_disponivel() else 0)
 
 
 func _executar_opcao_menu() -> void:
@@ -192,6 +206,11 @@ func _executar_opcao_menu() -> void:
 				if jogo.som_interface:
 					jogo.som_interface.tocar_confirmar()
 				_painel_opcoes.abrir()
+			3:
+				if jogo.debug_disponivel():
+					if jogo.som_interface:
+						jogo.som_interface.tocar_confirmar()
+					_painel_debug.abrir()
 
 
 func _retangulo_botao_inicio(indice: int) -> Rect2:
@@ -203,7 +222,9 @@ func _retangulo_botao_fim(indice: int) -> Rect2:
 
 
 func _indice_botao_sob_mouse(posicao: Vector2) -> int:
-	for indice in (3 if mostrar_pixels_perdidos else BOTOES_INICIO):
+	var jogo := get_node_or_null("/root/Jogo")
+	var quantidade := 3 if mostrar_pixels_perdidos else _quantidade_botoes_inicio(jogo)
+	for indice in quantidade:
 		var retangulo := _retangulo_botao_fim(indice) if mostrar_pixels_perdidos else _retangulo_botao_inicio(indice)
 		if retangulo.has_point(posicao):
 			return indice
@@ -225,6 +246,8 @@ func _draw() -> void:
 		_painel_fases.desenhar(self)
 	elif _painel_opcoes.aberto:
 		_painel_opcoes.desenhar(self, jogo)
+	elif _painel_debug.aberto:
+		_painel_debug.desenhar(self, jogo)
 
 
 ## Cenário ilustrado fixo (sem gameplay rodando): colina suave de grama, flores,
@@ -318,6 +341,10 @@ func _desenhar_menu_inicial() -> void:
 		[tr("CONQUISTAS"), "estrela", "%d/%d" % [_conquistas_contagem.x, _conquistas_contagem.y]],
 		[tr("OPÇÕES"), "ajustes", ""],
 	]
+	var jogo := get_node_or_null("/root/Jogo")
+	if jogo and jogo.debug_disponivel():
+		var ativas: int = jogo.contar_opcoes_debug_ativas()
+		rotulos.append([tr("DEBUG"), "debug", "%d/%d" % [ativas, PainelDebug.OPCOES.size()] if ativas > 0 else ""])
 	for indice in rotulos.size():
 		var retangulo := _retangulo_botao_inicio(indice)
 		EstiloInterface.desenhar_botao(
@@ -338,7 +365,7 @@ func _desenhar_menu_inicial() -> void:
 
 
 func _algum_painel_aberto() -> bool:
-	return _painel_opcoes.aberto or _painel_conquistas.aberto or _painel_fases.aberto
+	return _painel_opcoes.aberto or _painel_conquistas.aberto or _painel_fases.aberto or _painel_debug.aberto
 
 
 func _desenhar_tela_final() -> void:

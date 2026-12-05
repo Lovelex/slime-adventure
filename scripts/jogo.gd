@@ -69,6 +69,15 @@ var usando_controle := false
 ## existe, para um controle de verdade conectado não mexer na slime no meio dos testes.
 var aparelho_dos_controles := -1
 
+## Modo Debug: existe só em builds de desenvolvimento (OS.is_debug_build()); na build de lançamento
+## todas as opções ficam indisponíveis e o botão nem aparece nos menus.
+## debug_forcado: -1 = automático (OS.is_debug_build()), 0 = força lançamento, 1 = força dev (para testes).
+var debug_forcado := -1
+var debug_massa_infinita := false
+var debug_vidas_infinitas := false
+var debug_trancar_relogio := false
+var debug_liberar_fases := false
+
 
 func _ready() -> void:
 	Idioma.registrar()
@@ -83,6 +92,8 @@ func _ready() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	_criar_controles()
 	_carregar_controles_personalizados(configuracao)
+	if debug_disponivel():
+		_carregar_debug(configuracao)
 	usando_controle = not Input.get_connected_joypads().is_empty()
 	# window_input chega antes de qualquer nó tratar o evento (as telas marcam como tratado)
 	get_window().window_input.connect(_detectar_dispositivo)
@@ -123,7 +134,13 @@ func _listar_fases() -> void:
 	fases.sort()
 
 
-## Nome da fase (nome_fase da raiz da cena), lido sem instanciar a fase; sem nome, o do arquivo
+## Título "N. NOME" traduzido: N é a posição na lista (ordem dos arquivos em fases/, pelo prefixo
+## 01_, 02_, ...) e NOME o nome_fase da raiz da cena, lido sem instanciar; sem nome, o do arquivo
+func titulo_da_fase(indice: int) -> String:
+	return "%d. %s" % [indice + 1, tr(nome_da_fase(indice))]
+
+
+## Nome da fase sem número (nome_fase da raiz da cena), lido sem instanciar a fase; sem nome, o do arquivo
 func nome_da_fase(indice: int) -> String:
 	var cena := load(fases[indice]) as PackedScene
 	if cena:
@@ -592,6 +609,95 @@ func vetor_olhar() -> Vector2:
 func vibrar(fraca := 0.25, forte := 0.45, duracao := 0.08) -> void:
 	for dispositivo in Input.get_connected_joypads():
 		Input.start_joy_vibration(dispositivo, fraca, forte, duracao)
+
+
+# --- Modo Debug (só em builds de desenvolvimento) ----------------------------
+
+func debug_disponivel() -> bool:
+	if debug_forcado >= 0:
+		return debug_forcado > 0
+	return OS.is_debug_build()
+
+
+func debug_massa_infinita_ativa() -> bool:
+	return debug_disponivel() and debug_massa_infinita
+
+
+func debug_vidas_infinitas_ativas() -> bool:
+	return debug_disponivel() and debug_vidas_infinitas
+
+
+func debug_relogio_trancado() -> bool:
+	return debug_disponivel() and debug_trancar_relogio
+
+
+func debug_fases_liberadas() -> bool:
+	return debug_disponivel() and debug_liberar_fases
+
+
+## Qualquer auxílio de jogabilidade ativo (bloqueia gravar medalhas, tempos e conquistas no save)
+func debug_ativo() -> bool:
+	return debug_massa_infinita_ativa() or debug_vidas_infinitas_ativas() or debug_relogio_trancado()
+
+
+## Quantas opções do painel Debug estão ligadas agora (para o distintivo no menu)
+func contar_opcoes_debug_ativas() -> int:
+	if not debug_disponivel():
+		return 0
+	var total := 0
+	for ligada: bool in [debug_massa_infinita, debug_vidas_infinitas, debug_trancar_relogio, debug_liberar_fases]:
+		if ligada:
+			total += 1
+	return total
+
+
+func obter_debug(chave: String) -> bool:
+	if not debug_disponivel():
+		return false
+	match chave:
+		"massa_infinita": return debug_massa_infinita
+		"vidas_infinitas": return debug_vidas_infinitas
+		"trancar_relogio": return debug_trancar_relogio
+		"liberar_fases": return debug_liberar_fases
+	return false
+
+
+func alternar_debug(chave: String) -> void:
+	if not debug_disponivel():
+		return
+	match chave:
+		"massa_infinita": debug_massa_infinita = not debug_massa_infinita
+		"vidas_infinitas": debug_vidas_infinitas = not debug_vidas_infinitas
+		"trancar_relogio": debug_trancar_relogio = not debug_trancar_relogio
+		"liberar_fases": debug_liberar_fases = not debug_liberar_fases
+	_salvar_debug()
+
+
+func desligar_todo_debug() -> void:
+	debug_massa_infinita = false
+	debug_vidas_infinitas = false
+	debug_trancar_relogio = false
+	debug_liberar_fases = false
+	_salvar_debug()
+
+
+func _carregar_debug(configuracao: ConfigFile) -> void:
+	debug_massa_infinita = bool(configuracao.get_value("debug", "massa_infinita", false))
+	debug_vidas_infinitas = bool(configuracao.get_value("debug", "vidas_infinitas", false))
+	debug_trancar_relogio = bool(configuracao.get_value("debug", "trancar_relogio", false))
+	debug_liberar_fases = bool(configuracao.get_value("debug", "liberar_fases", false))
+
+
+func _salvar_debug() -> void:
+	if not debug_disponivel():
+		return
+	var configuracao := ConfigFile.new()
+	configuracao.load(arquivo_config)
+	configuracao.set_value("debug", "massa_infinita", debug_massa_infinita)
+	configuracao.set_value("debug", "vidas_infinitas", debug_vidas_infinitas)
+	configuracao.set_value("debug", "trancar_relogio", debug_trancar_relogio)
+	configuracao.set_value("debug", "liberar_fases", debug_liberar_fases)
+	configuracao.save(arquivo_config)
 
 
 func _criar_controles() -> void:
