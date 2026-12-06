@@ -148,6 +148,7 @@ var _portal_inicio := Vector2.ZERO
 var _portal_fim := Vector2.ZERO
 var _tempo_portal := 0.0
 var _portal_duracao := 0.10
+var _topo_coroa := Vector2.ZERO  # onde a coroa da Slime Real se apoia (calculado ao desenhar o corpo)
 
 
 func _init() -> void:
@@ -163,7 +164,7 @@ func _init() -> void:
 	forma.shape = retangulo_colisao
 	add_child(forma)
 	z_index = 3
-	_textura_slime = load("res://arte/slime.png")
+	_textura_slime = SlimeReal.textura(load("res://arte/slime.png"))
 	_textura_olhos = load("res://arte/olhos.png")
 	if _textura_olhos and _textura_olhos_branco == null:
 		_preparar_pupilas()
@@ -466,7 +467,7 @@ func _efeitos_velocidade(delta: float) -> void:
 	if _tempo_efeito_velocidade > 0.0:
 		return
 	_tempo_efeito_velocidade = 0.05
-	_emitir_fantasma(Color(Paleta.SLIME_LUZ, 0.85))  # opaco: rosa translúcido sobre o verde vira cinza
+	_emitir_fantasma(Color(SlimeReal.cor(Paleta.SLIME_LUZ), 0.85))  # opaco: rosa translúcido sobre o verde vira cinza
 	if is_on_floor():
 		var sentido_tras := -signf(velocity.x)
 		fase.efeitos.espirrar_gosma(global_position + Vector2(sentido_tras * 5.0, 5.0), Vector2(sentido_tras, -0.7), 1, 50.0)
@@ -856,6 +857,10 @@ func _draw() -> void:
 					draw_texture_rect_region(_textura_silhueta, Rect2(destino.position + deslocamento, destino.size), regiao, halo)
 			cor_modulada = Color(1.0 + 0.25 * pulso, 1.0 + 0.25 * pulso, 1.0 + 0.25 * pulso, 1.0)
 		draw_texture_rect_region(_textura_slime, destino, regiao, cor_modulada)
+		if SlimeReal.ativa:
+			var topo := SlimeReal.topo_da_cabeca(regiao)
+			var meio_x := destino.position.x + (CELULA_SPRITE - topo.x if espelhar_corpo else topo.x)
+			_topo_coroa = Vector2(meio_x, destino.position.y + topo.y)
 
 	# Atravessando a parede: esfera luminosa limpa e fluida (como no rascunho!)
 	if estado == Estado.PORTAL:
@@ -951,6 +956,11 @@ func _draw() -> void:
 	_desenhar_olhos(pose_olho, centro_olhos, olhos_espelhados)
 	if chegou and triste:
 		_desenhar_lagrima(centro_olhos)
+	if SlimeReal.ativa and _textura_slime:
+		# Coroa em cima da cabeça, ou dos olhos quando eles ficam acima do corpo (estágios pequenos)
+		var base_coroa := Vector2(_topo_coroa.x, minf(_topo_coroa.y, centro_olhos.y - 4.0))
+		SlimeReal.desenhar_coroa(self, base_coroa.round())
+
 
 
 ## Lágrima de 1x2 px escorrendo do canto de fora do olho esquerdo da tela, em loop, apagando no fim

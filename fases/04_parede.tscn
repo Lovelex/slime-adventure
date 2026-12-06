@@ -61,4 +61,3 @@ collision_mask = 4
 
 [node name="PlacaPuloWalljump" parent="." unique_id=110902928 instance=ExtResource("9_gjcfx")]
 position = Vector2(121.03755, 240)
-scale = Vector2(0.75, 0.75)

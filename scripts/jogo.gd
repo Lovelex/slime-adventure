@@ -7,6 +7,7 @@ extends Node
 const VERSAO_MEDALHAS := 2  ## ver _migrar_medalhas
 const PASTA_FASES := "res://fases/"
 const CENA_FIM := "res://cenas/fim.tscn"
+const CENA_AGRADECIMENTOS := "res://cenas/agradecimentos.tscn"
 const CENA_PIXEL_PERDIDO := "res://cenas/pixel_perdido.tscn"
 
 const VOLUME_PASSOS_MAXIMO := 10
@@ -78,6 +79,8 @@ var debug_massa_infinita := false
 var debug_vidas_infinitas := false
 var debug_trancar_relogio := false
 var debug_liberar_fases := false
+## Para onde a tela de agradecimentos vai quando o jogador sai dela
+var destino_depois_agradecimentos := "res://cenas/inicio.tscn"
 
 
 func _ready() -> void:
@@ -99,6 +102,7 @@ func _ready() -> void:
 	# window_input chega antes de qualquer nó tratar o evento (as telas marcam como tratado)
 	get_window().window_input.connect(_detectar_dispositivo)
 	_listar_fases()
+	atualizar_slime_real()
 	if OS.has_feature("web"):
 		get_window().size_changed.connect(_ajustar_escala_na_web)
 		_ajustar_escala_na_web()
@@ -155,10 +159,10 @@ func nome_da_fase(indice: int) -> String:
 
 
 func ir_para(indice: int) -> void:
-	if indice < 0 or indice >= fases.size():
-		get_tree().change_scene_to_file.call_deferred(CENA_FIM)
+	var destino := CENA_FIM if indice < 0 or indice >= fases.size() else String(fases[indice])
+	if abrir_agradecimentos_pendentes(destino):
 		return
-	get_tree().change_scene_to_file.call_deferred(fases[indice])
+	get_tree().change_scene_to_file.call_deferred(destino)
 
 
 func proxima_fase() -> void:
@@ -484,6 +488,11 @@ func desbloquear(identificador: String) -> void:
 		return
 	configuracao.set_value("conquistas", identificador, true)
 	configuracao.save(arquivo_config)
+	if contar_conquistas().x >= Conquistas.LISTA.size():
+		# Última conquista: liga a Slime Real e a tela de agradecimentos abre na próxima troca de tela
+		configuracao.set_value("extras", "agradecimentos_pendentes", true)
+		configuracao.save(arquivo_config)
+		atualizar_slime_real()
 	if _aviso_conquista:
 		_aviso_conquista.mostrar(identificador)
 	if som_interface:
@@ -495,6 +504,62 @@ func tem_conquista(identificador: String) -> bool:
 	var configuracao := ConfigFile.new()
 	configuracao.load(arquivo_config)
 	return configuracao.get_value("conquistas", identificador, false)
+
+
+# --- Slime Real e agradecimentos (recompensa por todas as conquistas) ----------
+
+## Apaga as conquistas (painel de conquistas > ZERAR, com confirmação). Medalhas, tempos e Pixels
+## Dourados ficam; a Slime Dourada volta a ficar trancada.
+func zerar_conquistas() -> void:
+	var configuracao := ConfigFile.new()
+	configuracao.load(arquivo_config)
+	if configuracao.has_section("conquistas"):
+		configuracao.erase_section("conquistas")
+	if configuracao.has_section_key("extras", "agradecimentos_pendentes"):
+		configuracao.erase_section_key("extras", "agradecimentos_pendentes")
+	configuracao.save(arquivo_config)
+	atualizar_slime_real()
+
+
+func slime_real_desbloqueada() -> bool:
+	return contar_conquistas().x >= Conquistas.LISTA.size()
+
+
+## Ligada por padrão assim que desbloqueia; o jogador pode desligar no painel de conquistas
+func slime_real_ligada() -> bool:
+	var configuracao := ConfigFile.new()
+	configuracao.load(arquivo_config)
+	return slime_real_desbloqueada() and bool(configuracao.get_value("extras", "slime_real", true))
+
+
+func definir_slime_real(ligada: bool) -> void:
+	var configuracao := ConfigFile.new()
+	configuracao.load(arquivo_config)
+	configuracao.set_value("extras", "slime_real", ligada)
+	configuracao.save(arquivo_config)
+	atualizar_slime_real()
+
+
+func atualizar_slime_real() -> void:
+	SlimeReal.ativa = slime_real_ligada()
+
+
+## Se a última conquista acabou de sair, mostra os agradecimentos antes de ir para `destino`
+## (uma vez só). Retorna true se trocou de cena.
+func abrir_agradecimentos_pendentes(destino: String) -> bool:
+	var configuracao := ConfigFile.new()
+	configuracao.load(arquivo_config)
+	if not configuracao.get_value("extras", "agradecimentos_pendentes", false):
+		return false
+	configuracao.set_value("extras", "agradecimentos_pendentes", false)
+	configuracao.save(arquivo_config)
+	abrir_agradecimentos(destino)
+	return true
+
+
+func abrir_agradecimentos(destino: String) -> void:
+	destino_depois_agradecimentos = destino
+	get_tree().change_scene_to_file.call_deferred(CENA_AGRADECIMENTOS)
 
 
 ## Vector2i(desbloqueadas, total)

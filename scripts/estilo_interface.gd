@@ -195,15 +195,6 @@ const ICONES := {
 		"..###..",
 		"...#...",
 	],
-	"sem_gosma_gratis": [
-		"#.....#",
-		".#.##..",
-		"..####.",
-		".#####.",
-		".###.#.",
-		"..#...#",
-		".......",
-	],
 	"quem_precisa_de_chave": [
 		".###...",
 		"#...#..",
@@ -449,7 +440,7 @@ static func desenhar_interruptor(item: CanvasItem, origem: Vector2, ligado: bool
 	)
 
 
-## Logo em pixel art de SLIME ADVENTURE + plaquinha THE LAST PIXEL
+## Logo em pixel art de SLIME ADVENTURE + selo da jam THE LAST PIXEL
 static func desenhar_logo(item: CanvasItem, esquerda_x: float, topo_y: float, tempo: float) -> void:
 	var x := roundf(esquerda_x)
 	var y := roundf(topo_y)
@@ -476,15 +467,18 @@ static func desenhar_logo(item: CanvasItem, esquerda_x: float, topo_y: float, te
 	FontePixel.desenhar(item, linha_inferior, Vector2(x + 2, y_segunda + 2), Paleta.INTERFACE_SOMBRA, 2, HORIZONTAL_ALIGNMENT_LEFT, 0.0, Paleta.INTERFACE_SOMBRA, true)
 	FontePixel.desenhar(item, linha_inferior, Vector2(x, y_segunda), Paleta.INTERFACE_TEXTO, 2, HORIZONTAL_ALIGNMENT_LEFT, 0.0, Paleta.SLIME_CONTORNO, true)
 
-	# Etiqueta limpa "THE LAST PIXEL" logo abaixo
+	# Selo da jam logo abaixo: "JAM" apagado + "THE LAST PIXEL" dourado (é a jam, não um subtítulo)
+	var prefixo := "JAM "
 	var etiqueta := "THE LAST PIXEL"
-	var largura_etiqueta := float(FontePixel.largura_linha(etiqueta)) + 18.0
+	var largura_prefixo := float(FontePixel.largura_linha(prefixo))
+	var largura_etiqueta := largura_prefixo + float(FontePixel.largura_linha(etiqueta)) + 18.0
 	var caixa_etiqueta := Rect2(x, y_segunda + 21.0, largura_etiqueta, 14.0)
 	desenhar_painel(item, caixa_etiqueta, Paleta.INTERFACE_FUNDO, Paleta.OURO_ESCURO, Color(0, 0, 0, 0), true)
-	# Pontinho pixel brilhando ao lado do subtítulo
+	# Pontinho pixel brilhando ao lado do selo
 	var cor_ponto: Color = PixelPerdido.CORES[int(tempo * 4.5) % PixelPerdido.CORES.size()]
 	item.draw_rect(Rect2(caixa_etiqueta.position.x + 5, caixa_etiqueta.position.y + 5, 3, 3), cor_ponto)
-	FontePixel.desenhar(item, etiqueta, Vector2(caixa_etiqueta.position.x + 12, caixa_etiqueta.position.y + 4), Paleta.OURO_LUZ)
+	FontePixel.desenhar(item, prefixo, Vector2(caixa_etiqueta.position.x + 12, caixa_etiqueta.position.y + 4), Paleta.INTERFACE_TEXTO_SUAVE)
+	FontePixel.desenhar(item, etiqueta, Vector2(caixa_etiqueta.position.x + 12 + largura_prefixo, caixa_etiqueta.position.y + 4), Paleta.OURO_LUZ)
 
 
 ## Rótulo de uma dica só do dispositivo em uso (teclado ou controle): veja Jogo.rotulo_dica

@@ -152,6 +152,8 @@ and false-wall reveal. It is also the **facade** other nodes query: `buscar_port
 | `scripts/jogo.gd` | autoload `Jogo` | Input map (keyboard + Nintendo-layout pad, remappable), device detection for button prompts, rumble, level list (`res://fases/*.tscn`), options, save file, medals/times/achievements, web scaling, debug mode (dev builds only). |
 | `scripts/tela.gd`, `painel_*.gd` | | Main/end screen, level select, options/controls, achievements, debug panels. |
 | `scripts/estilo_interface.gd`, `fonte_pixel.gd`, `paleta.gd`, `som_interface.gd` | | Shared UI kit, 5x7 bitmap font (with PT-BR accents), official palette, UI sounds synthesized in memory (no audio files). |
+| `scripts/slime_real.gd` | `SlimeReal` (static) | Reward for every achievement ("Golden Slime" in game): golden crown, body and trail. Pink slime/trail colors pass through `SlimeReal.cor()` and the sprite through `SlimeReal.textura()`; on/off in the achievements panel (`Jogo.definir_slime_real`). |
+| `scripts/agradecimentos.gd` | `cenas/agradecimentos.tscn` | Thank-you screen with pixel fireworks, shown once on the next scene change after the last achievement (`Jogo.abrir_agradecimentos_pendentes`) and from the achievements panel. |
 | `scripts/som_jogo.gd` | `SomJogo` (child of `Jogo`) | Gameplay sound effects from `arte/sons/*.wav`: jump, portal, key, lock, Golden Pixel, finish jingles per medal. `SomJogo.tocar(node, name)` plays flat; `SomJogo.tocar_em(node, name, owner)` hangs an `AudioStreamPlayer2D` on a node (stereo by screen side, follows it). |
 | `scripts/idioma.gd` | | PT -> EN translation table. |
 
@@ -171,7 +173,7 @@ and false-wall reveal. It is also the **facade** other nodes query: `buscar_port
 `user://config.cfg` (`ConfigFile`). Sections: `[jogo]` (language, volume, fullscreen,
 `versao_medalhas` for the medal-format migration), `[controles_teclado]`,
 `[controles_controle]` (remapped bindings), `[medalhas]` (best medal per level), `[tempos]` (best run time with and without the Golden Pixel),
-`[pixels_perdidos]`, `[conquistas]`, `[debug]`. Per-level keys use the level's file path,
+`[pixels_perdidos]`, `[conquistas]`, `[extras]` (Royal Slime on/off, thank-you screen pending), `[debug]`. Per-level keys use the level's file path,
 so **renaming a level file loses its saved progress**.
 
 ---
@@ -197,6 +199,7 @@ Short version (full walkthrough in [`docs/GUIA.md`](docs/GUIA.md)):
 | `godot --headless --path . -s tools/medir_pulo_portal.gd` | prints post-portal jump heights (tuning aid) |
 | `godot --headless --path . -s tools/gerar_arte.gd` | **legacy**: regenerates the original slime/eyes/tile/key-block PNGs. Overwrites the current art. |
 | `godot --headless --path . -s tools/gerar_sons.gd` | regenerates the synthesized sound effects in `arte/sons/` (then run `godot --headless --path . --import`). |
+| `godot --headless --path . -s tools/gerar_placas.gd` | regenerates the 60x47 pixel-art tutorial signs in `arte/placas/` (shown at scale 1; then run `godot --headless --path . --import`). |
 | `godot --headless --path . -s tools/gerar_fases.gd` | **legacy**: builds the tileset and the early prototype levels. Would re-add levels that were cut; do not run on the final game. |
 
 ## Ideas that were left on the table

@@ -109,8 +109,8 @@ func espirrar_gosma(posicao: Vector2, direcao: Vector2, quantidade := 4, velocid
 			"vida": randf_range(0.20, 0.36),
 			"vida_maxima": 0.36,
 			"tamanho": 2 if indice % 2 == 0 else 1,
-			"cor": Paleta.SLIME_LUZ if indice % 3 == 0 else Paleta.SLIME_COR,
-			"contorno": Paleta.SLIME_CONTORNO,
+			"cor": SlimeReal.cor(Paleta.SLIME_LUZ) if indice % 3 == 0 else SlimeReal.cor(Paleta.SLIME_COR),
+			"contorno": SlimeReal.cor(Paleta.SLIME_CONTORNO),
 			"gravidade": 360.0,
 		})
 
@@ -125,8 +125,8 @@ func explodir_fim(posicao: Vector2) -> void:
 			"vida": randf_range(0.32, 0.55),
 			"vida_maxima": 0.55,
 			"tamanho": 3 if indice % 3 == 0 else 2,
-			"cor": Paleta.SLIME_BRILHO if indice % 4 == 0 else Paleta.SLIME_COR,
-			"contorno": Paleta.SLIME_CONTORNO,
+			"cor": SlimeReal.cor(Paleta.SLIME_BRILHO) if indice % 4 == 0 else SlimeReal.cor(Paleta.SLIME_COR),
+			"contorno": SlimeReal.cor(Paleta.SLIME_CONTORNO),
 			"gravidade": 340.0,
 		})
 
@@ -218,10 +218,10 @@ func _draw() -> void:
 	if _pixel_retorno != Vector2.INF:
 		for indice in range(_rastro_retorno.size() - 1, 0, -1):
 			var ponto_rastro := _rastro_retorno[indice].round()
-			draw_rect(Rect2(ponto_rastro, Vector2.ONE), Color(Paleta.SLIME_LUZ, 0.8 * (1.0 - float(indice) / 8.0)))
+			draw_rect(Rect2(ponto_rastro, Vector2.ONE), Color(SlimeReal.cor(Paleta.SLIME_LUZ), 0.8 * (1.0 - float(indice) / 8.0)))
 		var centro_pixel := _pixel_retorno.round()
-		draw_rect(Rect2(centro_pixel.x - 1, centro_pixel.y - 1, 3, 3), Paleta.SLIME_CONTORNO)
-		var cor_pisca := Paleta.SLIME_BRILHO if int(_tempo * 16.0) % 2 == 0 else Paleta.PORTAL_NUCLEO
+		draw_rect(Rect2(centro_pixel.x - 1, centro_pixel.y - 1, 3, 3), SlimeReal.cor(Paleta.SLIME_CONTORNO))
+		var cor_pisca := SlimeReal.cor(Paleta.SLIME_BRILHO) if int(_tempo * 16.0) % 2 == 0 else Paleta.PORTAL_NUCLEO
 		draw_rect(Rect2(centro_pixel.x, centro_pixel.y, 1, 1), cor_pisca)
 
 	# 5. Gotas e fagulhas de pixel art com contorno externo
@@ -238,7 +238,7 @@ func _draw() -> void:
 			draw_rect(Rect2(posicao.x, posicao.y - 2, tamanho, tamanho + 2), contorno)
 			draw_rect(Rect2(posicao.x, posicao.y - 1, tamanho, tamanho), cor)
 			if tamanho >= 3:
-				draw_rect(Rect2(posicao.x, posicao.y - 1, 1, 1), Paleta.SLIME_BRILHO)
+				draw_rect(Rect2(posicao.x, posicao.y - 1, 1, 1), SlimeReal.cor(Paleta.SLIME_BRILHO))
 		else:
 			draw_rect(Rect2(posicao.x, posicao.y, 2, 2), contorno)
 			draw_rect(Rect2(posicao.x, posicao.y, 1, 1), cor)
@@ -291,8 +291,8 @@ func _desenhar_risquinhos_portal(portal: Dictionary) -> void:
 	var centro_orbe := entrada.lerp(saida, fracao_orbe)
 
 	var cor_forte := Color(Paleta.PORTAL_NUCLEO, 0.85 * esmaecer)
-	var cor_suave := Color(Paleta.SLIME_LUZ, 0.65 * esmaecer)
-	var cor_rosa := Color(Paleta.SLIME_BRILHO, 0.72 * esmaecer)
+	var cor_suave := Color(SlimeReal.cor(Paleta.SLIME_LUZ), 0.65 * esmaecer)
+	var cor_rosa := Color(SlimeReal.cor(Paleta.SLIME_BRILHO), 0.72 * esmaecer)
 
 	# 1. Risquinhos leves de velocidade saindo dos dois lados da bolinha dentro da parede
 	var oscilacao := sin(idade * 40.0) * 1.5

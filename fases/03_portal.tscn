@@ -61,8 +61,6 @@ collision_mask = 4
 
 [node name="PlacaCorrer" parent="." unique_id=1355776975 instance=ExtResource("9_2shdy")]
 position = Vector2(223.54597, 240)
-scale = Vector2(0.75, 0.75)
 
 [node name="PlacaPuloPortal" parent="." unique_id=657934490 instance=ExtResource("10_sgru1")]
 position = Vector2(295, 240)
-scale = Vector2(0.75, 0.75)

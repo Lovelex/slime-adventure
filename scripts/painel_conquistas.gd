@@ -11,6 +11,13 @@ const ALTURA_CARTAO := 25.0
 const ESPACO_HORIZONTAL := 8.0
 const ESPACO_VERTICAL := 4.0
 const SELECAO_VOLTAR := -1
+## Com todas as conquistas feitas, a linha de cima ganha a recompensa: liga/desliga a Slime Real e
+## reabre a tela de agradecimentos
+const SELECAO_SLIME_REAL := -2
+const SELECAO_AGRADECIMENTOS := -3
+## Zerar as conquistas: botão embaixo do VOLTAR que abre uma confirmação já em CANCELAR
+const SELECAO_ZERAR := -4
+const CONFIRMACAO := Rect2(110, 92, 260, 84)
 
 var aberto := false
 var _selecao := 0  # índice do cartão, ou SELECAO_VOLTAR quando o botão VOLTAR está selecionado
@@ -21,12 +28,21 @@ var _medalhas := {}  # Fase.Medalha -> quantas fases têm essa como melhor medal
 var _fases_vencidas := 0
 var _total_fases := 0
 var _tempo := 0.0
+var _recompensa := false  # todas as conquistas feitas
+var _slime_real_ligada := false
+var _confirmando_zerar := false
+var _confirmacao_selecao := 0  # 0 = CANCELAR (padrão), 1 = ZERAR
 
 
 func abrir(jogo: Node) -> void:
 	aberto = true
 	_selecao = 0
 	_ultimo_cartao = 0
+	_confirmando_zerar = false
+	_carregar(jogo)
+
+
+func _carregar(jogo: Node) -> void:
 	_desbloqueadas.clear()
 	for conquista: Array in Conquistas.LISTA:
 		if jogo.tem_conquista(conquista[0]):
@@ -35,6 +51,8 @@ func abrir(jogo: Node) -> void:
 	_medalhas = jogo.contar_medalhas()
 	_fases_vencidas = jogo.contar_fases_vencidas()
 	_total_fases = jogo.fases.size()
+	_recompensa = jogo.slime_real_desbloqueada()
+	_slime_real_ligada = jogo.slime_real_ligada()
 
 
 func fechar() -> void:
@@ -52,14 +70,37 @@ func processar_comandos(apertos: Dictionary, jogo: Node) -> bool:
 		return false
 	var total := Conquistas.LISTA.size()
 	var ultima_linha := (total - 1) / COLUNAS
+	if _confirmando_zerar:
+		_processar_confirmacao(apertos, jogo)
+		return false
 	var anterior := _selecao
-	if _selecao == SELECAO_VOLTAR:
+	if _selecao == SELECAO_ZERAR:
+		if apertos.get("cima", false):
+			_selecao = SELECAO_VOLTAR
+		elif apertos.get("baixo", false):
+			_selecao = mini(COLUNAS - 1, total - 1)
+		elif apertos.get("confirmar", false):
+			_confirmando_zerar = true
+			_confirmacao_selecao = 0
+			if jogo and jogo.som_interface:
+				jogo.som_interface.tocar_confirmar()
+		elif apertos.get("voltar", false):
+			return _fechar_com_som(jogo)
+	elif _selecao < 0:
 		var coluna := _ultimo_cartao % COLUNAS
+		var itens := _itens_de_cima()
+		var posicao := itens.find(_selecao)
 		if apertos.get("baixo", false):
-			_selecao = coluna
+			_selecao = SELECAO_ZERAR if _selecao == SELECAO_VOLTAR else coluna
 		elif apertos.get("cima", false):
 			_selecao = mini(ultima_linha * COLUNAS + coluna, total - 1)
-		elif apertos.get("confirmar", false) or apertos.get("voltar", false):
+		elif apertos.get("esquerda", false):
+			_selecao = itens[maxi(0, posicao - 1)]
+		elif apertos.get("direita", false):
+			_selecao = itens[mini(itens.size() - 1, posicao + 1)]
+		elif apertos.get("confirmar", false):
+			return _ativar(_selecao, jogo)
+		elif apertos.get("voltar", false):
 			return _fechar_com_som(jogo)
 	elif apertos.get("esquerda", false):
 		if _selecao % COLUNAS == 1:
@@ -68,17 +109,93 @@ func processar_comandos(apertos: Dictionary, jogo: Node) -> bool:
 		if _selecao % COLUNAS == 0 and _selecao + 1 < total:
 			_selecao += 1
 	elif apertos.get("cima", false):
-		_selecao = SELECAO_VOLTAR if _selecao < COLUNAS else _selecao - COLUNAS
+		if _selecao < COLUNAS:
+			_selecao = SELECAO_ZERAR if _selecao % COLUNAS == COLUNAS - 1 else SELECAO_VOLTAR
+		else:
+			_selecao -= COLUNAS
 	elif apertos.get("baixo", false):
 		_selecao = SELECAO_VOLTAR if _selecao / COLUNAS == ultima_linha else mini(_selecao + COLUNAS, total - 1)
 	elif apertos.get("voltar", false):
 		return _fechar_com_som(jogo)
 
-	if _selecao != SELECAO_VOLTAR:
+	if _selecao >= 0:
 		_ultimo_cartao = _selecao
 	if _selecao != anterior and jogo and jogo.som_interface:
 		jogo.som_interface.tocar_mover()
 	return false
+
+
+## Janela "zerar as conquistas?": esquerda/direita escolhe, confirmar executa, voltar cancela
+func _processar_confirmacao(apertos: Dictionary, jogo: Node) -> void:
+	var anterior := _confirmacao_selecao
+	if apertos.get("esquerda", false):
+		_confirmacao_selecao = 0
+	elif apertos.get("direita", false):
+		_confirmacao_selecao = 1
+	elif apertos.get("voltar", false):
+		_fechar_confirmacao(false, jogo)
+		return
+	elif apertos.get("confirmar", false):
+		_fechar_confirmacao(_confirmacao_selecao == 1, jogo)
+		return
+	if _confirmacao_selecao != anterior and jogo and jogo.som_interface:
+		jogo.som_interface.tocar_mover()
+
+
+func _fechar_confirmacao(zerar: bool, jogo: Node) -> void:
+	_confirmando_zerar = false
+	if jogo == null:
+		return
+	if zerar:
+		jogo.zerar_conquistas()
+		_carregar(jogo)
+		_selecao = SELECAO_ZERAR
+	if jogo.som_interface:
+		jogo.som_interface.tocar_voltar()
+
+
+func _retangulo_zerar() -> Rect2:
+	var voltar := _retangulo_voltar()
+	return Rect2(voltar.position.x, voltar.end.y + 3.0, voltar.size.x, voltar.size.y)
+
+
+func _retangulo_botao_confirmacao(indice: int) -> Rect2:
+	return Rect2(CONFIRMACAO.position.x + 30.0 + float(indice) * 108.0, CONFIRMACAO.end.y - 28.0, 92.0, 18.0)
+
+
+## Botões da linha de cima, da esquerda para a direita
+func _itens_de_cima() -> Array[int]:
+	if _recompensa:
+		return [SELECAO_SLIME_REAL, SELECAO_AGRADECIMENTOS, SELECAO_VOLTAR]
+	return [SELECAO_VOLTAR]
+
+
+## Confirma um botão da linha de cima. Retorna true se o painel foi fechado.
+func _ativar(botao: int, jogo: Node) -> bool:
+	if botao == SELECAO_SLIME_REAL:
+		_slime_real_ligada = not _slime_real_ligada
+		if jogo:
+			jogo.definir_slime_real(_slime_real_ligada)
+			if jogo.som_interface:
+				jogo.som_interface.tocar_ajuste()
+		return false
+	if botao == SELECAO_AGRADECIMENTOS:
+		fechar()
+		if jogo:
+			if jogo.som_interface:
+				jogo.som_interface.tocar_confirmar()
+			jogo.abrir_agradecimentos(jogo.get_tree().current_scene.scene_file_path)
+		return true
+	return _fechar_com_som(jogo)
+
+
+func _retangulo_botao_de_cima(botao: int) -> Rect2:
+	var voltar := _retangulo_voltar()
+	if botao == SELECAO_AGRADECIMENTOS:
+		return Rect2(voltar.position.x - 60.0, voltar.position.y, 56.0, voltar.size.y)
+	if botao == SELECAO_SLIME_REAL:
+		return Rect2(voltar.position.x - 60.0 - 120.0, voltar.position.y, 116.0, voltar.size.y)
+	return voltar
 
 
 func _fechar_com_som(jogo: Node) -> bool:
@@ -91,25 +208,42 @@ func _fechar_com_som(jogo: Node) -> bool:
 func tratar_mouse(evento: InputEvent, jogo: Node) -> bool:
 	if not aberto:
 		return false
+	if _confirmando_zerar:
+		# Com a janela aberta, só os dois botões dela reagem ao mouse
+		if not evento is InputEventMouse:
+			return false
+		for indice in 2:
+			if _retangulo_botao_confirmacao(indice).has_point(evento.position):
+				if evento is InputEventMouseMotion and indice != _confirmacao_selecao:
+					_confirmacao_selecao = indice
+					if jogo and jogo.som_interface:
+						jogo.som_interface.tocar_mover()
+				elif evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT:
+					_fechar_confirmacao(indice == 1, jogo)
+		return true
 	if evento is InputEventMouseMotion:
 		var indice := _indice_sob_mouse(evento.position)
 		if indice < 0:
-			if not _retangulo_voltar().has_point(evento.position):
+			indice = _botao_de_cima_sob_mouse(evento.position)
+			if indice == 0:
 				return false
-			indice = SELECAO_VOLTAR
 		if indice != _selecao:
 			_selecao = indice
-			if indice != SELECAO_VOLTAR:
+			if indice >= 0:
 				_ultimo_cartao = indice
 			if jogo and jogo.som_interface:
 				jogo.som_interface.tocar_mover()
 			return true
 	elif evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT:
-		var botao_voltar := _retangulo_voltar()
-		if botao_voltar.has_point(evento.position):
-			fechar()
-			if jogo and jogo.som_interface:
-				jogo.som_interface.tocar_voltar()
+		var botao := _botao_de_cima_sob_mouse(evento.position)
+		if botao == SELECAO_ZERAR:
+			_selecao = botao
+			_confirmando_zerar = true
+			_confirmacao_selecao = 0
+			return true
+		if botao != 0:
+			_selecao = botao
+			_ativar(botao, jogo)
 			return true
 		var indice := _indice_sob_mouse(evento.position)
 		if indice >= 0:
@@ -117,6 +251,16 @@ func tratar_mouse(evento: InputEvent, jogo: Node) -> bool:
 			_ultimo_cartao = indice
 			return true
 	return false
+
+
+## Botão da linha de cima sob o mouse, ou 0 se nenhum
+func _botao_de_cima_sob_mouse(posicao: Vector2) -> int:
+	for botao in _itens_de_cima():
+		if _retangulo_botao_de_cima(botao).has_point(posicao):
+			return botao
+	if _retangulo_zerar().has_point(posicao):
+		return SELECAO_ZERAR
+	return 0
 
 
 func _indice_sob_mouse(posicao: Vector2) -> int:
@@ -197,6 +341,13 @@ func desenhar(item: CanvasItem) -> void:
 	EstiloInterface.desenhar_rebaixado(item, botao_voltar, Paleta.INTERFACE_SELECAO if voltar_selecionado else Paleta.INTERFACE_CARTAO, Paleta.SLIME_COR if voltar_selecionado else Paleta.INTERFACE_BORDA)
 	FontePixel.desenhar(item, item.tr("VOLTAR"), Vector2(botao_voltar.position.x, botao_voltar.position.y + 4.0), Paleta.INTERFACE_TEXTO if voltar_selecionado else Paleta.INTERFACE_TEXTO_SUAVE, 1, HORIZONTAL_ALIGNMENT_CENTER, botao_voltar.size.x)
 
+	if _recompensa:
+		_desenhar_botoes_recompensa(item)
+	var botao_zerar := _retangulo_zerar()
+	var zerar_selecionado := _selecao == SELECAO_ZERAR
+	EstiloInterface.desenhar_rebaixado(item, botao_zerar, Paleta.INTERFACE_SELECAO if zerar_selecionado else Paleta.INTERFACE_CARTAO, Paleta.SLIME_COR if zerar_selecionado else Paleta.INTERFACE_BORDA)
+	FontePixel.desenhar(item, item.tr("ZERAR"), Vector2(botao_zerar.position.x, botao_zerar.position.y + 4.0), Paleta.INTERFACE_TEXTO if zerar_selecionado else Paleta.INTERFACE_TEXTO_APAGADO, 1, HORIZONTAL_ALIGNMENT_CENTER, botao_zerar.size.x)
+
 	EstiloInterface.desenhar_divisor(item, caixa.position.x + 12.0, caixa.position.y + 44.0, caixa.size.x - 24.0)
 
 	# Grade 2x4 de conquistas
@@ -226,6 +377,23 @@ func desenhar(item: CanvasItem) -> void:
 			EstiloInterface.desenhar_icone(item, "checado", Vector2(cartao.end.x - 12.0, cartao.position.y + 9.0), Paleta.GRAMA_TOPO)
 
 	# Faixa inferior de detalhe da conquista selecionada (sem nunca cortar o texto)
+	if _selecao == SELECAO_ZERAR:
+		var detalhe_zerar := Rect2(caixa.position.x + 12.0, caixa.end.y - 54.0, caixa.size.x - 24.0, 44.0)
+		EstiloInterface.desenhar_rebaixado(item, detalhe_zerar, Paleta.INTERFACE_CARTAO, Paleta.INTERFACE_BORDA)
+		FontePixel.desenhar(item, item.tr("ZERAR CONQUISTAS"), detalhe_zerar.position + Vector2(12.0, 9.0), Paleta.INTERFACE_TEXTO)
+		FontePixel.desenhar(item, item.tr("APAGA AS CONQUISTAS PARA FAZER DE NOVO (MEDALHAS E TEMPOS FICAM)"), detalhe_zerar.position + Vector2(12.0, 24.0), Paleta.INTERFACE_TEXTO_SUAVE)
+		_desenhar_rodape_ou_confirmacao(item, [
+			[EstiloInterface.rotulo_dica(item, "confirmar"), item.tr("ZERAR")],
+			[EstiloInterface.rotulo_dica(item, "voltar"), item.tr("VOLTAR")],
+		])
+		return
+	if _selecao == SELECAO_SLIME_REAL or _selecao == SELECAO_AGRADECIMENTOS:
+		_desenhar_detalhe_recompensa(item, caixa)
+		EstiloInterface.desenhar_rodape(item, [
+			[EstiloInterface.rotulo_dica(item, "confirmar"), item.tr("ALTERNAR") if _selecao == SELECAO_SLIME_REAL else item.tr("ABRIR")],
+			[EstiloInterface.rotulo_dica(item, "voltar"), item.tr("VOLTAR")],
+		])
+		return
 	var conquista_ativa: Array = Conquistas.LISTA[_ultimo_cartao]
 	var ativa_desbloqueada := _desbloqueadas.has(conquista_ativa[0])
 	var detalhe := Rect2(caixa.position.x + 12.0, caixa.end.y - 54.0, caixa.size.x - 24.0, 44.0)
@@ -255,4 +423,66 @@ func desenhar(item: CanvasItem) -> void:
 	EstiloInterface.desenhar_rodape(item, [
 		[EstiloInterface.rotulo_dica(item, "navegar"), item.tr("EXPLORAR")],
 		[EstiloInterface.rotulo_dica(item, "voltar"), item.tr("VOLTAR")],
+	])
+
+
+## Botões da recompensa ao lado do VOLTAR: interruptor da Slime Real e a tela de agradecimentos
+func _desenhar_botoes_recompensa(item: CanvasItem) -> void:
+	for botao: int in [SELECAO_SLIME_REAL, SELECAO_AGRADECIMENTOS]:
+		var retangulo := _retangulo_botao_de_cima(botao)
+		var selecionado := _selecao == botao
+		EstiloInterface.desenhar_rebaixado(item, retangulo, Paleta.INTERFACE_SELECAO if selecionado else Paleta.INTERFACE_CARTAO, Paleta.SLIME_COR if selecionado else Paleta.OURO_ESCURO)
+		var cor_texto := Paleta.INTERFACE_TEXTO if selecionado else Paleta.INTERFACE_TEXTO_SUAVE
+		if botao == SELECAO_SLIME_REAL:
+			SlimeReal.desenhar_coroa(item, retangulo.position + Vector2(9.0, 11.0))
+			FontePixel.desenhar(item, item.tr("SLIME DOURADA"), retangulo.position + Vector2(17.0, 4.0), cor_texto)
+			# Luzinha de ligado/desligado na ponta
+			var luz := Rect2(retangulo.end.x - 8.0, retangulo.position.y + 5.0, 4.0, 5.0)
+			item.draw_rect(luz.grow(1.0), Paleta.INTERFACE_SOMBRA)
+			item.draw_rect(luz, Paleta.GRAMA_TOPO if _slime_real_ligada else Paleta.INTERFACE_TEXTO_APAGADO)
+		else:
+			FontePixel.desenhar(item, item.tr("OBRIGADO"), Vector2(retangulo.position.x, retangulo.position.y + 4.0), cor_texto, 1, HORIZONTAL_ALIGNMENT_CENTER, retangulo.size.x)
+
+
+func _desenhar_detalhe_recompensa(item: CanvasItem, caixa: Rect2) -> void:
+	var detalhe := Rect2(caixa.position.x + 12.0, caixa.end.y - 54.0, caixa.size.x - 24.0, 44.0)
+	EstiloInterface.desenhar_rebaixado(item, detalhe, Paleta.INTERFACE_CARTAO, Paleta.OURO_ESCURO)
+	var icone := Rect2(detalhe.position.x + 8.0, detalhe.position.y + 10.0, 24.0, 24.0)
+	EstiloInterface.desenhar_rebaixado(item, icone, Paleta.INTERFACE_FUNDO, Paleta.OURO_LUZ)
+	SlimeReal.desenhar_coroa(item, icone.position + Vector2(12.0, 17.0), 2.0)
+	if _selecao == SELECAO_SLIME_REAL:
+		FontePixel.desenhar(item, item.tr("SLIME DOURADA"), Vector2(detalhe.position.x + 40.0, detalhe.position.y + 9.0), Paleta.OURO_LUZ)
+		var estado := item.tr("LIGADA") if _slime_real_ligada else item.tr("DESLIGADA")
+		FontePixel.desenhar(item, estado, Vector2(detalhe.position.x + 40.0, detalhe.position.y + 9.0),
+			Paleta.GRAMA_TOPO if _slime_real_ligada else Paleta.INTERFACE_TEXTO_APAGADO, 1, HORIZONTAL_ALIGNMENT_RIGHT, detalhe.size.x - 50.0)
+		FontePixel.desenhar(item, item.tr("COROA, CORPO E RASTRO DOURADOS"), Vector2(detalhe.position.x + 40.0, detalhe.position.y + 24.0), Paleta.INTERFACE_TEXTO_SUAVE)
+	else:
+		FontePixel.desenhar(item, item.tr("OBRIGADO"), Vector2(detalhe.position.x + 40.0, detalhe.position.y + 9.0), Paleta.OURO_LUZ)
+		FontePixel.desenhar(item, item.tr("VER DE NOVO A TELA DE AGRADECIMENTOS"), Vector2(detalhe.position.x + 40.0, detalhe.position.y + 24.0), Paleta.INTERFACE_TEXTO_SUAVE)
+
+
+## Rodapé normal, ou a janela de confirmação por cima de tudo (com o rodapé dela)
+func _desenhar_rodape_ou_confirmacao(item: CanvasItem, dicas: Array) -> void:
+	if not _confirmando_zerar:
+		EstiloInterface.desenhar_rodape(item, dicas)
+		return
+	item.draw_rect(Rect2(0, 0, 480, 270), Color(Paleta.INTERFACE_SOMBRA, 0.6))
+	EstiloInterface.desenhar_painel(item, CONFIRMACAO, Paleta.INTERFACE_FUNDO, Paleta.INTERFACE_BORDA, Paleta.SLIME_COR, true)
+	FontePixel.desenhar(item, item.tr("ZERAR TODAS AS CONQUISTAS?"), Vector2(CONFIRMACAO.position.x, CONFIRMACAO.position.y + 12.0), Paleta.INTERFACE_TEXTO, 1, HORIZONTAL_ALIGNMENT_CENTER, CONFIRMACAO.size.x)
+	var aviso := item.tr("NÃO DÁ PARA DESFAZER.")
+	if _recompensa:
+		aviso = item.tr("NÃO DÁ PARA DESFAZER. A SLIME DOURADA\nVOLTA A FICAR TRANCADA.")
+	FontePixel.desenhar(item, aviso, Vector2(CONFIRMACAO.position.x, CONFIRMACAO.position.y + 26.0), Paleta.INTERFACE_TEXTO_SUAVE, 1, HORIZONTAL_ALIGNMENT_CENTER, CONFIRMACAO.size.x)
+	for indice in 2:
+		var retangulo := _retangulo_botao_confirmacao(indice)
+		var selecionado := indice == _confirmacao_selecao
+		var cor_borda := Paleta.INTERFACE_BORDA
+		if selecionado:
+			cor_borda = Paleta.SLIME_COR if indice == 0 else SlimeReal.JOIA
+		EstiloInterface.desenhar_rebaixado(item, retangulo, Paleta.INTERFACE_SELECAO if selecionado else Paleta.INTERFACE_CARTAO, cor_borda)
+		FontePixel.desenhar(item, item.tr("CANCELAR") if indice == 0 else item.tr("ZERAR"), Vector2(retangulo.position.x, retangulo.position.y + 6.0),
+			Paleta.INTERFACE_TEXTO if selecionado else Paleta.INTERFACE_TEXTO_SUAVE, 1, HORIZONTAL_ALIGNMENT_CENTER, retangulo.size.x)
+	EstiloInterface.desenhar_rodape(item, [
+		[EstiloInterface.rotulo_dica(item, "navegar"), item.tr("ESCOLHER")],
+		[EstiloInterface.rotulo_dica(item, "confirmar"), item.tr("CONFIRMAR")],
 	])

@@ -46,6 +46,8 @@ func _init() -> void:
 	_gerar("fim_prata", 1.1, _fim_prata, 0.6)
 	_gerar("fim_ouro", 1.6, _fim_ouro, 0.65)
 	_gerar("fim_pixel_perfeito", 2.4, _fim_pixel_perfeito, 0.65)
+	_gerar("fogos_subida", 0.55, _fogos_subida, 0.35)
+	_gerar("fogos_estouro", 1.2, _fogos_estouro, 0.6)
 	quit()
 
 
@@ -137,6 +139,21 @@ func _cadeado() -> void:
 	_ruido(0.11, 0.05, 900.0, 400.0, 0.4, 2.0)
 	_sino(0.24, 0.36, SOL_6, 0.35)
 	_sino(0.30, 0.32, DO_7, 0.30)
+
+
+## Fogos (tela de agradecimentos): assobio do foguete subindo, com chiado de pólvora
+func _fogos_subida() -> void:
+	_voz(0.0, 0.52, 900.0, 2600.0, "seno", 0.5, 0.04, 0.6, 0.015, 30.0)
+	_ruido(0.0, 0.50, 3000.0, 6000.0, 0.35, 0.8, 0.03)
+
+
+## Fogos: estouro grave e depois a chuva de estalinhos de faísca
+func _fogos_estouro() -> void:
+	_ruido(0.0, 0.35, 700.0, 120.0, 1.0, 2.2)
+	_voz(0.0, 0.25, 140.0, 50.0, "seno", 0.9, 0.002, 2.0)
+	for indice in 22:
+		var inicio := 0.12 + _gerador_aleatorio.randf() * 0.95
+		_ruido(inicio, 0.025, 5000.0, 3500.0, 0.35 * (1.0 - inicio * 0.6), 3.0)
 
 
 ## Bronze: "uá-uá-uá-uáaaa" de trombone triste (chegou, mas não passa de fase)

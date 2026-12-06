@@ -752,32 +752,11 @@ func _rodar() -> void:
 	fase_conquista._chegou(fase_conquista.slime)
 	_ok(jogo_conquistas.tem_conquista("na_primeira") and jogo_conquistas.tem_conquista("ouro_puro")
 		and jogo_conquistas.tem_conquista("por_um_pixel"), "vencer na 1ª run com ouro e no último pixel: NA PRIMEIRA, OURO PURO, POR UM PIXEL")
-	_ok(not jogo_conquistas.tem_conquista("primeiro_rastro") and not jogo_conquistas.tem_conquista("sem_gosma_gratis")
+	_ok(not jogo_conquistas.tem_conquista("primeiro_rastro")
 		and not jogo_conquistas.tem_conquista("quem_precisa_de_chave") and not jogo_conquistas.tem_conquista("perfeccionista"),
 		"as outras continuam travadas (fase 2 não é a 1, run 1, sem blocos, falta ouro nas outras)")
 	_ok(not (jogo_conquistas._aviso_conquista._fila.is_empty() and jogo_conquistas._aviso_conquista._atual.is_empty()),
 		"desbloquear mostra o aviso de conquista")
-	fase_conquista.queue_free()
-	await _frames(2)
-
-	# Run 2: encostar em gosma de outra run tira o SEM GOSMA GRÁTIS; sem encostar, ganha
-	fase_conquista = await _fase_para_conquista("res://fases/04_parede.tscn")
-	fase_conquista.rastro.faces[Vector3i(3, 15, Rastro.CIMA)] = 0.0  # gosma pintada "antes" desta run
-	fase_conquista.inicio_run_no_rastro = 5.0
-	fase_conquista.tocou_rastro_antigo = false
-	fase_conquista.rastro.pintar(Vector2i(3, 15), Rastro.CIMA)
-	var tocou := fase_conquista.tocou_rastro_antigo
-	fase_conquista.run = 2
-	fase_conquista.tempo_run = fase_conquista.tempo_prata
-	fase_conquista._chegou(fase_conquista.slime)
-	_ok(tocou and not jogo_conquistas.tem_conquista("sem_gosma_gratis"), "run 2 encostando em rastro antigo: sem SEM GOSMA GRÁTIS")
-	fase_conquista.queue_free()
-	await _frames(2)
-	fase_conquista = await _fase_para_conquista("res://fases/04_parede.tscn")
-	fase_conquista.run = 2
-	fase_conquista.tempo_run = fase_conquista.tempo_prata
-	fase_conquista._chegou(fase_conquista.slime)
-	_ok(jogo_conquistas.tem_conquista("sem_gosma_gratis"), "run 2 sem encostar em rastro antigo: SEM GOSMA GRÁTIS")
 	fase_conquista.queue_free()
 	await _frames(2)
 
@@ -792,6 +771,29 @@ func _rodar() -> void:
 			"vencer com a passagem %s: QUEM PRECISA DE CHAVE? %s" % ["aberta" if aberta else "trancada", "não" if aberta else "sim"])
 		fase_conquista.queue_free()
 		await _frames(2)
+
+	# Slime Real: só com todas as conquistas; a última liga a Slime Real e deixa os agradecimentos pendentes
+	_ok(not jogo_conquistas.slime_real_desbloqueada() and not SlimeReal.ativa, "Slime Real travada sem todas as conquistas")
+	for conquista: Array in Conquistas.LISTA:
+		jogo_conquistas.desbloquear(conquista[0])
+	var configuracao_real := ConfigFile.new()
+	configuracao_real.load(jogo_conquistas.arquivo_config)
+	_ok(jogo_conquistas.slime_real_ligada() and SlimeReal.ativa and configuracao_real.get_value("extras", "agradecimentos_pendentes", false),
+		"todas as conquistas: Slime Real ligada e agradecimentos pendentes")
+	_ok(SlimeReal.cor(Paleta.SLIME_COR) != Paleta.SLIME_COR and SlimeReal.cor(Paleta.SLIME_COR).a == 1.0,
+		"Slime Real ligada: o rosa da slime vira dourado")
+	jogo_conquistas.zerar_conquistas()
+	_ok(jogo_conquistas.contar_conquistas().x == 0 and not jogo_conquistas.slime_real_desbloqueada() and not SlimeReal.ativa,
+		"zerar conquistas: apaga todas e tranca a Slime Dourada de novo")
+	for conquista: Array in Conquistas.LISTA:
+		jogo_conquistas.desbloquear(conquista[0])
+	jogo_conquistas.definir_slime_real(false)
+	_ok(not SlimeReal.ativa and SlimeReal.cor(Paleta.SLIME_COR) == Paleta.SLIME_COR, "Slime Real desligada no painel: volta o rosa")
+	configuracao_real.load(jogo_conquistas.arquivo_config)
+	configuracao_real.erase_section("conquistas")
+	configuracao_real.erase_section("extras")
+	configuracao_real.save(jogo_conquistas.arquivo_config)
+	jogo_conquistas.atualizar_slime_real()
 
 	# Melhor medalha por fase: bronze não conta, prata sobe para ouro, ouro não cai para prata
 	var fase_medalha := "res://fases/fase_so_para_teste_de_medalha.tscn"  # nenhuma outra parte do teste marca esta

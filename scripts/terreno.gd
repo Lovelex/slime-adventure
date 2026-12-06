@@ -23,6 +23,8 @@ const LAJES_JUNTAS := [
 	[5, 12],
 	[3, 8, 14],
 ]
+## Pedra desenhada fora do retângulo pintado (só visual, sem colisão): até esta distância, em tiles
+const MARGEM_EXTERIOR := 24
 
 # --- Variáveis ----------------------------------------------------------------
 # var = valor que pode mudar. O "_" no começo é convenção para "uso interno
@@ -32,6 +34,8 @@ var _decoracao: Node2D
 # Outras camadas de terreno da fase (ex.: ParedeFalsa) que contam como vizinhas no autotile: assim a
 # parede falsa emenda com a terra de verdade sem borda nem grama no meio. Recalculada a cada desenho.
 var _camadas_vizinhas: Array[Terreno] = []
+# Retângulo pintado no momento do desenho (o exterior é tudo que fica fora dele)
+var _retangulo_usado := Rect2i()
 
 
 # _ready() é chamada UMA vez, quando o nó entra na cena (no jogo ou no editor).
@@ -70,6 +74,13 @@ func redesenhar() -> void:
 		_decoracao.queue_redraw()
 
 
+## Se esta camada desenha o exterior como pedra maciça: tudo fora do retângulo pintado vira parede,
+## menos o prolongamento de uma célula vazia na borda (um buraco no chão continua sendo poço para baixo,
+## uma abertura no teto continua céu). Assim a fase não precisa de um anel de blocos em volta.
+func preenche_exterior() -> bool:
+	return true
+
+
 ## Se esta camada conta como terreno para o autotile das vizinhas (ParedeFalsa revelada não conta)
 func conta_como_vizinho() -> bool:
 	return true
@@ -83,12 +94,31 @@ func _tem_tile_proprio(celula: Vector2i) -> bool:
 
 # Para o autotile vale o tile desta camada ou o de uma camada vizinha (terreno + parede falsa)
 func _tem_tile(celula: Vector2i) -> bool:
+	if _tem_tile_na_fase(celula):
+		return true
+	return preenche_exterior() and _exterior_solido(celula)
+
+
+func _tem_tile_na_fase(celula: Vector2i) -> bool:
 	if _tem_tile_proprio(celula):
 		return true
 	for camada in _camadas_vizinhas:
 		if camada.get_cell_source_id(celula) != -1:
 			return true
 	return false
+
+
+## Fora do retângulo pintado é pedra, a não ser que esteja na reta de uma célula vazia da borda
+## (nos cantos, fora nas duas direções, é sempre pedra)
+func _exterior_solido(celula: Vector2i) -> bool:
+	if _retangulo_usado.has_point(celula) or _retangulo_usado.size == Vector2i.ZERO:
+		return false
+	var fora_x := celula.x < _retangulo_usado.position.x or celula.x >= _retangulo_usado.end.x
+	var fora_y := celula.y < _retangulo_usado.position.y or celula.y >= _retangulo_usado.end.y
+	if fora_x and fora_y:
+		return true
+	var borda := celula.clamp(_retangulo_usado.position, _retangulo_usado.end - Vector2i.ONE)
+	return _tem_tile_na_fase(borda)
 
 
 # Chamada pelo sinal "draw" da _decoracao. Percorre todos os tiles pintados e decora cada um.
@@ -101,9 +131,23 @@ func _desenhar() -> void:
 		for irmao in get_parent().get_children():
 			if irmao is Terreno and irmao != self and irmao.visible and irmao.conta_como_vizinho():
 				_camadas_vizinhas.append(irmao)
+	_retangulo_usado = get_used_rect()
+	if preenche_exterior():
+		_desenhar_exterior(tamanho)
 	# get_used_cells() = lista de todas as células que têm tile.
 	for celula in get_used_cells():
 		_desenhar_solido(celula, tamanho)
+
+
+# Pedra maciça em volta da fase (cor do tile + o mesmo autotile, para as bordas dos poços)
+func _desenhar_exterior(tamanho: float) -> void:
+	var area := _retangulo_usado.grow(MARGEM_EXTERIOR)
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			var celula := Vector2i(x, y)
+			if _exterior_solido(celula):
+				_decoracao.draw_rect(Rect2(Vector2(celula) * tamanho, Vector2(tamanho, tamanho)), Paleta.TERRA_MEIO)
+				_desenhar_solido(celula, tamanho)
 
 
 # Decora UM tile olhando seus vizinhos. É a ideia central de todo "autotile":
@@ -121,7 +165,8 @@ func _desenhar_solido(celula: Vector2i, tamanho: float) -> void:
 	# Ordem importa: o que é desenhado depois fica POR CIMA (como camadas de tinta).
 	# Por isso as bordas de terra vêm antes e a grama do topo cobre tudo no fim.
 
-	var semente := posmod(celula.x * 31 + celula.y * 73, 997)
+	# Hash espalhado (soma linear desenhava diagonais visíveis nas áreas grandes de pedra)
+	var semente := posmod((celula.x * 73856093) ^ (celula.y * 19349663), 997)
 
 	# Base exposta: faixa de sombra funda + linha de contorno no último pixel.
 	if baixo_livre:

@@ -17,12 +17,16 @@ const SONS := {
 	"fim_prata": preload("res://arte/sons/fim_prata.wav"),
 	"fim_ouro": preload("res://arte/sons/fim_ouro.wav"),
 	"fim_pixel_perfeito": preload("res://arte/sons/fim_pixel_perfeito.wav"),
+	"fogos_subida": preload("res://arte/sons/fogos_subida.wav"),
+	"fogos_estouro": preload("res://arte/sons/fogos_estouro.wav"),
 }
 const VOLUME_DB := {
 	"pulo": -7.0,  # o som mais repetido: fica baixinho
 	"atravessar": -4.0,
+	"fogos_subida": -10.0,
+	"fogos_estouro": -6.0,
 }
-const POLIFONIA := 3  ## o mesmo som pode se sobrepor (pulos seguidos) até este tanto
+const POLIFONIA := 4  ## o mesmo som pode se sobrepor (pulos seguidos) até este tanto
 ## Sons posicionais: até esta distância (px) do centro da tela ainda se ouve algo; a tela tem 480 px
 const ALCANCE_POSICIONAL := 900.0
 const FORCA_ESTEREO := 2.0  ## multiplica o panning 2D do projeto (0,5): esquerda/direita bem nítidos

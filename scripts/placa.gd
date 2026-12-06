@@ -1,7 +1,7 @@
 @tool
 class_name Placa
 extends Sprite2D
-## Placa de madeira com ilustração tutorial em pixel art (80x63).
+## Placa de madeira com ilustração tutorial em pixel art (60x47, gerada por tools/gerar_placas.gd).
 ## A origem (0, 0) fica no pé da estaca: basta apoiar no chão no editor do Godot.
 ## Fica atrás da slime, do rastro e dos colecionáveis (z_index = 0).
 

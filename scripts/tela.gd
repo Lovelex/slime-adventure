@@ -9,6 +9,14 @@ extends Node2D
 @export var mostrar_pixels_perdidos := false  ## verdadeiro na tela final (cenas/fim.tscn)
 
 const BOTOES_INICIO := 3  ## Começar (abre a lista de fases), Conquistas, Opções
+## Tela final: caixa do resumo e o endereço do código (o jogo é aberto para quem quiser continuar)
+const RETANGULO_FIM := Rect2(28.0, 6.0, 424.0, 222.0)
+const ENDERECO_CODIGO := "GITHUB.COM/LOVELEX/SLIME-ADVENTURE"
+const ENDERECO_ITCH := "LOVELEX.ITCH.IO"
+## Links da tela final (selecionáveis com controle e clicáveis): índices depois dos 3 botões
+const LINK_CODIGO := 3
+const LINK_ITCH := 4
+const LINKS := {LINK_CODIGO: "https://github.com/Lovelex/slime-adventure", LINK_ITCH: "https://lovelex.itch.io/"}
 const ACOES_NAVEGACAO := ["cima", "baixo", "esquerda", "direita", "confirmar", "voltar_menu"]
 
 var _tempo := 0.0
@@ -49,7 +57,6 @@ const PARTICULAS_SOL := [
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_textura_slime = load("res://arte/slime.png")
 	_textura_olhos = load("res://arte/olhos.png")
 	var fundo := Fundo.new()
 	add_child(fundo)
@@ -60,8 +67,12 @@ func _ready() -> void:
 
 
 func _atualizar_resumo() -> void:
+	# A slime do menu acompanha a Slime Real (pode ter sido ligada/desligada no painel de conquistas)
+	_textura_slime = SlimeReal.textura(load("res://arte/slime.png"))
 	var jogo := get_node_or_null("/root/Jogo")
 	if jogo == null:
+		return
+	if jogo.abrir_agradecimentos_pendentes(scene_file_path):
 		return
 	_conquistas_contagem = jogo.contar_conquistas()
 	_pixels_perdidos = jogo.contar_pixels_perdidos()
@@ -144,16 +155,21 @@ func _process(delta: float) -> void:
 
 func _processar_menu_principal(comandos: Dictionary, jogo: Node) -> void:
 	if mostrar_pixels_perdidos:
-		if comandos["esquerda"] or comandos["cima"]:
-			_selecao = posmod(_selecao - 1, 3)
-			if jogo and jogo.som_interface:
-				jogo.som_interface.tocar_mover()
-		elif comandos["direita"] or comandos["baixo"]:
-			_selecao = posmod(_selecao + 1, 3)
-			if jogo and jogo.som_interface:
-				jogo.som_interface.tocar_mover()
+		# Duas linhas: os links (GitHub, itch.io) em cima e os 3 botões embaixo
+		var anterior := _selecao
+		var nos_links := _selecao >= LINK_CODIGO
+		if comandos["esquerda"]:
+			_selecao = (LINK_CODIGO if _selecao == LINK_ITCH else _selecao) if nos_links else maxi(0, _selecao - 1)
+		elif comandos["direita"]:
+			_selecao = (LINK_ITCH if _selecao == LINK_CODIGO else _selecao) if nos_links else mini(2, _selecao + 1)
+		elif comandos["cima"] and not nos_links:
+			_selecao = LINK_CODIGO if _selecao == 0 else LINK_ITCH
+		elif comandos["baixo"] and nos_links:
+			_selecao = 0 if _selecao == LINK_CODIGO else 2
 		elif comandos["confirmar"]:
 			_executar_opcao_menu()
+		if _selecao != anterior and jogo and jogo.som_interface:
+			jogo.som_interface.tocar_mover()
 	else:
 		var quantidade_botoes := _quantidade_botoes_inicio(jogo)
 		if _selecao >= quantidade_botoes:
@@ -180,6 +196,10 @@ func _executar_opcao_menu() -> void:
 		return
 	if mostrar_pixels_perdidos:
 		match _selecao:
+			LINK_CODIGO, LINK_ITCH:
+				if jogo.som_interface:
+					jogo.som_interface.tocar_confirmar()
+				OS.shell_open(LINKS[_selecao])
 			0:
 				if jogo.som_interface:
 					jogo.som_interface.tocar_confirmar()
@@ -217,12 +237,27 @@ func _retangulo_botao_inicio(indice: int) -> Rect2:
 	return Rect2(34.0, 114.0 + float(indice) * 30.0, 174.0, 24.0)
 
 
+## Área do link na tela final (o texto com 2 px de folga)
+func _retangulo_link(link: int) -> Rect2:
+	var y := RETANGULO_FIM.position.y + 162.0
+	var largura_total := float(FontePixel.largura_linha(ENDERECO_CODIGO + "   " + ENDERECO_ITCH))
+	var x := RETANGULO_FIM.position.x + floorf((RETANGULO_FIM.size.x - largura_total) * 0.5)
+	if link == LINK_ITCH:
+		x += float(FontePixel.largura_linha(ENDERECO_CODIGO + "   "))
+		return Rect2(x - 3.0, y - 3.0, float(FontePixel.largura_linha(ENDERECO_ITCH)) + 6.0, 13.0)
+	return Rect2(x - 3.0, y - 3.0, float(FontePixel.largura_linha(ENDERECO_CODIGO)) + 6.0, 13.0)
+
+
 func _retangulo_botao_fim(indice: int) -> Rect2:
-	return Rect2(78.0 + float(indice) * 110.0, 174.0, 104.0, 24.0)
+	return Rect2(RETANGULO_FIM.position.x + 30.0 + float(indice) * 124.0, RETANGULO_FIM.end.y - 34.0, 116.0, 24.0)
 
 
 func _indice_botao_sob_mouse(posicao: Vector2) -> int:
 	var jogo := get_node_or_null("/root/Jogo")
+	if mostrar_pixels_perdidos:
+		for link: int in LINKS:
+			if _retangulo_link(link).has_point(posicao):
+				return link
 	var quantidade := 3 if mostrar_pixels_perdidos else _quantidade_botoes_inicio(jogo)
 	for indice in quantidade:
 		var retangulo := _retangulo_botao_fim(indice) if mostrar_pixels_perdidos else _retangulo_botao_inicio(indice)
@@ -287,22 +322,22 @@ func _desenhar_cenario_calmo() -> void:
 	var x_rastro_inicio := x_slime - (74 if not mostrar_pixels_perdidos else 44)
 	for x_rastro in range(x_rastro_inicio, x_slime + 6):
 		var y_local := _altura_chao(x_rastro)
-		draw_rect(Rect2(x_rastro, y_local - 2, 1, 5), Paleta.RASTRO_CONTORNO)
-		draw_rect(Rect2(x_rastro, y_local - 1, 1, 3), Paleta.RASTRO_ESCURO)
-		draw_rect(Rect2(x_rastro, y_local - 1, 1, 2), Paleta.RASTRO_MEIO)
-		draw_rect(Rect2(x_rastro, y_local - 1, 1, 1), Paleta.RASTRO_LUZ)
+		draw_rect(Rect2(x_rastro, y_local - 2, 1, 5), SlimeReal.cor(Paleta.RASTRO_CONTORNO))
+		draw_rect(Rect2(x_rastro, y_local - 1, 1, 3), SlimeReal.cor(Paleta.RASTRO_ESCURO))
+		draw_rect(Rect2(x_rastro, y_local - 1, 1, 2), SlimeReal.cor(Paleta.RASTRO_MEIO))
+		draw_rect(Rect2(x_rastro, y_local - 1, 1, 1), SlimeReal.cor(Paleta.RASTRO_LUZ))
 	for x_gota in range(x_rastro_inicio + 6, x_slime - 2, 14):
 		var y_gota := _altura_chao(x_gota) + 1
 		var altura_gota := 5 + ((x_gota * 7) % 6)
-		draw_rect(Rect2(x_gota - 1, y_gota, 4, altura_gota), Paleta.RASTRO_CONTORNO)
-		draw_rect(Rect2(x_gota, y_gota + altura_gota, 2, 1), Paleta.RASTRO_CONTORNO)
-		draw_rect(Rect2(x_gota, y_gota, 2, altura_gota), Paleta.RASTRO_ESCURO)
-		draw_rect(Rect2(x_gota, y_gota, 1, altura_gota - 1), Paleta.RASTRO_MEIO)
-		draw_rect(Rect2(x_gota, y_gota + altura_gota - 2, 1, 1), Paleta.RASTRO_LUZ)
+		draw_rect(Rect2(x_gota - 1, y_gota, 4, altura_gota), SlimeReal.cor(Paleta.RASTRO_CONTORNO))
+		draw_rect(Rect2(x_gota, y_gota + altura_gota, 2, 1), SlimeReal.cor(Paleta.RASTRO_CONTORNO))
+		draw_rect(Rect2(x_gota, y_gota, 2, altura_gota), SlimeReal.cor(Paleta.RASTRO_ESCURO))
+		draw_rect(Rect2(x_gota, y_gota, 1, altura_gota - 1), SlimeReal.cor(Paleta.RASTRO_MEIO))
+		draw_rect(Rect2(x_gota, y_gota + altura_gota - 2, 1, 1), SlimeReal.cor(Paleta.RASTRO_LUZ))
 	var faixa_brilho := 58 if not mostrar_pixels_perdidos else 30
 	var x_brilho := x_rastro_inicio + 6 + (int(_tempo * 12.0) % faixa_brilho)
 	var y_brilho := _altura_chao(x_brilho)
-	draw_rect(Rect2(x_brilho, y_brilho - 1, 5, 1), Paleta.RASTRO_BRILHO)
+	draw_rect(Rect2(x_brilho, y_brilho - 1, 5, 1), SlimeReal.cor(Paleta.RASTRO_BRILHO))
 
 	# Slime parada na colina à direita: mesmo idle do jogo (Slime._pose_corpo e Slime._draw),
 	# tamanho cheio, olhando para a direita (para onde andou deixando o rastro)
@@ -310,11 +345,11 @@ func _desenhar_cenario_calmo() -> void:
 		var respirando := fmod(_tempo, 1.35) > 0.72
 		var pose: int = Slime.Pose.IDLE_2 if respirando else Slime.Pose.IDLE_1
 		var estagio_cheio := Slime.ESTAGIOS_TOTAL - 1
-		draw_texture_rect_region(
-			_textura_slime,
-			Rect2(x_slime - 14, y_slime_chao - 25, Slime.CELULA_SPRITE, Slime.CELULA_SPRITE),
-			Rect2(pose * Slime.CELULA_SPRITE, estagio_cheio * Slime.CELULA_SPRITE, Slime.CELULA_SPRITE, Slime.CELULA_SPRITE)
-		)
+		var regiao := Rect2(pose * Slime.CELULA_SPRITE, estagio_cheio * Slime.CELULA_SPRITE, Slime.CELULA_SPRITE, Slime.CELULA_SPRITE)
+		draw_texture_rect_region(_textura_slime, Rect2(x_slime - 14, y_slime_chao - 25, Slime.CELULA_SPRITE, Slime.CELULA_SPRITE), regiao)
+		if SlimeReal.ativa:
+			var topo := SlimeReal.topo_da_cabeca(regiao)
+			SlimeReal.desenhar_coroa(self, Vector2(x_slime - 14 + topo.x, y_slime_chao - 25 + topo.y).round())
 		# Olhos como no jogo: centro 3 px acima do centro do corpo (6 px acima do chão), 1 px para a frente,
 		# descendo 1 px junto na pose IDLE_2
 		var piscando := fmod(_tempo, 3.4) > 3.29
@@ -372,31 +407,17 @@ func _algum_painel_aberto() -> bool:
 
 
 func _desenhar_tela_final() -> void:
-	var caixa := Rect2(66.0, 18.0, 348.0, 192.0)
+	var caixa := RETANGULO_FIM
 	EstiloInterface.desenhar_painel(self, caixa, Paleta.INTERFACE_FUNDO, Paleta.INTERFACE_BORDA, Paleta.OURO_LUZ, true)
 
-	# Título e subtítulo
-	FontePixel.desenhar(
-		self,
-		tr(titulo),
-		Vector2(caixa.position.x, caixa.position.y + 14.0),
-		Paleta.SLIME_COR,
-		2,
-		HORIZONTAL_ALIGNMENT_CENTER,
-		caixa.size.x,
-		Paleta.SLIME_CONTORNO,
-		true
-	)
-	FontePixel.desenhar(
-		self,
-		tr(subtitulo),
-		Vector2(caixa.position.x, caixa.position.y + 36.0),
-		Paleta.OURO_LUZ,
-		1,
-		HORIZONTAL_ALIGNMENT_CENTER,
-		caixa.size.x
-	)
-	EstiloInterface.desenhar_divisor(self, caixa.position.x + 18.0, caixa.position.y + 50.0, caixa.size.x - 36.0)
+	# Agradecimento, a fuga e o selo da jam
+	FontePixel.desenhar(self, tr(titulo), Vector2(caixa.position.x, caixa.position.y + 12.0), Paleta.SLIME_COR, 2,
+		HORIZONTAL_ALIGNMENT_CENTER, caixa.size.x, Paleta.SLIME_CONTORNO, true)
+	FontePixel.desenhar(self, tr(subtitulo), Vector2(caixa.position.x, caixa.position.y + 32.0), Paleta.OURO_LUZ, 1,
+		HORIZONTAL_ALIGNMENT_CENTER, caixa.size.x)
+	FontePixel.desenhar(self, tr("UM JOGO FEITO PARA A JAM THE LAST PIXEL"), Vector2(caixa.position.x, caixa.position.y + 44.0),
+		Paleta.INTERFACE_TEXTO_SUAVE, 1, HORIZONTAL_ALIGNMENT_CENTER, caixa.size.x)
+	EstiloInterface.desenhar_divisor(self, caixa.position.x + 18.0, caixa.position.y + 56.0, caixa.size.x - 36.0)
 
 	# 3 cartões de estatísticas da jornada
 	var estatisticas := [
@@ -404,14 +425,15 @@ func _desenhar_tela_final() -> void:
 		["ouro", tr("OUROS"), "%d/%d" % [_ouros, _total_fases], _total_fases > 0 and _ouros == _total_fases],
 		["trofeu", tr("CONQUISTAS"), "%d/%d" % [_conquistas_contagem.x, _conquistas_contagem.y], _conquistas_contagem.y > 0 and _conquistas_contagem.x == _conquistas_contagem.y],
 	]
-	var largura_bloco := 98.0
-	var inicio_x := caixa.position.x + 18.0
+	var largura_bloco := 122.0
+	var espaco_blocos := 10.0
+	var inicio_x := caixa.position.x + floorf((caixa.size.x - largura_bloco * 3.0 - espaco_blocos * 2.0) * 0.5)
 	for indice in estatisticas.size():
 		var dados: Array = estatisticas[indice]
 		var completo: bool = dados[3]
-		var bloco := Rect2(inicio_x + float(indice) * (largura_bloco + 9.0), caixa.position.y + 58.0, largura_bloco, 50.0)
+		var bloco := Rect2(inicio_x + float(indice) * (largura_bloco + espaco_blocos), caixa.position.y + 62.0, largura_bloco, 36.0)
 		EstiloInterface.desenhar_rebaixado(self, bloco, Paleta.INTERFACE_CARTAO, Paleta.OURO_ESCURO if completo else Paleta.INTERFACE_BORDA)
-		var centro_icone := Vector2(bloco.position.x + bloco.size.x * 0.5, bloco.position.y + 13.0)
+		var centro_icone := Vector2(bloco.position.x + 16.0, bloco.position.y + 18.0)
 		match dados[0]:
 			"pixel":
 				var cor_pixel: Color = PixelPerdido.CORES[int(_tempo * 5.0) % PixelPerdido.CORES.size()]
@@ -421,18 +443,35 @@ func _desenhar_tela_final() -> void:
 				EstiloInterface.desenhar_medalha(self, centro_icone, Fase.Medalha.OURO, 5)
 			"trofeu":
 				Conquistas.desenhar_trofeu(self, centro_icone - Vector2(3.5, 4.0), true)
-		FontePixel.desenhar(self, dados[2], Vector2(bloco.position.x, bloco.position.y + 24.0), Paleta.OURO_LUZ if completo else Paleta.INTERFACE_TEXTO, 1, HORIZONTAL_ALIGNMENT_CENTER, bloco.size.x)
-		FontePixel.desenhar(self, dados[1], Vector2(bloco.position.x, bloco.position.y + 37.0), Paleta.INTERFACE_TEXTO_APAGADO, 1, HORIZONTAL_ALIGNMENT_CENTER, bloco.size.x)
+		FontePixel.desenhar(self, dados[2], Vector2(bloco.position.x + 28.0, bloco.position.y + 8.0), Paleta.OURO_LUZ if completo else Paleta.INTERFACE_TEXTO)
+		FontePixel.desenhar(self, dados[1], Vector2(bloco.position.x + 28.0, bloco.position.y + 21.0), Paleta.INTERFACE_TEXTO_APAGADO)
 
-	FontePixel.desenhar(
-		self,
-		tr("ATÉ A ÚLTIMA GOTA DE GOSMA VALEU A PENA.\nOBRIGADO POR JOGAR!"),
-		Vector2(caixa.position.x, caixa.position.y + 118.0),
-		Paleta.INTERFACE_TEXTO_SUAVE,
-		1,
-		HORIZONTAL_ALIGNMENT_CENTER,
-		caixa.size.x
-	)
+	# Próximo passo: todas as conquistas liberam a slime dourada (ou ela já está liberada)
+	var todas := _conquistas_contagem.y > 0 and _conquistas_contagem.x >= _conquistas_contagem.y
+	var texto_desafio := tr("SLIME DOURADA LIBERADA! LIGUE OU DESLIGUE EM CONQUISTAS.") if todas \
+		else tr("PRÓXIMO DESAFIO: TODAS AS CONQUISTAS LIBERAM A SLIME DOURADA!")
+	var largura_desafio := float(FontePixel.largura_linha(texto_desafio)) + 14.0
+	var x_desafio := caixa.position.x + floorf((caixa.size.x - largura_desafio) * 0.5)
+	SlimeReal.desenhar_coroa(self, Vector2(x_desafio + 4.0, caixa.position.y + 114.0))
+	var brilho_desafio := 0.5 + 0.5 * sin(_tempo * 3.0)
+	FontePixel.desenhar(self, texto_desafio, Vector2(x_desafio + 14.0, caixa.position.y + 107.0),
+		Paleta.OURO_LUZ.lerp(Color.WHITE if not todas else Paleta.OURO_LUZ, brilho_desafio * 0.5))
+	EstiloInterface.desenhar_divisor(self, caixa.position.x + 18.0, caixa.position.y + 121.0, caixa.size.x - 36.0)
+
+	# Código aberto: quem quiser pode continuar o projeto, só dando os créditos
+	FontePixel.desenhar(self, tr("O JOGO É CÓDIGO ABERTO: FAÇA UM FORK E CONTINUE O PROJETO,\nÉ SÓ DAR OS CRÉDITOS. SIGA A LOVELEX IDEAS NO ITCH.IO\nPARA ACOMPANHAR OS PRÓXIMOS LANÇAMENTOS!"),
+		Vector2(caixa.position.x, caixa.position.y + 128.0), Paleta.INTERFACE_TEXTO_SUAVE, 1, HORIZONTAL_ALIGNMENT_CENTER, caixa.size.x)
+	# Links: selecionável com controle e clicável (abre o navegador); selecionado ganha moldura e sublinhado
+	for link: int in LINKS:
+		var area := _retangulo_link(link)
+		var selecionado := link == _selecao and not _painel_conquistas.aberto
+		var cor_link := Paleta.SLIME_LUZ if link == LINK_CODIGO else Paleta.OURO_LUZ
+		if selecionado:
+			EstiloInterface.desenhar_rebaixado(self, area, Paleta.INTERFACE_SELECAO, Paleta.SLIME_COR)
+			cor_link = Paleta.INTERFACE_TEXTO
+		FontePixel.desenhar(self, ENDERECO_CODIGO if link == LINK_CODIGO else ENDERECO_ITCH, area.position + Vector2(3.0, 3.0), cor_link)
+		if not selecionado:
+			draw_rect(Rect2(area.position.x + 3.0, area.end.y - 2.0, area.size.x - 6.0, 1.0), Color(cor_link, 0.45))
 
 	# 3 botões limpos na base do resumo
 	var opcoes_fim := [tr("JOGAR DE NOVO"), tr("CONQUISTAS"), tr("MENU INICIAL")]
@@ -456,6 +495,6 @@ func _desenhar_tela_final() -> void:
 
 	if not _painel_conquistas.aberto:
 		EstiloInterface.desenhar_rodape(self, [
-			[EstiloInterface.rotulo_dica(self, "ajustar"), tr("NAVEGAR")],
+			[EstiloInterface.rotulo_dica(self, "navegar"), tr("NAVEGAR")],
 			[EstiloInterface.rotulo_dica(self, "confirmar"), tr("SELECIONAR")],
 		])

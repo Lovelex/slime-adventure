@@ -259,6 +259,11 @@ func _desenhar_brisa() -> void:
 		_brisa.draw_rect(Rect2(Vector2(particula["posicao"]).round(), Vector2.ONE), Color(cor, opacidade))
 
 
+## A parede falsa nunca desenha o exterior (quem desenha é o Terreno de verdade)
+func preenche_exterior() -> bool:
+	return false
+
+
 func contem(celula: Vector2i) -> bool:
 	return _tem_tile_proprio(celula)
 

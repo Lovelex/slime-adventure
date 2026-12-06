@@ -60,10 +60,6 @@ const DISTANCIA_LUPA_PIXEL := 64.0  ## perto assim do Pixel Perdido, a lupa most
 ## Chave e Blocos de Chave: pegando a chave, ela voa sozinha até a fechadura do bloco trancado mais
 ## perto e abre todos. A cada run nova a chave volta e os blocos trancam de novo.
 var chave: Chave
-## Conquista "Sem gosma grátis": hora (no relógio do rastro) em que a run começou e se a slime
-## encostou em gosma pintada antes disso (rastro de runs anteriores)
-var inicio_run_no_rastro := 0.0
-var tocou_rastro_antigo := false
 var blocos_chave: Array[BlocoChave] = []
 var _celulas_trancadas := {}  # Vector2i -> true: células ocupadas por blocos ainda trancados
 const CENA_BLOCO_CHAVE := preload("res://cenas/bloco_chave.tscn")
@@ -199,13 +195,6 @@ func buscar_portal(origem: Vector2, direcao: Vector2, alcance_entrada := 16.0) -
 
 
 func registrar_portal_usado(info: Dictionary, duracao: float) -> void:
-	# Portal aberto em gosma de outra run também conta como usar rastro antigo
-	for lado_do_portal: Array in [["celula_entrada", "lado_entrada"], ["celula_saida", "lado_saida"]]:
-		if info.has(lado_do_portal[0]):
-			var celula: Vector2i = info[lado_do_portal[0]]
-			var face := Vector3i(celula.x, celula.y, info[lado_do_portal[1]])
-			if rastro.faces.has(face) and float(rastro.faces[face]) < inicio_run_no_rastro:
-				tocou_rastro_antigo = true
 	if efeitos:
 		efeitos.adicionar_portal(info["entrada"], info["saida"], info["direcao"], duracao)
 		efeitos.estouro_portal(info["entrada"], -info["direcao"], 7)
@@ -234,8 +223,6 @@ func _nova_slime() -> void:
 	slime.acabou.connect(_fim_da_run)
 	slime.ultimo_pixel.connect(func() -> void: camera.tremer(0.12))
 	tempo_run = 0.0
-	inicio_run_no_rastro = rastro._tempo
-	tocou_rastro_antigo = false
 	# Run nova: o Pixel Perdido que não foi levado até a bandeira já voltou (ou volta agora) para o lugar
 	pixel_na_run = false
 	pixel_escapou_na_run = false
@@ -527,8 +514,6 @@ func _verificar_conquistas(medalha: int) -> void:
 			jogo.desbloquear("primeiro_rastro")
 		if run == 1:
 			jogo.desbloquear("na_primeira")
-		if run >= 2 and not tocou_rastro_antigo:
-			jogo.desbloquear("sem_gosma_gratis")
 		if not blocos_chave.is_empty() and blocos_chave.all(func(bloco: BlocoChave) -> bool: return bloco.trancado()):
 			jogo.desbloquear("quem_precisa_de_chave")
 	jogo.marcar_medalha(scene_file_path, medalha)
