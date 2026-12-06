@@ -27,6 +27,7 @@ func _preparar_jogo() -> void:
 		jogo.name = "Jogo"
 		root.add_child(jogo)
 	jogo.arquivo_config = ARQUIVO_CONFIG_TESTE  # nunca mexe no save de verdade do jogador
+	jogo.atualizar_slime_real()  # a Slime Dourada do save real não vale no teste
 	jogo.desligar_todo_debug()  # ignora o que o autor deixou ligado no próprio save durante dev
 	Slime.escala_congelamento = 0.0  # mede a física do portal sem as paradas (testadas à parte)
 	Fase.apresentar_ao_entrar = false  # abertura da câmera testada à parte na seção 19
@@ -314,18 +315,22 @@ func _rodar() -> void:
 	_ok(entrou_portal and saiu_portal and slime.global_position.x > 13 * TILE, "entrada + saída pintadas: atravessa a parede (x=%.0f)" % slime.global_position.x)
 	_ok(massa_antes - slime.massa < 0.01, "atravessar não gasta massa (%.1f -> %.1f)" % [massa_antes, slime.massa])
 
-	# Coyote generoso: pula no ar depois de sair e, correndo, alcança a ilha da bandeira
+	# Coyote generoso: pula no ar depois de sair e, correndo, voa longe sem perder altura
+	# (mede o alcance acima da altura da saída: não depende do desenho da fase de teste)
 	await _frames(6)
+	var y_saida := slime.global_position.y
+	var x_salto := slime.global_position.x
 	Input.action_press("pulo")
 	await _frames(2)
 	_ok(slime.velocity.y < -250.0, "coyote generoso permite pular no ar após sair do portal")
-	var alcancou_ilha := false
+	var alcance_salto := 0.0
 	for indice in 70:
 		await physics_frame
-		if slime.global_position.x >= 28 * TILE and slime.is_on_floor():
-			alcancou_ilha = true
+		if slime.global_position.y <= y_saida:
+			alcance_salto = maxf(alcance_salto, slime.global_position.x - x_salto)
+		elif slime.velocity.y > 0.0:
 			break
-	_ok(alcancou_ilha, "Atravessar + pulo pós-portal correndo alcança a ilha da bandeira (x=%.0f)" % slime.global_position.x)
+	_ok(alcance_salto >= 11 * TILE, "Atravessar + pulo pós-portal correndo voa 11 tiles sem perder altura (%.0f px)" % alcance_salto)
 	_soltar()
 
 	# 4C1. Pulo pós-portal apertando o lado OPOSTO: freia (não inverte o embalo)
@@ -1218,6 +1223,30 @@ func _rodar() -> void:
 	var portal_beirada := fase_beirada.buscar_portal(origem_beirada, Vector2.DOWN, 18.0)
 	_ok(portal_beirada.has("destino"), "apoiada só por 1 px na beirada do bloco ainda encontra o portal para baixo")
 	fase_beirada.queue_free()
+	await _frames(2)
+
+	# Portal diagonal cujo caminho corta pedra fora de todos os enquadramentos (fase 1: do chão de
+	# cima até a sala de baixo): a travessia não conta como queda
+	var fase_diagonal := await _abrir("res://fases/01_rastro.tscn")
+	var usado_diagonal := fase_diagonal.terreno.get_used_rect()
+	for x in range(usado_diagonal.position.x, usado_diagonal.end.x):
+		for y in range(usado_diagonal.position.y, usado_diagonal.end.y):
+			for lado in 4:
+				fase_diagonal.rastro.pintar(Vector2i(x, y), lado)
+	var slime_diagonal := fase_diagonal.slime
+	slime_diagonal.global_position = Vector2(24, 186)
+	var portal_diagonal := fase_diagonal.buscar_portal(slime_diagonal.global_position, Vector2(1, 1).normalized(), 20.0)
+	var passa_por_fora := false
+	for amostra in 32:
+		var ponto_caminho: Vector2 = slime_diagonal.global_position.lerp(portal_diagonal.get("destino", slime_diagonal.global_position), float(amostra) / 31.0)
+		passa_por_fora = passa_por_fora or fase_diagonal.fora_da_fase(ponto_caminho)
+	_ok(portal_diagonal.has("destino") and passa_por_fora, "fase 1: portal diagonal passa por fora dos enquadramentos")
+	if portal_diagonal.has("destino"):
+		slime_diagonal._direcao_portal = portal_diagonal["direcao"]
+		slime_diagonal._entrar_portal(portal_diagonal)
+		await _frames(40)
+		_ok(is_instance_valid(slime_diagonal) and slime_diagonal.estado != Slime.Estado.MORTO, "atravessar por fora dos enquadramentos não mata (só a saída conta)")
+	fase_diagonal.queue_free()
 	await _frames(2)
 
 	DirAccess.remove_absolute(ARQUIVO_CONFIG_TESTE)

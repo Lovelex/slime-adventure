@@ -192,8 +192,8 @@ func _draw() -> void:
 			if indice % 2 == 1:
 				continue
 			var faisca := (_rastro_embora[indice] - global_position).round()
-			var cor_faisca: Color = CORES[(indice / 2 + int(_tempo * 10.0)) % CORES.size()]
-			draw_rect(Rect2(faisca, Vector2.ONE), Color(cor_faisca, 1.0 - float(indice) / float(TAMANHO_RASTRO_EMBORA)))
+			var cor_rastro: Color = CORES[(indice / 2 + int(_tempo * 10.0)) % CORES.size()]
+			draw_rect(Rect2(faisca, Vector2.ONE), Color(cor_rastro, 1.0 - float(indice) / float(TAMANHO_RASTRO_EMBORA)))
 		if _tempo_embora > DURACAO_EMBORA - 0.5 and int(_tempo_embora * 16.0) % 2 == 0:
 			return
 	# Desenha alinhado à grade de pixels mesmo quando o nó está em posição quebrada (seguindo a slime)

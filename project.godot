@@ -22,6 +22,10 @@ boot_splash/image="res://arte/lovelex_ideas.png"
 
 Jogo="*res://scripts/jogo.gd"
 
+[debug]
+
+gdscript/warnings/integer_division=0
+
 [display]
 
 window/size/viewport_width=480

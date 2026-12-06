@@ -319,13 +319,13 @@ func _reconstruir_acao_remapeavel(nome_acao: String) -> void:
 		if dados["tipo"] == "eixo":
 			var evento_eixo := InputEventJoypadMotion.new()
 			evento_eixo.device = aparelho_dos_controles
-			evento_eixo.axis = int(dados["codigo"])
+			evento_eixo.axis = int(dados["codigo"]) as JoyAxis
 			evento_eixo.axis_value = 1.0
 			InputMap.action_add_event(nome_acao, evento_eixo)
 		else:
 			var evento_botao := InputEventJoypadButton.new()
 			evento_botao.device = aparelho_dos_controles
-			evento_botao.button_index = int(dados["codigo"])
+			evento_botao.button_index = int(dados["codigo"]) as JoyButton
 			InputMap.action_add_event(nome_acao, evento_botao)
 	else:
 		for botao in PADROES_CONTROLE_BOTOES[nome_acao]:

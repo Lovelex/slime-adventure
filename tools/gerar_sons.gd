@@ -48,6 +48,7 @@ func _init() -> void:
 	_gerar("fim_pixel_perfeito", 2.4, _fim_pixel_perfeito, 0.65)
 	_gerar("fogos_subida", 0.55, _fogos_subida, 0.35)
 	_gerar("fogos_estouro", 1.2, _fogos_estouro, 0.6)
+	_gerar("morte", 0.24, _morte, 0.5)
 	quit()
 
 
@@ -84,6 +85,14 @@ func _pulo() -> void:
 	_voz(0.0, 0.13, 210.0, 560.0, "seno", 1.0, 0.004, 1.6)
 	_voz(0.0, 0.10, 420.0, 1100.0, "triangulo", 0.25, 0.004, 2.0)
 	_ruido(0.0, 0.05, 2400.0, 900.0, 0.35, 2.5)
+
+
+## Morte da slime: "splot" curto e molhado (tom caindo + ruído abafado), sem drama
+func _morte() -> void:
+	_voz(0.0, 0.16, 520.0, 120.0, "seno", 1.0, 0.003, 1.8)
+	_voz(0.0, 0.08, 1040.0, 300.0, "triangulo", 0.2, 0.002, 2.2)
+	_ruido(0.0, 0.12, 1800.0, 350.0, 0.45, 2.2)
+	_voz(0.12, 0.10, 260.0, 90.0, "seno", 0.35, 0.002, 2.0)  # gotinhas caindo
 
 
 ## Atravessar o Portal de Gosma: sopro que sobe (ruído varrendo o filtro) + glissando borbulhante

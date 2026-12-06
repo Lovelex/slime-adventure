@@ -19,12 +19,14 @@ const SONS := {
 	"fim_pixel_perfeito": preload("res://arte/sons/fim_pixel_perfeito.wav"),
 	"fogos_subida": preload("res://arte/sons/fogos_subida.wav"),
 	"fogos_estouro": preload("res://arte/sons/fogos_estouro.wav"),
+	"morte": preload("res://arte/sons/morte.wav"),
 }
 const VOLUME_DB := {
 	"pulo": -7.0,  # o som mais repetido: fica baixinho
 	"atravessar": -4.0,
 	"fogos_subida": -10.0,
 	"fogos_estouro": -6.0,
+	"morte": -6.0,
 }
 const POLIFONIA := 4  ## o mesmo som pode se sobrepor (pulos seguidos) até este tanto
 ## Sons posicionais: até esta distância (px) do centro da tela ainda se ouve algo; a tela tem 480 px

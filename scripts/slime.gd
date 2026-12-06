@@ -110,6 +110,12 @@ var triste := false
 var _tempo_triste := 0.0  # relógio da lágrima
 var comecou := false  ## vira true no primeiro comando do jogador nesta run (liga os cronômetros)
 var motivo_fim := ""
+## Morte (menos por massa, que tem a do último pixel): achata e clareia por este tempo e estoura
+## (Fase solta as gotas e o anel em Efeitos quando o tempo acaba)
+const DURACAO_ESTOURO := 0.08
+var _tempo_morte := 0.0
+var _regiao_morte := Rect2()
+var _espelhar_morte := false
 var deslizando_parede := 0  # -1 esquerda, 1 direita, 0 não
 var mira_portal: Dictionary = {}  # portal completo (com "destino") na direção mirada; vazio = não brilha
 
@@ -240,7 +246,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if estado != Estado.PORTAL:
 		_pintar(delta)
-	if fase.fora_da_fase(global_position):
+	# Atravessando, o caminho pode cortar pedra fora dos enquadramentos (a saída já foi validada
+	# por PortalGosma.caixa_livre): só conta queda fora do portal
+	if estado != Estado.PORTAL and fase.fora_da_fase(global_position):
 		morrer("queda")
 		return
 	# Não interrompe uma travessia de portal no meio
@@ -257,6 +265,8 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_tempo_parada += delta
+	if estado == Estado.MORTO:
+		_tempo_morte += delta
 	# Globos oculares escorregam pelo corpo: sem mira, um pouco para o lado em que virou (mais correndo);
 	# mirando, vão até 3 px para o lado e 2 px para cima/baixo, inclusive nas diagonais
 	var alvo_olho := Vector2(olhar * (1.0 + clampf(absf(velocity.x) / velocidade_correr, 0.0, 1.0)), 0.0)
@@ -301,6 +311,9 @@ func gastar(valor: float) -> void:
 func morrer(motivo: String) -> void:
 	if estado == Estado.MORTO:
 		return
+	_regiao_morte = _regiao_corpo(_estagio_atual(), _pose_corpo())
+	_espelhar_morte = olhar < 0.0
+	_tempo_morte = 0.0
 	estado = Estado.MORTO
 	motivo_fim = motivo
 	deslizando_parede = 0
@@ -830,6 +843,17 @@ func _draw() -> void:
 	if estado == Estado.MORTO:
 		if motivo_fim == "massa":
 			_desenhar_olhos(1 if _tempo_piscar < 0.0 else 3, ajuste_subpixel + Vector2(0, y_pe - 4.0), olhar < 0.0)
+		elif motivo_fim != "queda" and _tempo_morte < DURACAO_ESTOURO and _textura_slime:
+			# Achata contra o pé e clareia até estourar
+			var progresso := clampf(_tempo_morte / DURACAO_ESTOURO, 0.0, 1.0)
+			var escala := Vector2(1.0 + 0.45 * progresso, 1.0 - 0.5 * progresso)
+			draw_set_transform(ajuste_subpixel + Vector2(0.0, y_pe), 0.0, escala)
+			var destino := Rect2(Vector2(-14.0, -19.0 - y_pe), Vector2(CELULA_SPRITE, CELULA_SPRITE))
+			if _espelhar_morte:
+				destino.size.x = -float(CELULA_SPRITE)
+			var clarear := 1.0 + 1.2 * progresso
+			draw_texture_rect_region(_textura_slime, destino, _regiao_morte, Color(clarear, clarear, clarear, 1.0))
+			draw_set_transform(Vector2.ZERO)
 		return
 
 	var estagio := _estagio_atual()

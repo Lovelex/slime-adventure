@@ -13,6 +13,9 @@ var _fantasmas: Array[Dictionary] = []
 # portal: {entrada: Vector2, saida: Vector2, direcao: Vector2, idade: float, duracao_travessia: float, duracao: float}
 var _portais: Array[Dictionary] = []
 var _preview_portal: Dictionary = {}
+# anel de estouro (morte): {posicao: Vector2, idade: float}
+var _aneis: Array[Dictionary] = []
+const DURACAO_ANEL := 0.2
 var _pixel_retorno := Vector2.INF
 var _rastro_retorno: Array[Vector2] = []
 var _tempo := 0.0
@@ -39,6 +42,7 @@ func limpar() -> void:
 	_gotas.clear()
 	_fantasmas.clear()
 	_portais.clear()
+	_aneis.clear()
 	_preview_portal = {}
 	definir_pixel_retorno(Vector2.INF)
 	queue_redraw()
@@ -95,6 +99,13 @@ func _process(delta: float) -> void:
 			_portais.remove_at(indice)
 		mudou = true
 
+	for indice in range(_aneis.size() - 1, -1, -1):
+		var anel: Dictionary = _aneis[indice]
+		anel["idade"] = float(anel["idade"]) + delta
+		if float(anel["idade"]) >= DURACAO_ANEL:
+			_aneis.remove_at(indice)
+		mudou = true
+
 	if mudou:
 		queue_redraw()
 
@@ -113,6 +124,12 @@ func espirrar_gosma(posicao: Vector2, direcao: Vector2, quantidade := 4, velocid
 			"contorno": SlimeReal.cor(Paleta.SLIME_CONTORNO),
 			"gravidade": 360.0,
 		})
+
+
+## Anel curto de pixels que se abre e some (morte da slime)
+func anel_estouro(posicao: Vector2) -> void:
+	_aneis.append({"posicao": posicao, "idade": 0.0})
+	queue_redraw()
 
 
 func explodir_fim(posicao: Vector2) -> void:
@@ -224,7 +241,16 @@ func _draw() -> void:
 		var cor_pisca := SlimeReal.cor(Paleta.SLIME_BRILHO) if int(_tempo * 16.0) % 2 == 0 else Paleta.PORTAL_NUCLEO
 		draw_rect(Rect2(centro_pixel.x, centro_pixel.y, 1, 1), cor_pisca)
 
-	# 5. Gotas e fagulhas de pixel art com contorno externo
+	# 5. Anel de estouro: 16 pixels num círculo que abre rápido e apaga
+	for anel: Dictionary in _aneis:
+		var progresso := clampf(float(anel["idade"]) / DURACAO_ANEL, 0.0, 1.0)
+		var raio := lerpf(5.0, 17.0, 1.0 - (1.0 - progresso) * (1.0 - progresso))
+		var cor_anel := Color(SlimeReal.cor(Paleta.SLIME_BRILHO) if progresso < 0.5 else SlimeReal.cor(Paleta.SLIME_LUZ), 1.0 - progresso * progresso)
+		for indice in 16:
+			var ponto := ((anel["posicao"] as Vector2) + Vector2.from_angle(TAU * float(indice) / 16.0) * raio).round()
+			draw_rect(Rect2(ponto, Vector2.ONE * (2.0 if progresso < 0.35 else 1.0)), cor_anel)
+
+	# 6. Gotas e fagulhas de pixel art com contorno externo
 	for gota: Dictionary in _gotas:
 		var razao := clampf(float(gota["vida"]) / float(gota["vida_maxima"]), 0.0, 1.0)
 		var tamanho := int(gota["tamanho"])

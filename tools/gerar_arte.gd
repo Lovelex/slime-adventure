@@ -32,7 +32,6 @@ extends SceneTree
 ##
 ## Uso: godot --headless --path . -s tools/gerar_arte.gd
 
-const Paleta := preload("res://scripts/paleta.gd")
 const TILE := 16
 const CELULA_SLIME := 28
 const CENTRO_X := 14

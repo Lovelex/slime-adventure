@@ -33,12 +33,12 @@ const PORTAL_FAGULHAS := [
 const OLHO_CONTORNO := Color("241722")
 const OLHO_BRANCO := Color("fffdf5")
 
-# --- Rastro de Gosma Alquímica (magenta-violeta vibrante com gotas) ----------
-const RASTRO_CONTORNO := Color("2b0f38")
-const RASTRO_ESCURO := Color("7d1fa3")
-const RASTRO_MEIO := Color("cc38c2")
-const RASTRO_LUZ := Color("ff6be8")
-const RASTRO_BRILHO := Color("ffe3ff")
+# --- Rastro de Gosma (o mesmo rosa da slime, com gotas) ---------------------
+const RASTRO_CONTORNO := Color("4a182c")
+const RASTRO_ESCURO := Color("b33660")
+const RASTRO_MEIO := Color("e85d88")
+const RASTRO_LUZ := Color("ff94b4")
+const RASTRO_BRILHO := Color("ffd6e2")
 
 # --- Laboratório Alquimista (fundo em paralaxe noturno) ----------------------
 const LABORATORIO_CEU_TOPO := Color("3b266e")

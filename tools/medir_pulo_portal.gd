@@ -70,7 +70,6 @@ func _rodar() -> void:
 	root.add_child(fase)
 	await _frames(8)
 	slime = fase.slime
-	var tile := 16.0
 	print("ritmo %.2f, pulo %.0f, saída do portal %.0f px/s, coyote pós-portal %.2f s, física %d Hz"
 		% [slime.ritmo, slime.pulo, slime.velocidade_saida_portal, slime.coyote_portal, Engine.physics_ticks_per_second])
 	var quadro_em_segundos := slime.ritmo / float(Engine.physics_ticks_per_second)

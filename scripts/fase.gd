@@ -251,7 +251,7 @@ func _fim_da_run(motivo: String) -> void:
 		chave.voltar()
 	if efeitos:
 		efeitos.definir_preview_portal({})
-		efeitos.explodir_fim(slime.global_position)
+		_estourar_slime(motivo, slime.global_position)
 	camera.tremor = 0.22 if motivo == "massa" else 0.12
 	var jogo := get_node_or_null("/root/Jogo")
 	if jogo:
@@ -286,6 +286,23 @@ func _fim_da_run(motivo: String) -> void:
 			return
 	_nova_slime()
 	_trocando = false
+
+
+## Efeito de morte: gotas + anel de pixels. Na queda o espirro sai da borda de baixo da tela (para
+## cima, onde dá para ver); nas outras, espera a slime achatar (Slime.DURACAO_ESTOURO).
+func _estourar_slime(motivo: String, posicao: Vector2) -> void:
+	SomJogo.tocar(self, "morte", 0.05)
+	if motivo == "queda":
+		var limites := limites_da_camera(camera.enquadramento_atual)
+		var borda := Vector2(clampf(posicao.x, limites.position.x + 8.0, limites.end.x - 8.0), limites.end.y - 2.0)
+		efeitos.espirrar_gosma(borda, Vector2.UP, 8, 120.0)
+		return
+	if motivo != "massa":
+		await get_tree().create_timer(Slime.DURACAO_ESTOURO, false).timeout
+		if not is_inside_tree():
+			return
+	efeitos.explodir_fim(posicao)
+	efeitos.anel_estouro(posicao + Vector2(0, -3))
 
 
 func _animar_retorno(de: Vector2) -> void:

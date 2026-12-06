@@ -13,20 +13,15 @@ func _init() -> void:
 	collision_layer = 0
 	collision_mask = 4
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var forma := CollisionShape2D.new()
-	var retangulo := RectangleShape2D.new()
-	retangulo.size = Vector2(14, 28)
-	forma.shape = retangulo
-	forma.position = Vector2(2, -14)
-	add_child(forma)
 
 
 func _ready() -> void:
+	# A área de chegada (nó Chegada da cena) vem do tamanho da grade do Ralo; a bandeira é mais estreita
+	var forma := $Chegada as CollisionShape2D
+	if not visual_ralo:
+		(forma.shape as RectangleShape2D).size = Vector2(14, 28)
+		forma.position = Vector2(2, -14)
 	if visual_ralo:
-		# Chegada do tamanho da grade (a bandeira é mais estreita)
-		var forma := get_child(0) as CollisionShape2D
-		(forma.shape as RectangleShape2D).size = Vector2(22, 20)
-		forma.position = Vector2(0, -10)
 		var ralo: Area2D = load("res://scripts/ralo.gd").new()
 		ralo.monitoring = false  # só visual: quem detecta a chegada continua sendo a Bandeira
 		ralo.monitorable = false

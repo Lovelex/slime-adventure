@@ -173,7 +173,7 @@ and false-wall reveal. It is also the **facade** other nodes query: `buscar_port
 `user://config.cfg` (`ConfigFile`). Sections: `[jogo]` (language, volume, fullscreen,
 `versao_medalhas` for the medal-format migration), `[controles_teclado]`,
 `[controles_controle]` (remapped bindings), `[medalhas]` (best medal per level), `[tempos]` (best run time with and without the Golden Pixel),
-`[pixels_perdidos]`, `[conquistas]`, `[extras]` (Royal Slime on/off, thank-you screen pending), `[debug]`. Per-level keys use the level's file path,
+`[pixels_perdidos]`, `[conquistas]`, `[extras]` (Golden Slime on/off, thank-you screen pending), `[debug]`. Per-level keys use the level's file path,
 so **renaming a level file loses its saved progress**.
 
 ---
@@ -182,7 +182,7 @@ so **renaming a level file loses its saved progress**.
 
 Short version (full walkthrough in [`docs/GUIA.md`](docs/GUIA.md)):
 
-1. Duplicate a scene in `fases/` and give it the next number prefix (`06_my_level.tscn`).
+1. Duplicate a scene in `fases/` and give it the next number prefix (`05_my_level.tscn`).
    Order in the game = file-name order; the displayed number comes from that position.
 2. Paint `Terreno` with the single tile, place `Inicio` and `Bandeira`.
 3. Optional: paint `BlocosChave` and drop a `cenas/chave.tscn`; paint `ParedeFalsa` over a
