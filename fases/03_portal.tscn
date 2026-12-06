@@ -13,7 +13,7 @@
 
 [node name="Fase" type="Node2D" unique_id=1108679974]
 script = ExtResource("1_5qii2")
-nome_fase = "PORTAL DE GOSMA"
+nome_fase = "ATRAVÉS DA PEDRA"
 tempo_ouro = 4.0
 tempo_prata = 8.0
 bonus_pixel = 2.4
@@ -41,7 +41,7 @@ position = Vector2(200, 240)
 
 [node name="Bandeira" parent="." unique_id=713555402 instance=ExtResource("4_8ilf4")]
 texture_filter = 1
-position = Vector2(784, 272)
+position = Vector2(792, 272)
 collision_layer = 0
 collision_mask = 4
 
@@ -60,11 +60,11 @@ collision_layer = 0
 collision_mask = 4
 
 [node name="PlacaCorrer" type="Sprite2D" parent="." unique_id=1355776975]
-position = Vector2(223.54597, 216.375)
-scale = Vector2(0.095401175, 0.095401175)
+position = Vector2(223.54597, 216)
+scale = Vector2(0.11940296, 0.11940296)
 texture = ExtResource("9_2shdy")
 
 [node name="PlacaPuloPortal" type="Sprite2D" parent="." unique_id=657934490]
-position = Vector2(295, 215.99997)
-scale = Vector2(0.093565896, 0.093565896)
+position = Vector2(295, 216)
+scale = Vector2(0.11940296, 0.11940296)
 texture = ExtResource("10_sgru1")

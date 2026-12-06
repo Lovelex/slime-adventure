@@ -149,6 +149,24 @@ func estouro_portal(posicao: Vector2, direcao: Vector2, quantidade := 10) -> voi
 		})
 
 
+## Fagulhas douradas em 360° ao pegar a chave ou estourar a fechadura de um bloco
+func estouro_chave(posicao: Vector2, quantidade := 14) -> void:
+	var cores_ouro: Array[Color] = [Paleta.PORTAL_NUCLEO, Paleta.OURO_LUZ, Paleta.OURO_ESCURO]
+	for indice in quantidade:
+		var angulo := (TAU * float(indice) / float(maxi(quantidade, 1))) + randf_range(-0.24, 0.24)
+		var velocidade_inicial := randf_range(42.0, 125.0)
+		_gotas.append({
+			"posicao": posicao + Vector2(randf_range(-3.0, 3.0), randf_range(-3.0, 3.0)),
+			"velocidade": Vector2.from_angle(angulo) * velocidade_inicial + Vector2(0.0, -14.0),
+			"vida": randf_range(0.18, 0.34),
+			"vida_maxima": 0.34,
+			"tamanho": 2 if indice % 2 == 0 else 1,
+			"cor": cores_ouro[indice % cores_ouro.size()],
+			"contorno": Paleta.MEDALHA_CONTORNO,
+			"gravidade": 65.0,
+		})
+
+
 func adicionar_portal(entrada: Vector2, saida: Vector2, direcao: Vector2, duracao_travessia: float) -> void:
 	_portais.append({
 		"entrada": entrada,

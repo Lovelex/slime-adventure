@@ -56,6 +56,7 @@ const ZONAS_MORTAS := {
 var fases: PackedStringArray = []
 var arquivo_config := "user://config.cfg"  ## os testes trocam por outro arquivo para não mexer no save do jogador
 var som_interface: SomInterface
+var som_jogo: SomJogo  ## efeitos da gameplay (scripts/som_jogo.gd)
 var capturando_entrada := false  ## verdadeiro enquanto o jogador aperta um botão novo na tela de Controles
 
 var _aviso_conquista: Node2D  # plaquinha de conquista (fica numa CanvasLayer acima de tudo)
@@ -104,6 +105,8 @@ func _ready() -> void:
 
 	som_interface = SomInterface.new()
 	add_child(som_interface)
+	som_jogo = SomJogo.new()
+	add_child(som_jogo)
 
 	# Aviso de conquista vive aqui no autoload: aparece por cima de qualquer cena e sobrevive à troca
 	var camada_avisos := CanvasLayer.new()

@@ -105,7 +105,9 @@ var _chao_rastro := false  # chão sob a slime já tinha gosma quando ela chegou
 var _parede_rastro := false  # idem para a parede do wall jump
 var _tempo_chegou_chao := -1.0
 var _tempo_chegou_parede := -1.0
-var feliz := false
+var chegou := false  ## chegou à bandeira: para o relógio e fica feliz (ou triste, se a medalha não passa de fase)
+var triste := false
+var _tempo_triste := 0.0  # relógio da lágrima
 var comecou := false  ## vira true no primeiro comando do jogador nesta run (liga os cronômetros)
 var motivo_fim := ""
 var deslizando_parede := 0  # -1 esquerda, 1 direita, 0 não
@@ -260,6 +262,9 @@ func _process(delta: float) -> void:
 	var mira := direcao_mira() if (estado != Estado.MORTO and (fase == null or not fase.em_apresentacao())) else Vector2.ZERO
 	if mira != Vector2.ZERO:
 		alvo_olho = Vector2(signf(mira.x) * 3.0 if absf(mira.x) > 0.1 else olhar, signf(mira.y) * 2.0 if absf(mira.y) > 0.1 else 0.0)
+	if chegou and triste:
+		alvo_olho = Vector2(0.0, 1.0)  # cabisbaixa: olhos descem e param de seguir a mira
+		_tempo_triste += delta
 	_deslocamento_olhos = _deslocamento_olhos.move_toward(alvo_olho, delta * 30.0)
 	_tempo_piscar -= delta
 	if _tempo_piscar < -0.11:
@@ -477,6 +482,7 @@ func _pular(entrada_x: float) -> void:
 	velocity.x += entrada_x * pulo_impulso_horizontal
 	if not _chao_rastro:
 		gastar(custo_pulo)
+	SomJogo.tocar(self, "pulo", 0.06)
 	if fase.efeitos:
 		fase.efeitos.espirrar_gosma(global_position + Vector2(0, 6), Vector2(-entrada_x * 0.4, -1.0), 3, 55.0)
 
@@ -497,6 +503,7 @@ func _pulo_portal(entrada_x: float) -> void:
 		velocity.x = direcao_horizontal * maxf(absf(velocity.x), portal_pulo_horizontal)
 		olhar = direcao_horizontal
 	# Saída de portal sempre tem gosma: pulo grátis
+	SomJogo.tocar(self, "pulo", 0.06)
 	if fase.efeitos:
 		fase.efeitos.estouro_portal(global_position + Vector2(0, 5), Vector2(0, 1), 7)
 
@@ -514,6 +521,7 @@ func _pulo_parede(direcao: float) -> void:
 	olhar = direcao
 	if not _pintar_parede_do_pulo(-int(direcao)):
 		gastar(custo_pulo)
+	SomJogo.tocar(self, "pulo", 0.06)
 	if fase.efeitos:
 		fase.efeitos.espirrar_gosma(global_position + Vector2(-direcao * 5.0, 2.0), Vector2(direcao, -0.6), 4, 65.0)
 
@@ -606,6 +614,7 @@ func _entrar_portal(info: Dictionary) -> void:
 	_tempo_fantasma = 0.0
 	velocity = _direcao_portal * velocidade_portal
 	fase.registrar_portal_usado(info, _portal_duracao)
+	SomJogo.tocar(self, "atravessar", 0.04)
 
 
 func _portal(delta: float) -> void:
@@ -753,6 +762,8 @@ func _estagio_atual() -> int:
 
 
 func _pose_corpo() -> int:
+	if chegou and triste and is_on_floor():
+		return Pose.POUSO  # murcha, achatada no chão
 	if estado == Estado.PORTAL:
 		return Pose.PORTAL_ESFERA
 	if deslizando_parede != 0:
@@ -918,9 +929,9 @@ func _draw() -> void:
 		Pose.VELOZ_H:
 			deslocamento_x_olhos = (1.0 if not espelhar_corpo else -1.0) * 2.0
 
-	var pose_olho := 0  # 0 normal, 1 piscando, 2 arregalado, 3 panico, 4 feliz
-	if feliz:
-		pose_olho = 4
+	var pose_olho := 0  # 0 normal, 1 piscando, 2 arregalado, 3 panico, 4 feliz, 5 triste
+	if chegou:
+		pose_olho = 5 if triste else 4
 	elif _tempo_piscar < 0.0:
 		pose_olho = 1
 	elif estagio <= 1:
@@ -936,7 +947,19 @@ func _draw() -> void:
 		deslocamento_x_olhos = _deslocamento_olhos.x
 		deslocamento_y_olhos += _deslocamento_olhos.y
 	# Arredonda só o deslocamento: `ajuste_subpixel` já alinha a slime à grade (arredondar junto fazia o olho tremer)
-	_desenhar_olhos(pose_olho, ajuste_subpixel + Vector2(deslocamento_x_olhos, deslocamento_y_olhos).round(), olhos_espelhados)
+	var centro_olhos := ajuste_subpixel + Vector2(deslocamento_x_olhos, deslocamento_y_olhos).round()
+	_desenhar_olhos(pose_olho, centro_olhos, olhos_espelhados)
+	if chegou and triste:
+		_desenhar_lagrima(centro_olhos)
+
+
+## Lágrima de 1x2 px escorrendo do canto de fora do olho esquerdo da tela, em loop, apagando no fim
+func _desenhar_lagrima(centro_olhos: Vector2) -> void:
+	const DURACAO_LAGRIMA := 0.9
+	const QUEDA_LAGRIMA := 6.0
+	var progresso := fmod(_tempo_triste, DURACAO_LAGRIMA) / DURACAO_LAGRIMA
+	var ponto := centro_olhos + Vector2(-4.0, 2.0 + floorf(progresso * QUEDA_LAGRIMA))
+	draw_rect(Rect2(ponto, Vector2(1.0, 2.0)), Color(Paleta.CEU_MEIO, 1.0 - progresso * progresso))
 
 
 func _preparar_pupilas() -> void:

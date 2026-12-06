@@ -367,7 +367,7 @@ func _desenhar() -> void:
 		_desenhar_resultado()
 	elif fase and fase.em_apresentacao() and not pausado:
 		EstiloInterface.desenhar_rodape(_tela, [
-			[EstiloInterface.rotulo_dica(_tela, "confirmar"), tr("PULAR")],
+			[EstiloInterface.rotulo_dica(_tela, "pulo"), tr("PULAR")],
 		])
 	if pausado:
 		_desenhar_pausa()

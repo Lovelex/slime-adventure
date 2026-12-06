@@ -12,7 +12,7 @@
 
 [node name="Fase" type="Node2D" unique_id=1891040908]
 script = ExtResource("1_nf5v1")
-nome_fase = "ESCADA DE GOSMA"
+nome_fase = "PRATELEIRAS DO MESTRE"
 tempo_ouro = 3.0
 tempo_prata = 6.0
 bonus_pixel = 0.0
@@ -24,7 +24,7 @@ tile_set = ExtResource("2_vq8l0")
 script = ExtResource("3_for4p")
 
 [node name="BlocosChave" type="TileMapLayer" parent="." unique_id=1480152541]
-tile_map_data = PackedByteArray("AAAnAAkAAAAAAAAAAAAnAAgAAAAAAAAAAAAnAAcAAAAAAAAAAAAnAAYAAAAAAAAAAAAoAAYAAAAAAAAAAAApAAYAAAAAAAAAAAA=")
+tile_map_data = PackedByteArray("AAAmAAkAAAAAAAAAAAAmAAgAAAAAAAAAAAAmAAcAAAAAAAAAAAAmAAYAAAAAAAAAAAAmAAUAAAAAAAAAAAAnAAUAAAAAAAAAAAAoAAUAAAAAAAAAAAApAAUAAAAAAAAAAAA=")
 tile_set = ExtResource("blocos_chave_tileset")
 
 [node name="ParedeFalsa" type="TileMapLayer" parent="." unique_id=350672909]
@@ -49,8 +49,8 @@ collision_mask = 4
 position = Vector2(656, 160)
 
 [node name="PlacaPortal" type="Sprite2D" parent="." unique_id=941813297]
-position = Vector2(97.39514, 136.3125)
-scale = Vector2(0.10733996, 0.10733996)
+position = Vector2(97.39514, 136)
+scale = Vector2(0.11940296, 0.11940296)
 texture = ExtResource("8_toq0l")
 
 [node name="PixelPerdido" parent="." unique_id=247011781 instance=ExtResource("9_i38mb")]

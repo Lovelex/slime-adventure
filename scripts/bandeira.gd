@@ -3,6 +3,9 @@ extends Area2D
 ## ainda consegue (ouro -> prata -> bronze) conforme o tempo da run passa (volta a ouro a cada run).
 ## A origem (0, 0) é o pé do mastro: basta encostar no chão da célula no editor.
 
+## No jogo, troca o desenho da bandeira pelo Ralo (scripts/ralo.gd), o fim de fase padrão; a chegada é a mesma
+@export var visual_ralo := true
+
 var _tempo := 0.0
 
 
@@ -18,12 +21,26 @@ func _init() -> void:
 	add_child(forma)
 
 
+func _ready() -> void:
+	if visual_ralo:
+		# Chegada do tamanho da grade (a bandeira é mais estreita)
+		var forma := get_child(0) as CollisionShape2D
+		(forma.shape as RectangleShape2D).size = Vector2(22, 20)
+		forma.position = Vector2(0, -10)
+		var ralo: Area2D = load("res://scripts/ralo.gd").new()
+		ralo.monitoring = false  # só visual: quem detecta a chegada continua sendo a Bandeira
+		ralo.monitorable = false
+		add_child(ralo)
+
+
 func _process(delta: float) -> void:
 	_tempo += delta
 	queue_redraw()
 
 
 func _draw() -> void:
+	if visual_ralo:
+		return
 	# Base de pedra/madeira apoiada no chão
 	draw_rect(Rect2(-5, -3, 10, 3), Paleta.MADEIRA_CONTORNO)
 	draw_rect(Rect2(-4, -2, 8, 2), Paleta.MADEIRA_ESCURA)

@@ -12,12 +12,29 @@ signal foi_revelada
 
 const DURACAO_REVELAR := 0.35
 const COR_NO_EDITOR := Color(0.78, 0.88, 1.0, 0.9)
-const INTERVALO_BRISA_MINIMO := 0.95
-const INTERVALO_BRISA_MAXIMO := 1.85
+const INTERVALO_BRISA_MINIMO := 0.45
+const INTERVALO_BRISA_MAXIMO := 1.0
+## Luz verde de poção vazando pelas rachaduras da face falsa (pulsa devagar). Verde para não
+## confundir com a gosma (magenta) nem com a pedra (violeta).
+const COR_FRESTA := Paleta.LABORATORIO_POCAO_VERDE_LUZ
+const COR_FRESTA_BRILHO := Color("c8ffd9")
+const PULSO_FRESTA_VELOCIDADE := 2.4
+const PULSO_FRESTA_MINIMO := 0.6
+## Rachadura em zigue-zague a partir da borda: (para dentro, ao longo da face)
+const RACHADURA := [
+	Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 2), Vector2i(5, 2),
+	Vector2i(6, 3), Vector2i(7, 4), Vector2i(8, 4), Vector2i(9, 5),
+	Vector2i(5, 1), Vector2i(6, 0), Vector2i(7, -1),
+]
+## Quantos pixels da rachadura (a partir da borda) deixam a luz passar
+const RACHADURA_PIXELS_COM_LUZ := 8
 
 var revelada := false
 var _caverna: Node2D  # fundo de caverna, desenhado atrás da slime depois de revelar
 var _brisa: Node2D  # partículas sutis de poeira/folha escapando das faces de entrada
+var _frestas: Node2D  # luz pulsante nas rachaduras da face falsa
+var _pixels_fresta: Array[Vector2] = []
+var _tempo_pulso := 0.0
 var _entradas: Array[Dictionary] = []  # [{origem: Vector2, normal: Vector2, tamanho: float}]
 var _particulas: Array[Dictionary] = []
 var _tempo_proxima_particula := 0.6
@@ -44,6 +61,12 @@ func _ready() -> void:
 	_brisa.z_index = 1  # logo à frente da parede fechada (z=5 -> 6) para a poeira sair pro ar
 	add_child(_brisa, false, Node.INTERNAL_MODE_FRONT)
 	_brisa.draw.connect(_desenhar_brisa)
+
+	_frestas = Node2D.new()
+	_frestas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_frestas.z_index = 1
+	add_child(_frestas, false, Node.INTERNAL_MODE_FRONT)
+	_frestas.draw.connect(_desenhar_frestas)
 	_tempo_proxima_particula = randf_range(0.3, INTERVALO_BRISA_MINIMO)
 
 
@@ -55,6 +78,8 @@ func _process(delta: float) -> void:
 			_particulas.clear()
 			_brisa.queue_redraw()
 		return
+	_tempo_pulso += delta
+	_frestas.modulate.a = lerpf(PULSO_FRESTA_MINIMO, 1.0, 0.5 + 0.5 * sin(_tempo_pulso * PULSO_FRESTA_VELOCIDADE))
 	if not _entradas.is_empty():
 		_tempo_proxima_particula -= delta
 		if _tempo_proxima_particula <= 0.0:
@@ -88,6 +113,8 @@ func revelar() -> void:
 	transicao.tween_property(_decoracao, "modulate:a", 0.0, DURACAO_REVELAR)
 	if _brisa:
 		transicao.tween_property(_brisa, "modulate:a", 0.0, DURACAO_REVELAR * 0.6)
+	if _frestas:
+		_frestas.visible = false
 	transicao.tween_property(_caverna, "modulate:a", 1.0, DURACAO_REVELAR)
 	foi_revelada.emit()
 
@@ -97,11 +124,14 @@ func revelar() -> void:
 func _desenhar() -> void:
 	super()
 	_entradas.clear()
+	_pixels_fresta.clear()
 	if revelada:
 		return
 	var tamanho := float(tile_set.tile_size.x) if tile_set else 16.0
 	for celula in get_used_cells():
 		_desenhar_pistas_entrada(celula, tamanho)
+	if _frestas:
+		_frestas.queue_redraw()
 
 
 func _desenhar_pistas_entrada(celula: Vector2i, tamanho: float) -> void:
@@ -140,6 +170,11 @@ func _desenhar_pista_lateral(celula: Vector2i, origem: Vector2, tamanho: float, 
 	_decoracao.draw_rect(Rect2(x_borda, origem.y + y_falha_1, 1.0, 2.0), Paleta.TERRA_FUNDA)
 	_decoracao.draw_rect(Rect2(x_borda + dentro, origem.y + y_falha_1, 1.0, 2.0), Paleta.TERRA_CONTORNO)
 	_decoracao.draw_rect(Rect2(x_borda + dentro, origem.y + y_falha_2, 1.0, 2.0), Paleta.TERRA_FUNDA)
+	var y_rachadura := 4.0 + float(posmod(semente, 6))
+	var sentido := 1.0 if semente % 2 == 0 else -1.0  # zigue-zague descendo ou subindo
+	if sentido < 0.0:
+		y_rachadura += 5.0
+	_desenhar_rachadura(Vector2(x_borda, origem.y + y_rachadura), Vector2(dentro, 0.0), Vector2(0.0, sentido))
 	if not _tem_tile_proprio(celula + Vector2i.UP) and _tem_tile(celula + Vector2i.UP):
 		_decoracao.draw_rect(Rect2(x_borda + dentro, origem.y, 1.0, 1.0), Paleta.TERRA_CONTORNO)
 		_decoracao.draw_rect(Rect2(x_borda + dentro * 2.0, origem.y, 1.0, 1.0), Paleta.TERRA_FUNDA)
@@ -158,10 +193,40 @@ func _desenhar_pista_horizontal(celula: Vector2i, origem: Vector2, tamanho: floa
 	_decoracao.draw_rect(Rect2(origem.x + x_falha, y_borda, 2.0, 1.0), Paleta.CAVERNA_FUNDO)
 	_decoracao.draw_rect(Rect2(origem.x + x_falha, y_borda + dentro, 1.0, 2.0), Paleta.TERRA_CONTORNO)
 	_decoracao.draw_rect(Rect2(origem.x + x_falha + 1.0, y_borda + dentro * 2.0, 1.0, 1.0), Paleta.TERRA_FUNDA)
+	# No topo a laje de pedra ocupa os primeiros pixels: a rachadura começa logo abaixo dela
+	var profundidade_inicial := 6.0 if lado < 0 else 0.0
+	var x_rachadura := 3.0 + float(posmod(semente / 5, 5))
+	var sentido := 1.0 if semente % 2 == 0 else -1.0
+	if sentido < 0.0:
+		x_rachadura += 5.0
+	_desenhar_rachadura(Vector2(origem.x + x_rachadura, y_borda + dentro * profundidade_inicial), Vector2(0.0, dentro), Vector2(sentido, 0.0))
 	if not _tem_tile_proprio(celula + Vector2i.LEFT) and _tem_tile(celula + Vector2i.LEFT):
 		_decoracao.draw_rect(Rect2(origem.x, y_borda + dentro, 1.0, 2.0), Paleta.TERRA_CONTORNO)
 	if not _tem_tile_proprio(celula + Vector2i.RIGHT) and _tem_tile(celula + Vector2i.RIGHT):
 		_decoracao.draw_rect(Rect2(origem.x + tamanho - 1.0, y_borda + dentro, 1.0, 2.0), Paleta.TERRA_CONTORNO)
+
+
+## Rachadura em zigue-zague entrando pela face: contorno escuro + realce de pedra embaixo, e os
+## primeiros pixels guardados para a luz verde pulsante (desenhada por _desenhar_frestas)
+func _desenhar_rachadura(inicio: Vector2, para_dentro: Vector2, ao_longo: Vector2) -> void:
+	for indice in RACHADURA.size():
+		var passo: Vector2i = RACHADURA[indice]
+		var pixel := inicio + para_dentro * float(passo.x) + ao_longo * float(passo.y)
+		_decoracao.draw_rect(Rect2(pixel, Vector2.ONE), Paleta.TERRA_CONTORNO)
+		var realce := pixel + Vector2(absf(para_dentro.y), absf(para_dentro.x))  # pixel logo abaixo (lateral) ou à direita (topo/base)
+		_decoracao.draw_rect(Rect2(realce, Vector2.ONE), Paleta.TERRA_LUZ)
+		if indice < RACHADURA_PIXELS_COM_LUZ:
+			_pixels_fresta.append(pixel)
+	# Redesenha o contorno por cima dos realces que caíram sobre a própria rachadura
+	for passo: Vector2i in RACHADURA:
+		_decoracao.draw_rect(Rect2(inicio + para_dentro * float(passo.x) + ao_longo * float(passo.y), Vector2.ONE), Paleta.TERRA_CONTORNO)
+
+
+func _desenhar_frestas() -> void:
+	for indice in _pixels_fresta.size():
+		# O pixel da boca (mais perto da borda) brilha mais; o resto vai apagando para dentro
+		var cor := COR_FRESTA_BRILHO if indice % RACHADURA_PIXELS_COM_LUZ == 0 else COR_FRESTA
+		_frestas.draw_rect(Rect2(_pixels_fresta[indice], Vector2.ONE), cor)
 
 
 # --- Poeirinha sutil saindo da entrada (corrente de ar) -----------------------
@@ -174,7 +239,7 @@ func _emitir_particula_brisa() -> void:
 	var tangente := Vector2(-normal.y, normal.x)
 	var deslocamento := randf_range(-float(entrada["tamanho"]) * 0.35, float(entrada["tamanho"]) * 0.35)
 	var ponto: Vector2 = Vector2(entrada["origem"]) + tangente * deslocamento + normal * 1.0
-	var poeira_clara := randf() < 0.65
+	var poeira_clara := randf() < 0.4
 	_particulas.append({
 		"posicao": ponto,
 		"normal": normal,
@@ -182,7 +247,7 @@ func _emitir_particula_brisa() -> void:
 		"idade": 0.0,
 		"duracao": randf_range(0.85, 1.35),
 		"fase": randf() * TAU,
-		"cor": Paleta.NUVEM_LUZ if poeira_clara else Paleta.TERRA_LUZ,
+		"cor": Paleta.NUVEM_LUZ if poeira_clara else COR_FRESTA,
 	})
 
 

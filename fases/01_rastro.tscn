@@ -12,9 +12,9 @@
 [ext_resource type="PackedScene" path="res://cenas/placas/placa_chave.tscn" id="placa_chave"]
 [ext_resource type="PackedScene" path="res://cenas/placas/placa_desfazendo.tscn" id="placa_desfazendo"]
 
-[node name="Fase" type="Node2D" unique_id=105589632]
+[node name="Fase2" type="Node2D" unique_id=105589632]
 script = ExtResource("1_rykwb")
-nome_fase = "RASTRO NO MATAGAL"
+nome_fase = "TUBO DE ENSAIO"
 tempo_ouro = 3.3
 tempo_prata = 7.0
 
@@ -25,7 +25,7 @@ tile_set = ExtResource("2_i6wcy")
 script = ExtResource("3_35yui")
 
 [node name="BlocosChave" type="TileMapLayer" parent="." unique_id=341480875]
-tile_map_data = PackedByteArray("AAAgAAsAAAAAAAAAAAAgAAoAAAAAAAAAAAAgAAkAAAAAAAAAAAAgAAgAAAAAAAAAAAAgAAcAAAAAAAAAAAAgAAYAAAAAAAAAAAAgAAUAAAAAAAAAAAAgAAQAAAAAAAAAAAAgAAMAAAAAAAAAAAA=")
+tile_map_data = PackedByteArray("AAAfAAsAAAAAAAAAAAAfAAoAAAAAAAAAAAAfAAkAAAAAAAAAAAAfAAgAAAAAAAAAAAAfAAcAAAAAAAAAAAAfAAYAAAAAAAAAAAAfAAUAAAAAAAAAAAAfAAQAAAAAAAAAAAAfAAMAAAAAAAAAAAA=")
 tile_set = ExtResource("blocos_chave_tileset")
 
 [node name="ParedeFalsa" type="TileMapLayer" parent="." unique_id=1628760593]
@@ -62,7 +62,7 @@ metadata/_edit_lock_ = true
 [node name="PixelPerdido" parent="." unique_id=731448933 instance=ExtResource("5_rykwb")]
 z_index = 2
 texture_filter = 1
-position = Vector2(208, 304)
+position = Vector2(160, 296)
 collision_layer = 0
 collision_mask = 4
 
@@ -79,8 +79,8 @@ scale = Vector2(0.11940296, 0.11940296)
 
 [node name="PlacaChave" parent="." unique_id=737943778 instance=ExtResource("placa_chave")]
 position = Vector2(423.20584, 192.00002)
-scale = Vector2(0.11622281, 0.11622281)
+scale = Vector2(0.11940296, 0.11940296)
 
 [node name="PlacaPixel" parent="." unique_id=442953981 instance=ExtResource("11_mdr72")]
-position = Vector2(180.36674, 320)
-scale = Vector2(0.102345414, 0.102345414)
+position = Vector2(203.26369, 320)
+scale = Vector2(0.11225126, 0.119403)

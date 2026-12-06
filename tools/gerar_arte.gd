@@ -1,7 +1,7 @@
 extends SceneTree
 ## Gera todos os PNGs de pixel art do projeto em res://arte/:
 ##   - arte/slime.png  (9 estágios de peso/massa x 20 poses fluidas x 2 paletas: com dash / sem dash)
-##   - arte/olhos.png  (5 expressões que nunca encolhem: normal, piscando, arregalado, panico, feliz)
+##   - arte/olhos.png  (6 expressões que nunca encolhem: normal, piscando, arregalado, panico, feliz, triste)
 ##   - arte/tiles.png  (1 tile base 16x16: solido; grama e bordas vêm de terreno.gd)
 ##
 ## Poses (0..19, célula 28x28):
@@ -63,6 +63,8 @@ const OLHOS_GRADE := [
 	[".KKK...KKK.", "KWWWK.KWWWK", "KWWWK.KWWWK", "KWWKK.KWWKK", "KWWWK.KWWWK", "KWWWK.KWWWK", "KWWWK.KWWWK", ".KKK...KKK."],
 	# 4: feliz
 	[".KK...KK.", "K..K.K..K", "K..K.K..K", "........."],
+	# 5: triste (bronze: olhos fechados caídos, a ponta de dentro mais alta)
+	[".........", "..KK.KK..", "KK.....KK"],
 ]
 
 
@@ -486,7 +488,7 @@ func _pintar_pixel_seguro(imagem: Image, x: int, y: int, cor: Color) -> void:
 		imagem.set_pixel(x, y, cor)
 
 
-# --- 3. OLHOS (5 poses em células 16x10) -------------------------------------
+# --- 3. OLHOS (6 poses em células 16x10) -------------------------------------
 
 func _gerar_olhos() -> void:
 	var largura_celula := 16

@@ -456,7 +456,7 @@ func _rodar() -> void:
 	slime = fase.slime
 	var motivo_lado := [""]
 	slime.acabou.connect(func(motivo: String) -> void: motivo_lado[0] = motivo)
-	slime.global_position = Vector2(fase.limites_da_camera(fase._enquadramento_atual).end.x + 12.0, slime.global_position.y)
+	slime.global_position = Vector2(fase.limites_da_camera(fase.camera.enquadramento_atual).end.x + 12.0, slime.global_position.y)
 	await _frames(3)
 	_ok(motivo_lado[0] == "queda", "sair da tela pelo lado acaba a run como queda (motivo: %s)" % motivo_lado[0])
 	await _frames(90)
@@ -517,7 +517,7 @@ func _rodar() -> void:
 	slime = cena_zonas.slime
 	slime.global_position = Vector2(190, 300)
 	await _frames(60)
-	_ok(cena_zonas._enquadramento_atual == Rect2(160, 160, 64, 200) and cena_zonas.camera.limit_bottom > 300,
+	_ok(cena_zonas.camera.enquadramento_atual == Rect2(160, 160, 64, 200) and cena_zonas.camera.limit_bottom > 300,
 		"entrar na zona secreta leva a câmera para lá (fundo %d)" % cena_zonas.camera.limit_bottom)
 	cena_zonas.queue_free()
 	await _frames(2)
@@ -671,7 +671,7 @@ func _rodar() -> void:
 	root.add_child(fase_chave)
 	await _frames(8)
 	_ok(fase_chave.trancada(Vector2i(7, 4)) and fase_chave.trancada(Vector2i(7, 5)), "blocos trancados ocupam suas células")
-	_ok(not fase_chave._caixa_livre(Vector2(120, 72)), "saída de portal não pode cair dentro de bloco trancado")
+	_ok(not fase_chave.portal_gosma.caixa_livre(Vector2(120, 72)), "saída de portal não pode cair dentro de bloco trancado")
 	slime = fase_chave.slime
 	slime.global_position = Vector2(120, 40)  # encosta na chave
 	slime.set_physics_process(false)
@@ -1021,10 +1021,10 @@ func _rodar() -> void:
 	_ok(absf(slime_olhar.global_position.x - posicao_slime_antes.x) < 1.0 and not slime_olhar.comecou, "olhando, a slime não anda e o cronômetro não começa (andou %.1f px, começou: %s)" % [slime_olhar.global_position.x - posicao_slime_antes.x, slime_olhar.comecou])
 	_soltar()
 	await _frames(90)
-	_ok(fase_olhar._deslocamento_olhar == Vector2.ZERO, "soltou: a câmera volta para a slime")
+	_ok(fase_olhar.camera.deslocamento_olhar == Vector2.ZERO, "soltou: a câmera volta para a slime")
 	Input.action_press("camera_cima", 1.0)  # para cima: a câmera já está no fundo do mapa nesta fase
 	await _frames(20)
-	_ok(fase_olhar._deslocamento_olhar.y < -10.0, "analógico direito move a câmera sem segurar nada (%.0f px)" % fase_olhar._deslocamento_olhar.y)
+	_ok(fase_olhar.camera.deslocamento_olhar.y < -10.0, "analógico direito move a câmera sem segurar nada (%.0f px)" % fase_olhar.camera.deslocamento_olhar.y)
 	Input.action_release("camera_cima")
 	fase_olhar.queue_free()
 	await _frames(2)
@@ -1173,17 +1173,17 @@ func _rodar() -> void:
 	_ok(fase_abertura.em_apresentacao(), "ao entrar na fase, a apresentação da câmera começa ativa")
 	var posicao_inicial_camera := fase_abertura.camera.global_position
 	# Avança até o foco na bandeira (pausa inicial + ida + metade do foco)
-	fase_abertura._atualizar_apresentacao(Fase.APRESENTACAO_PAUSA_INICIAL + Fase.APRESENTACAO_IDA + Fase.APRESENTACAO_FOCO_BANDEIRA * 0.5)
+	fase_abertura.camera._atualizar_apresentacao(CameraFase.APRESENTACAO_PAUSA_INICIAL + CameraFase.APRESENTACAO_IDA + CameraFase.APRESENTACAO_FOCO_BANDEIRA * 0.5)
 	_ok(fase_abertura.camera.global_position.distance_to(posicao_inicial_camera) > 40.0
-		and fase_abertura.camera.zoom.x > Fase.ZOOM_NORMAL + 0.05,
+		and fase_abertura.camera.zoom.x > CameraFase.ZOOM_NORMAL + 0.05,
 		"apresentação leva a câmera até a bandeira com zoom gentil (zoom=%.2f)" % fase_abertura.camera.zoom.x)
 	_ok(not fase_abertura.slime.comecou and is_equal_approx(fase_abertura.tempo_run, 0.0),
 		"durante a apresentação, o cronômetro fica zerado e a slime aguarda")
 	# Avança o restante até terminar a volta
-	fase_abertura._atualizar_apresentacao(Fase.APRESENTACAO_FOCO_BANDEIRA + Fase.APRESENTACAO_VOLTA)
+	fase_abertura.camera._atualizar_apresentacao(CameraFase.APRESENTACAO_FOCO_BANDEIRA + CameraFase.APRESENTACAO_VOLTA)
 	await _frames(2)
 	_ok(not fase_abertura.em_apresentacao()
-		and is_equal_approx(fase_abertura.camera.zoom.x, Fase.ZOOM_NORMAL)
+		and is_equal_approx(fase_abertura.camera.zoom.x, CameraFase.ZOOM_NORMAL)
 		and fase_abertura.camera.get_screen_center_position().distance_to(posicao_inicial_camera) < 4.0,
 		"ao terminar, devolve o controle na slime com o zoom normal")
 	fase_abertura.reiniciar_fase()
@@ -1195,9 +1195,11 @@ func _rodar() -> void:
 	var fase_pular: Fase = _instanciar_sem_extras("res://fases/01_rastro.tscn")
 	root.add_child(fase_pular)
 	await _frames(3)
-	fase_pular._tempo_apresentacao = Fase.APRESENTACAO_CARENCIA_PULO + 0.1
+	fase_pular.camera.tempo_apresentacao = CameraFase.APRESENTACAO_CARENCIA_PULO + 0.1
+	await _toque_menu("direita")
+	_ok(fase_pular.em_apresentacao(), "mexer (direita) não pula a apresentação")
 	await _toque_menu("pulo")
-	_ok(not fase_pular.em_apresentacao(), "apertar um comando pula a apresentação imediatamente")
+	_ok(not fase_pular.em_apresentacao(), "o botão de Pulo pula a apresentação imediatamente")
 	fase_pular.queue_free()
 	await _frames(2)
 	Fase.apresentar_ao_entrar = false

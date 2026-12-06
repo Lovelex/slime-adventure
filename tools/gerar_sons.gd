@@ -1,0 +1,275 @@
+extends SceneTree
+## Gera os efeitos sonoros do jogo em res://arte/sons/*.wav (PCM 16 bits mono, 44,1 kHz),
+## sintetizados do zero no estilo sfxr: vozes de onda com deslize de tom, envelope e vibrato,
+## e ruído filtrado (filtro de variáveis de estado) para sopros e estalos.
+## Quem toca é scripts/som_jogo.gd; os nomes dos arquivos são os nomes dos sons.
+##
+## Uso: godot --headless --path . -s tools/gerar_sons.gd
+## Depois: godot --headless --path . --import  (para o Godot importar os .wav novos)
+
+const TAXA_AMOSTRAGEM := 44100
+const PASTA := "res://arte/sons/"
+
+const DO_4 := 261.63
+const MI_4 := 329.63
+const FA_4 := 349.23
+const FA_SUSTENIDO_4 := 369.99
+const SOL_4 := 392.00
+const DO_5 := 523.25
+const RE_5 := 587.33
+const MI_5 := 659.25
+const SOL_5 := 783.99
+const LA_5 := 880.00
+const SI_5 := 987.77
+const DO_6 := 1046.50
+const RE_6 := 1174.66
+const MI_6 := 1318.51
+const SOL_6 := 1567.98
+const DO_7 := 2093.00
+const MI_7 := 2637.02
+const SOL_7 := 3135.96
+
+var _amostras := PackedFloat32Array()
+var _gerador_aleatorio := RandomNumberGenerator.new()
+
+
+func _init() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(PASTA))
+	_gerador_aleatorio.seed = 2026
+	_gerar("pulo", 0.16, _pulo, 0.55)
+	_gerar("atravessar", 0.42, _atravessar, 0.6)
+	_gerar("chave", 0.42, _chave, 0.55)
+	_gerar("pixel_pego", 0.6, _pixel_pego, 0.55)
+	_gerar("pixel_fugindo", 1.75, _pixel_fugindo, 0.6)
+	_gerar("cadeado", 0.62, _cadeado, 0.7)
+	_gerar("fim_bronze", 1.9, _fim_bronze, 0.6)
+	_gerar("fim_prata", 1.1, _fim_prata, 0.6)
+	_gerar("fim_ouro", 1.6, _fim_ouro, 0.65)
+	_gerar("fim_pixel_perfeito", 2.4, _fim_pixel_perfeito, 0.65)
+	quit()
+
+
+func _gerar(nome: String, duracao: float, compor: Callable, pico: float) -> void:
+	_amostras = PackedFloat32Array()
+	_amostras.resize(int(duracao * TAXA_AMOSTRAGEM))
+	compor.call()
+	# Normaliza para o pico pedido (sons do jogo equilibrados entre si) com saturação suave
+	var maior := 0.0001
+	for amostra in _amostras:
+		maior = maxf(maior, absf(amostra))
+	var dados := PackedByteArray()
+	dados.resize(_amostras.size() * 2)
+	var total := _amostras.size()
+	for indice in total:
+		var amostra := tanh(_amostras[indice] / maior * 1.2) / tanh(1.2) * pico
+		# Últimos 5 ms descem a zero: sem estalo no fim
+		amostra *= minf(1.0, float(total - indice) / (0.005 * TAXA_AMOSTRAGEM))
+		dados.encode_s16(indice * 2, int(roundf(clampf(amostra, -1.0, 1.0) * 32767.0)))
+	var onda := AudioStreamWAV.new()
+	onda.format = AudioStreamWAV.FORMAT_16_BITS
+	onda.mix_rate = TAXA_AMOSTRAGEM
+	onda.stereo = false
+	onda.data = dados
+	var caminho := PASTA + nome + ".wav"
+	var erro := onda.save_to_wav(caminho)
+	print("%s %s (%.2f s)" % ["gerado" if erro == OK else "ERRO ao gravar", caminho, duracao])
+
+
+# --- Sons -----------------------------------------------------------------------
+
+## Pulo: "blup" de gosma subindo, com um respingo curto no começo
+func _pulo() -> void:
+	_voz(0.0, 0.13, 210.0, 560.0, "seno", 1.0, 0.004, 1.6)
+	_voz(0.0, 0.10, 420.0, 1100.0, "triangulo", 0.25, 0.004, 2.0)
+	_ruido(0.0, 0.05, 2400.0, 900.0, 0.35, 2.5)
+
+
+## Atravessar o Portal de Gosma: sopro que sobe (ruído varrendo o filtro) + glissando borbulhante
+func _atravessar() -> void:
+	_ruido(0.0, 0.40, 350.0, 4200.0, 0.9, 0.9, 0.06)
+	_voz(0.0, 0.36, 180.0, 900.0, "triangulo", 0.55, 0.03, 1.2, 0.12, 22.0)
+	_voz(0.02, 0.30, 360.0, 1800.0, "seno", 0.25, 0.03, 1.4, 0.08, 31.0)
+	_voz(0.30, 0.10, 700.0, 300.0, "seno", 0.35, 0.003, 2.0)  # "plop" da saída
+
+
+## Chave pega: duas notas brilhantes de moedinha + cintilado
+func _chave() -> void:
+	_voz(0.0, 0.08, SI_5, SI_5, "pulso", 0.5, 0.002, 0.6)
+	_voz(0.07, 0.32, MI_6, MI_6, "pulso", 0.5, 0.002, 1.6)
+	_voz(0.07, 0.32, MI_6 * 2.0, MI_6 * 2.0, "seno", 0.15, 0.002, 2.2)
+	_voz(0.16, 0.20, SOL_7, SOL_7, "seno", 0.12, 0.002, 2.5)
+
+
+## Pixel Dourado encostado: arpejo de sininhos subindo rápido
+func _pixel_pego() -> void:
+	var notas := [DO_6, MI_6, SOL_6, DO_7, MI_7]
+	for indice in notas.size():
+		var inicio := indice * 0.045
+		_sino(inicio, 0.45 - inicio, notas[indice], 0.6)
+	_voz(0.0, 0.12, 300.0, 900.0, "triangulo", 0.25, 0.003, 1.5)
+
+
+## Pixel Dourado fugindo: tremor (trinado nervoso) e depois "uiii" subindo em ziguezague até sumir.
+## Tocado na posição dele (estéreo): dá para ouvir de que lado da tela ele foi embora.
+func _pixel_fugindo() -> void:
+	# 0,40 s de tremor, como na animação (PixelPerdido.TREMOR_EMBORA)
+	var passo := 0.04
+	var tempo := 0.0
+	var alto := false
+	while tempo < 0.40:
+		_voz(tempo, passo, SOL_6 if alto else MI_6, SOL_6 if alto else MI_6, "pulso", 0.35, 0.002, 0.4)
+		alto = not alto
+		tempo += passo
+	# Sobe acelerando com vibrato no ritmo do ziguezague (sin(subida * 14))
+	_voz(0.40, 1.30, 700.0, 3200.0, "triangulo", 0.75, 0.02, 1.1, 0.10, 14.0 / TAU * 2.0)
+	_voz(0.40, 1.30, 1400.0, 6400.0, "seno", 0.18, 0.02, 1.3, 0.10, 14.0 / TAU * 2.0)
+	# Faíscas que ficam para trás
+	for indice in 9:
+		var inicio := 0.45 + indice * 0.12
+		_sino(inicio, 0.12, _gerador_aleatorio.randf_range(2500.0, 4200.0), 0.18 * (1.0 - indice / 10.0))
+
+
+## Cadeado destrancando: "tric-TRAC" metálico, baque da lingueta e um brilhinho de abertura
+func _cadeado() -> void:
+	_estalo_metal(0.0, 0.55)
+	_estalo_metal(0.11, 1.0)
+	_voz(0.11, 0.12, 180.0, 90.0, "seno", 0.7, 0.002, 2.0)  # baque
+	_ruido(0.11, 0.05, 900.0, 400.0, 0.4, 2.0)
+	_sino(0.24, 0.36, SOL_6, 0.35)
+	_sino(0.30, 0.32, DO_7, 0.30)
+
+
+## Bronze: "uá-uá-uá-uáaaa" de trombone triste (chegou, mas não passa de fase)
+func _fim_bronze() -> void:
+	var notas := [SOL_4, FA_SUSTENIDO_4, FA_4]
+	for indice in notas.size():
+		_trombone(indice * 0.32, 0.30, notas[indice], notas[indice] * 0.985, 0.0)
+	_trombone(0.96, 0.90, MI_4, MI_4 * 0.96, 0.18)
+
+
+## Prata: fanfarra curta e simpática
+func _fim_prata() -> void:
+	_nota_fanfarra(0.0, 0.10, SOL_4)
+	_nota_fanfarra(0.10, 0.10, DO_5)
+	_nota_fanfarra(0.20, 0.10, MI_5)
+	_nota_fanfarra(0.30, 0.75, RE_5, 0.7)
+	_nota_fanfarra(0.30, 0.75, SOL_5, 0.8)
+	_voz(0.30, 0.70, SOL_4 * 0.5, SOL_4 * 0.5, "triangulo", 0.55, 0.01, 1.2)
+
+
+## Ouro: fanfarra cheia, acorde maior que fica soando, com brilho por cima
+func _fim_ouro() -> void:
+	var subida := [DO_5, MI_5, SOL_5]
+	for indice in subida.size():
+		_nota_fanfarra(indice * 0.09, 0.09, subida[indice])
+	_nota_fanfarra(0.27, 0.09, SOL_5)
+	_nota_fanfarra(0.38, 1.15, DO_6, 0.9)
+	_nota_fanfarra(0.38, 1.15, SOL_5, 0.55)
+	_nota_fanfarra(0.38, 1.15, MI_5, 0.5)
+	_voz(0.38, 1.10, DO_4 * 0.5, DO_4 * 0.5, "triangulo", 0.7, 0.01, 1.0)
+	_sino(0.42, 0.6, DO_7, 0.25)
+	_sino(0.52, 0.6, SOL_7, 0.18)
+
+
+## Pixel Perfeito: a fanfarra do ouro um tom acima, emendando num arpejo de sininhos do pixel
+func _fim_pixel_perfeito() -> void:
+	var tom := RE_5 / DO_5
+	var subida := [DO_5, MI_5, SOL_5, DO_6]
+	for indice in subida.size():
+		_nota_fanfarra(indice * 0.08, 0.08, subida[indice] * tom)
+	_nota_fanfarra(0.34, 1.5, DO_6 * tom, 0.9)
+	_nota_fanfarra(0.34, 1.5, SOL_5 * tom, 0.55)
+	_nota_fanfarra(0.34, 1.5, MI_5 * tom, 0.5)
+	_voz(0.34, 1.5, RE_5 * 0.25, RE_5 * 0.25, "triangulo", 0.7, 0.01, 0.9)
+	# Arpejo de Ré maior (a tonalidade da fanfarra) subindo duas oitavas
+	var intervalos := [1.0, 1.26, 1.5, 2.0, 2.52, 3.0]
+	for indice in intervalos.size():
+		_sino(0.45 + indice * 0.07, 0.9, RE_6 * intervalos[indice], 0.28)
+	for indice in 6:
+		_sino(1.0 + indice * 0.09, 0.4, _gerador_aleatorio.randf_range(2800.0, 4600.0), 0.12)
+
+
+# --- Instrumentos ---------------------------------------------------------------
+
+## Nota de fanfarra: pulso de 8 bits com um triângulo uma oitava abaixo (corpo), quase sem queda
+func _nota_fanfarra(inicio: float, duracao: float, frequencia: float, volume := 0.75) -> void:
+	_voz(inicio, duracao, frequencia, frequencia, "pulso", volume * 0.45, 0.004, 0.5, 0.004 if duracao > 0.3 else 0.0, 6.0)
+	_voz(inicio, duracao, frequencia * 0.5, frequencia * 0.5, "triangulo", volume * 0.5, 0.004, 0.6)
+
+
+## Sininho: seno com harmônico inarmônico, ataque seco e queda longa
+func _sino(inicio: float, duracao: float, frequencia: float, volume: float) -> void:
+	_voz(inicio, duracao, frequencia, frequencia, "seno", volume, 0.001, 3.0)
+	_voz(inicio, duracao * 0.6, frequencia * 2.76, frequencia * 2.76, "seno", volume * 0.3, 0.001, 4.0)
+
+
+## Trombone de 8 bits: quadrada com vibrato e o tom caindo de leve (o "uá" vem do envelope)
+func _trombone(inicio: float, duracao: float, frequencia_inicial: float, frequencia_final: float, vibrato: float) -> void:
+	_voz(inicio, duracao, frequencia_inicial, frequencia_final, "quadrada", 0.4, 0.03, 0.7, vibrato * 0.08, 5.5)
+	_voz(inicio, duracao, frequencia_inicial * 0.5, frequencia_final * 0.5, "triangulo", 0.55, 0.03, 0.7, vibrato * 0.08, 5.5)
+
+
+## Estalo metálico: ruído agudo bem curto + parciais inarmônicas que somem rápido
+func _estalo_metal(inicio: float, volume: float) -> void:
+	_ruido(inicio, 0.03, 6000.0, 3000.0, volume, 3.0)
+	for parcial: float in [1870.0, 2950.0, 4410.0]:
+		_voz(inicio, 0.07, parcial, parcial * 0.98, "seno", volume * 0.35, 0.0005, 3.5)
+
+
+# --- Síntese --------------------------------------------------------------------
+
+## Uma voz de onda somada ao som: tom desliza (exponencial) de frequencia_inicial a frequencia_final,
+## ataque linear e queda em potência (curva_queda baixa = sustenta mais), vibrato opcional.
+## forma: "seno", "triangulo", "quadrada" ou "pulso" (25%)
+func _voz(inicio: float, duracao: float, frequencia_inicial: float, frequencia_final: float, forma: String,
+		volume: float, ataque: float, curva_queda: float, vibrato_profundidade := 0.0, vibrato_ritmo := 0.0) -> void:
+	var primeira := int(inicio * TAXA_AMOSTRAGEM)
+	var total := int(duracao * TAXA_AMOSTRAGEM)
+	var fase_onda := 0.0
+	for indice in total:
+		var destino := primeira + indice
+		if destino >= _amostras.size():
+			break
+		var tempo := float(indice) / TAXA_AMOSTRAGEM
+		var progresso := float(indice) / float(total)
+		var frequencia := frequencia_inicial * pow(frequencia_final / frequencia_inicial, progresso)
+		if vibrato_profundidade > 0.0:
+			frequencia *= 1.0 + vibrato_profundidade * sin(TAU * vibrato_ritmo * tempo)
+		fase_onda += frequencia / TAXA_AMOSTRAGEM
+		var fracao := fase_onda - floorf(fase_onda)
+		var valor := 0.0
+		match forma:
+			"seno":
+				valor = sin(TAU * fracao)
+			"triangulo":
+				valor = 4.0 * absf(fracao - 0.5) - 1.0
+			"quadrada":
+				valor = 1.0 if fracao < 0.5 else -1.0
+			"pulso":
+				valor = 1.0 if fracao < 0.25 else -1.0
+		var envelope := minf(1.0, tempo / maxf(ataque, 0.0001)) * pow(1.0 - progresso, curva_queda)
+		_amostras[destino] += valor * volume * envelope
+
+
+## Ruído branco passado num filtro passa-faixa cujo corte desliza de corte_inicial a corte_final
+func _ruido(inicio: float, duracao: float, corte_inicial: float, corte_final: float, volume: float,
+		curva_queda: float, ataque := 0.001) -> void:
+	var primeira := int(inicio * TAXA_AMOSTRAGEM)
+	var total := int(duracao * TAXA_AMOSTRAGEM)
+	var passa_baixa := 0.0
+	var passa_faixa := 0.0
+	var amortecimento := 0.9
+	for indice in total:
+		var destino := primeira + indice
+		if destino >= _amostras.size():
+			break
+		var progresso := float(indice) / float(total)
+		var corte := corte_inicial * pow(corte_final / corte_inicial, progresso)
+		var coeficiente := 2.0 * sin(PI * minf(corte, TAXA_AMOSTRAGEM * 0.2) / TAXA_AMOSTRAGEM)
+		var entrada := _gerador_aleatorio.randf_range(-1.0, 1.0)
+		passa_baixa += coeficiente * passa_faixa
+		var passa_alta := entrada - passa_baixa - amortecimento * passa_faixa
+		passa_faixa += coeficiente * passa_alta
+		var tempo := float(indice) / TAXA_AMOSTRAGEM
+		var envelope := minf(1.0, tempo / maxf(ataque, 0.0001)) * pow(1.0 - progresso, curva_queda)
+		_amostras[destino] += passa_faixa * volume * 2.0 * envelope
