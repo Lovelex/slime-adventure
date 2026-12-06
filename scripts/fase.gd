@@ -18,6 +18,7 @@ extends Node2D
 enum Medalha { PIXEL_PERFEITO, OURO, PRATA, FECHADO }
 
 const RUNS := 3
+const ESPERA_DEPOIS_DA_LAVAGEM := 0.3  ## s depois da onda: as últimas gotas caem antes da slime
 const TILE := 16
 const TELA := Vector2i(480, 270)
 const NOMES_MEDALHA := [
@@ -306,8 +307,10 @@ func _fim_da_run(motivo: String) -> void:
 	if is_instance_valid(slime):
 		slime.queue_free()
 	if not vidas_infinitas and run > RUNS:
-		# Acabaram as 3 runs: fase limpa na hora, como antes
-		_limpar()
+		# Acabaram as 3 runs: o laboratório lava o rastro em onda (com descarga) e a fase recomeça
+		await _lavar_fase(posicao_morte)
+		if not is_inside_tree() or not _trocando:
+			return
 	else:
 		if not vidas_infinitas:
 			# Ainda tem run: avisa quantas vidas extras sobram (igual à pílula do HUD, sem
@@ -456,6 +459,19 @@ func reiniciar_run() -> void:
 func reiniciar_fase() -> void:
 	get_tree().paused = false
 	_recomecar_fase()
+
+
+## Fim da 3ª run, diferente do reinício normal: aviso FASE REINICIADA, som de descarga e a gosma
+## sumindo em onda a partir de onde a slime morreu; depois limpa e as vidas enchem no HUD
+func _lavar_fase(posicao_morte: Vector2) -> void:
+	hud.mostrar_aviso("FASE REINICIADA", -1, 1.8)
+	SomJogo.tocar(self, "descarga")
+	var duracao := rastro.lavar(posicao_morte)
+	await get_tree().create_timer(duracao + ESPERA_DEPOIS_DA_LAVAGEM, false).timeout
+	if not is_inside_tree() or not _trocando:
+		return
+	_limpar()
+	hud.encher_vidas()
 
 
 func _limpar() -> void:

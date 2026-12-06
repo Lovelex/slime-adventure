@@ -22,14 +22,32 @@ const SONS := {
 	"fogos_estouro": preload("res://arte/sons/fogos_estouro.wav"),
 	"morte": preload("res://arte/sons/morte.wav"),
 	"passagem_fechando": preload("res://arte/sons/passagem_fechando.wav"),
+	"passagem_trocando": preload("res://arte/sons/passagem_trocando.wav"),
+	"descarga": preload("res://arte/sons/descarga.wav"),
 	"passagem_descoberta": preload("res://arte/sons/passagem_descoberta.wav"),
 }
+## Ajuste de cada som para a loudness por camada (máximo momentâneo EBU R128, medido nos .wav com
+## tools/medir_sons.py): destaque -16 LUFS (chegadas, chave, pixel pego, passagem descoberta,
+## descarga), médio -19 (atravessar, cadeado, passagem fechando, pixel fugindo), frequente/sutil -24
+## (pulo, morte, piscada da lâmpada) e fogos -26 (muitos de uma vez). Som novo: medir e pôr aqui
 const VOLUME_DB := {
-	"pulo": -7.0,  # o som mais repetido: fica baixinho
-	"atravessar": -4.0,
-	"fogos_subida": -10.0,
-	"fogos_estouro": -6.0,
-	"morte": -6.0,
+	"fim_pixel_perfeito": -3.4,
+	"fim_ouro": -3.1,
+	"fim_prata": -2.0,
+	"fim_fechado": -1.9,
+	"chave": -3.7,
+	"pixel_pego": -2.1,
+	"passagem_descoberta": -0.7,
+	"descarga": -3.7,
+	"atravessar": -4.4,
+	"cadeado": 2.3,
+	"passagem_fechando": -1.4,
+	"pixel_fugindo": -8.4,
+	"pulo": -3.3,
+	"morte": -3.9,
+	"passagem_trocando": -3.0,
+	"fogos_subida": -10.6,
+	"fogos_estouro": -7.9,
 }
 const POLIFONIA := 4  ## o mesmo som pode se sobrepor (pulos seguidos) até este tanto
 ## Sons posicionais: até esta distância (px) do centro da tela ainda se ouve algo; a tela tem 480 px

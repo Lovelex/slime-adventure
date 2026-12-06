@@ -705,20 +705,39 @@ func _rodar() -> void:
 		fase.tempo_run > 0.0 and fase.tempo_total > total_antes,
 		"primeiro comando da nova run religa os cronômetros"
 	)
-	# Última run: sem animação, fase limpa e os dois cronômetros zeram
+	# Última run: o rastro é lavado em onda com o aviso FASE REINICIADA (o pixel não volta voando);
+	# depois a fase recomeça limpa, os dois cronômetros zeram e as vidas enchem no HUD
 	fase.run = Fase.RUNS
 	slime = fase.slime
+	var faces_antes_da_lavagem := fase.rastro.faces.size()
 	slime.morrer("queda")
 	viu_retorno = false
-	for indice in 120:
+	var viu_lavagem_pela_metade := false
+	var viu_aviso_de_reinicio := false
+	var inicio_espera := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - inicio_espera < 4000:
 		await process_frame
 		if fase._posicao_retorno != Vector2.INF:
 			viu_retorno = true
+		var faces_agora := fase.rastro.faces.size()
+		if fase.rastro.lavando() and faces_agora > 0 and faces_agora < faces_antes_da_lavagem:
+			viu_lavagem_pela_metade = true
+		if fase.hud._aviso == "FASE REINICIADA" and fase.hud._tempo_aviso > 0.0:
+			viu_aviso_de_reinicio = true
 		if fase.slime != slime and is_instance_valid(fase.slime):
 			break
 	_ok(
-		not viu_retorno and fase.run == 1 and fase.tempo_total < 0.3,
-		"fim da 3ª run: reseta direto, cronômetro total zerado"
+		faces_antes_da_lavagem > 1 and viu_lavagem_pela_metade and viu_aviso_de_reinicio,
+		"fim da 3ª run: aviso FASE REINICIADA e o rastro some em onda, não de uma vez"
+	)
+	_ok(
+		(
+			not viu_retorno
+			and fase.run == 1
+			and fase.tempo_total < 0.3
+			and fase.hud._tempo_enchendo_vidas >= 0.0
+		),
+		"depois da lavagem: run 1, cronômetro total zerado e as vidas enchendo no HUD"
 	)
 	# Sem parede invisível: sair inteira por um lado da tela é queda
 	fase._recomecar_fase()
@@ -1510,6 +1529,30 @@ func _rodar() -> void:
 	await _toque_menu("confirmar")
 	await _frames(3)
 	_ok(not paused and fase.run == 1, "pausa > reiniciar fase volta para a run 1 com as 3 vidas")
+	# Passou do ouro: a luz do ralo segura o dourado, pisca leve uma vez (com som) e volta na cor
+	# da passagem normal
+	var ralo_troca: Node = fase.find_children("*", "Area2D", true, false).filter(
+		func(no: Node) -> bool: return no.get_script() == load("res://scripts/ralo.gd")
+	)[0]
+	fase.slime.comecou = true
+	fase.tempo_run = 0.0
+	await _frames(2)
+	var mostrava_ouro: bool = ralo_troca._medalha_mostrada == Fase.Medalha.OURO
+	fase.tempo_run = fase.tempo_ouro + 0.5
+	await _frames(2)
+	var segurou_dourado: bool = (
+		ralo_troca._medalha_mostrada == Fase.Medalha.OURO and ralo_troca._tempo_trocando >= 0.0
+	)
+	await create_timer(0.2).timeout
+	_ok(
+		(
+			mostrava_ouro
+			and segurou_dourado
+			and ralo_troca._medalha_mostrada == Fase.Medalha.PRATA
+			and ralo_troca._tempo_trocando < 0.0
+		),
+		"passou do ouro: a luz do ralo pisca uma vez e fica na cor da passagem normal"
+	)
 	# Ralo fechado: chega à bandeira, mas não passa de fase
 	slime = fase.slime
 	slime.comecou = true

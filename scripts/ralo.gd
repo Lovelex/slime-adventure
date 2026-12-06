@@ -26,6 +26,9 @@ const VELOCIDADE_RELIGAR := 1.6  ## por segundo: run nova, o ralo reacende em ~0
 ## "passagem_fechando" (tools/gerar_sons.gd)
 const PISCADAS_FECHANDO := [[0.07, 0.15], [0.17, 1.0], [0.26, 0.1], [0.34, 0.9], [0.40, 0.05]]
 const APAGANDO_FECHANDO := 0.3  ## depois do relé, o filamento esfria neste tempo
+## Trocando para a passagem normal (passou do ouro): [até quando (s), força da luz]. A luz falha
+## uma vez e volta já na cor nova; bate com o som "passagem_trocando"
+const PISCADA_TROCANDO := [[0.05, 1.0], [0.10, 0.25]]
 ## Voltas do arco-íris por segundo (carregando o Pixel Prismático)
 const VELOCIDADE_CORES_PIXEL := 0.6
 
@@ -45,6 +48,9 @@ var _luz: Node2D  # filho com blend aditivo: a luz soma no fundo escuro em vez d
 var _desligado := 0.0
 var _cintilacao := 1.0  # multiplicador da luz neste quadro (falhando enquanto fecha)
 var _tempo_fechando := -1.0  # desde que a passagem fechou; negativo = aberta
+# medalha que a luz mostra: segura a cor antiga até a piscada da troca para a passagem normal
+var _medalha_mostrada := -1
+var _tempo_trocando := -1.0  # desde que passou do ouro; negativo = sem troca em andamento
 
 
 func _init() -> void:
@@ -82,6 +88,7 @@ func _nova_particula(idade := 0.0) -> Dictionary:
 func _process(delta: float) -> void:
 	_tempo += delta
 	_atualizar_fechamento(delta)
+	_atualizar_troca(delta)
 	for indice in _particulas.size():
 		var particula := _particulas[indice]
 		particula["idade"] += delta
@@ -107,6 +114,30 @@ func _atualizar_fechamento(delta: float) -> void:
 	var estado := piscando(_tempo_fechando, true)
 	_desligado = estado.x
 	_cintilacao = estado.y
+
+
+## Passou do ouro (ou o Pixel Prismático foi embora): a luz pisca leve uma vez, com som, e volta na
+## cor da passagem normal. Run nova (volta a ouro) troca sem piscar.
+func _atualizar_troca(delta: float) -> void:
+	var medalha := _medalha()
+	var piorou_para_normal := (
+		medalha == Fase.Medalha.PRATA
+		and _medalha_mostrada >= 0
+		and _medalha_mostrada < Fase.Medalha.PRATA
+	)
+	if piorou_para_normal and _tempo_trocando < 0.0:
+		_tempo_trocando = 0.0
+		SomJogo.tocar_em(self, "passagem_trocando", self)
+	if _tempo_trocando < 0.0:
+		_medalha_mostrada = medalha
+		return
+	_tempo_trocando += delta
+	for piscada: Array in PISCADA_TROCANDO:
+		if _tempo_trocando < piscada[0]:
+			_cintilacao *= piscada[1]
+			return
+		_medalha_mostrada = medalha  # na falha a cor já virou
+	_tempo_trocando = -1.0
 
 
 ## Piscadas da lâmpada desde `tempo` (s): Vector2(desligado, cintilação). Pisca duas vezes e, com
@@ -191,7 +222,8 @@ func _medalha() -> int:
 ## Cor da luz agora: a da medalha, arco-íris quando a slime está com o Pixel Prismático, e indo
 ## para o vermelho fraco conforme o ralo desliga
 func _luz_da_medalha() -> Color:
-	return cor_luz(_medalha(), _tempo, _desligado)
+	var medalha := _medalha() if _medalha_mostrada < 0 else _medalha_mostrada
+	return cor_luz(medalha, _tempo, _desligado)
 
 
 ## Força da luz (coluna, frestas e poeira): some com o ralo desligado e falha enquanto desliga

@@ -23,6 +23,7 @@ const OPCOES_PAUSA := [
 	"CONTINUAR", "REINICIAR ÚLTIMO PONTO", "REINICIAR FASE", "OPÇÕES", "MENU INICIAL"
 ]
 const OPCAO_PAUSA_ULTIMO_PONTO := 1
+const INTERVALO_ENCHER_VIDAS := 0.18  ## s entre cada mini-slime enchendo depois da lavagem
 const ESCALA_LAMPADA := 3  ## lâmpada do ralo no lugar da medalha na placa de conclusão
 const ATRASO_DICA_REINICIAR := 0.5  ## s depois da passagem fechar, sugere reiniciar no rodapé
 
@@ -44,6 +45,7 @@ var _tempo_trava_fim := 0.0
 var _aviso := ""  # chave (PT) do texto grande no meio da tela (vidas restantes / última chance)
 var _aviso_numero := 0
 var _tempo_aviso := 0.0
+var _tempo_enchendo_vidas := -1.0  # desde que a fase foi lavada; negativo = vidas paradas
 var _apertos := {}  # ação -> apertou neste quadro (borda calculada pela própria HUD)
 var _segurando := {}
 # a lupa está mostrando o Pixel Perdido (e não o último pixel da slime)
@@ -116,6 +118,10 @@ func _process(delta: float) -> void:
 		_apertos[acao] = agora and not _segurando.get(acao, false)
 		_segurando[acao] = agora
 	_tempo_aviso = maxf(_tempo_aviso - delta, 0.0)
+	if _tempo_enchendo_vidas >= 0.0:
+		_tempo_enchendo_vidas += delta
+		if _tempo_enchendo_vidas > INTERVALO_ENCHER_VIDAS * Fase.RUNS:
+			_tempo_enchendo_vidas = -1.0
 	_tempo_resultado += delta
 	_painel_opcoes.atualizar(delta)
 	_entrada_resultado(delta)
@@ -261,6 +267,11 @@ func mostrar_aviso(chave: String, numero: int, duracao: float) -> void:
 	_tempo_aviso = duracao
 
 
+## Fase lavada (fim da 3ª run): as vidas da pílula enchem uma por vez
+func encher_vidas() -> void:
+	_tempo_enchendo_vidas = 0.0
+
+
 func esconder_resultado() -> void:
 	_resultado = {}
 
@@ -374,6 +385,8 @@ func _desenhar() -> void:
 		true
 	)
 	var vidas_extras := vidas_extras_maximas if vidas_infinitas else (Fase.RUNS - fase.run)
+	if _tempo_enchendo_vidas >= 0.0:
+		vidas_extras = mini(vidas_extras, int(_tempo_enchendo_vidas / INTERVALO_ENCHER_VIDAS))
 	for indice in vidas_extras_maximas:
 		_desenhar_mini_slime(Vector2(11 + indice * 12, 9), indice < vidas_extras)
 

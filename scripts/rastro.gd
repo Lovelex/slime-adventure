@@ -8,10 +8,15 @@ enum { CIMA, DIREITA, BAIXO, ESQUERDA }
 enum { NADA, NOVA, JA_TINHA }
 
 const VIZINHO := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+## Centro de cada lado da célula, para a onda de lavagem medir a distância (CIMA, DIREITA, ...)
+const CENTRO_DO_LADO := [Vector2(8, 0), Vector2(16, 8), Vector2(8, 16), Vector2(0, 8)]
+const VELOCIDADE_LAVAGEM := 320.0  ## px/s da onda que lava o rastro no fim da 3ª run
+const DURACAO_MAXIMA_LAVAGEM := 1.0  ## fase grande: a onda acelera para caber neste tempo
 
 var fase: Fase
 var faces := {}  # Vector3i(x, y, lado) -> tempo em que foi pintada
 var _tempo := 0.0
+var _lavagem := {}  # face -> instante (em _tempo) em que a gosma dela some na lavagem
 
 
 func _init() -> void:
@@ -21,7 +26,40 @@ func _init() -> void:
 
 func _process(delta: float) -> void:
 	_tempo += delta
+	if not _lavagem.is_empty():
+		_avancar_lavagem()
 	queue_redraw()
+
+
+## Fim da 3ª run: a gosma some numa onda que sai de `origem` (onde a slime morreu), pingando gotas.
+## Devolve quanto tempo (s) a onda leva para lavar tudo.
+func lavar(origem: Vector2) -> float:
+	_lavagem.clear()
+	var maior_distancia := 0.0
+	for face: Vector3i in faces:
+		maior_distancia = maxf(maior_distancia, _centro_da_face(face).distance_to(origem))
+	var velocidade := maxf(VELOCIDADE_LAVAGEM, maior_distancia / DURACAO_MAXIMA_LAVAGEM)
+	for face: Vector3i in faces:
+		_lavagem[face] = _tempo + _centro_da_face(face).distance_to(origem) / velocidade
+	return maior_distancia / velocidade
+
+
+func lavando() -> bool:
+	return not _lavagem.is_empty()
+
+
+func _avancar_lavagem() -> void:
+	for face: Vector3i in _lavagem.keys():
+		if _tempo < float(_lavagem[face]):
+			continue
+		_lavagem.erase(face)
+		faces.erase(face)
+		if fase and fase.efeitos:
+			fase.efeitos.espirrar_gosma(_centro_da_face(face), Vector2.DOWN, 2, 40.0)
+
+
+func _centro_da_face(face: Vector3i) -> Vector2:
+	return Vector2(face.x, face.y) * float(Fase.TILE) + CENTRO_DO_LADO[face.z]
 
 
 func pintar(celula: Vector2i, lado: int) -> int:
@@ -42,6 +80,7 @@ func tem(celula: Vector2i, lado: int) -> bool:
 
 func limpar() -> void:
 	faces.clear()
+	_lavagem.clear()
 
 
 func _draw() -> void:

@@ -15,6 +15,8 @@ const MI_4 := 329.63
 const FA_4 := 349.23
 const FA_SUSTENIDO_4 := 369.99
 const SOL_4 := 392.00
+const LA_4 := 440.00
+const SI_4 := 493.88
 const DO_5 := 523.25
 const RE_5 := 587.33
 const MI_5 := 659.25
@@ -42,7 +44,7 @@ func _init() -> void:
 	_gerar("pixel_pego", 0.6, _pixel_pego, 0.55)
 	_gerar("pixel_fugindo", 1.75, _pixel_fugindo, 0.6)
 	_gerar("cadeado", 0.62, _cadeado, 0.7)
-	_gerar("fim_fechado", 1.9, _fim_fechado, 0.6)
+	_gerar("fim_fechado", 1.3, _fim_fechado, 0.45)
 	_gerar("fim_prata", 1.1, _fim_prata, 0.6)
 	_gerar("fim_ouro", 1.6, _fim_ouro, 0.65)
 	_gerar("fim_pixel_perfeito", 2.4, _fim_pixel_perfeito, 0.65)
@@ -51,6 +53,9 @@ func _init() -> void:
 	_gerar("morte", 0.24, _morte, 0.5)
 	_gerar("passagem_fechando", 1.2, _passagem_fechando, 0.6)
 	_gerar("passagem_descoberta", 1.5, _passagem_descoberta, 0.6)
+	# sons novos entram no fim: o sorteio do ruído dos de cima continua igual
+	_gerar("passagem_trocando", 0.3, _passagem_trocando, 0.4)
+	_gerar("descarga", 1.4, _descarga, 0.55)
 	quit()
 
 
@@ -106,12 +111,13 @@ func _atravessar() -> void:
 	_voz(0.30, 0.10, 700.0, 300.0, "seno", 0.35, 0.003, 2.0)  # "plop" da saída
 
 
-## Chave pega: duas notas brilhantes de moedinha + cintilado
+## Chave pega: duas notas de moedinha + cintilado, uma oitava abaixo do agudo de moeda (o original
+## soava fino demais)
 func _chave() -> void:
-	_voz(0.0, 0.08, SI_5, SI_5, "pulso", 0.5, 0.002, 0.6)
-	_voz(0.07, 0.32, MI_6, MI_6, "pulso", 0.5, 0.002, 1.6)
-	_voz(0.07, 0.32, MI_6 * 2.0, MI_6 * 2.0, "seno", 0.15, 0.002, 2.2)
-	_voz(0.16, 0.20, SOL_7, SOL_7, "seno", 0.12, 0.002, 2.5)
+	_voz(0.0, 0.08, SI_4, SI_4, "pulso", 0.5, 0.002, 0.6)
+	_voz(0.07, 0.32, MI_5, MI_5, "pulso", 0.5, 0.002, 1.6)
+	_voz(0.07, 0.32, MI_6, MI_6, "seno", 0.15, 0.002, 2.2)
+	_voz(0.16, 0.20, SOL_6, SOL_6, "seno", 0.12, 0.002, 2.5)
 
 
 ## Pixel Prismático encostado: arpejo de sininhos subindo rápido
@@ -183,12 +189,21 @@ func _fogos_estouro() -> void:
 		_ruido(inicio, 0.025, 5000.0, 3500.0, 0.35 * (1.0 - inicio * 0.6), 3.0)
 
 
-## Ralo fechado: "uá-uá-uá-uáaaa" de trombone triste (chegou, mas não passa de fase)
+## Passagem fechada (chegou tarde, não passa de fase): "ah, não deu" gentil, sem deboche. Três
+## notas descendo em lá menor com timbre de sino suave (seno + triângulo uma oitava abaixo, sem onda
+## quadrada) e a última soando mais com um vibrato leve
 func _fim_fechado() -> void:
-	var notas := [SOL_4, FA_SUSTENIDO_4, FA_4]
+	var notas := [MI_5, DO_5]
 	for indice in notas.size():
-		_trombone(indice * 0.32, 0.30, notas[indice], notas[indice] * 0.985, 0.0)
-	_trombone(0.96, 0.90, MI_4, MI_4 * 0.96, 0.18)
+		_nota_suave(indice * 0.22, 0.40, notas[indice], 0.0)
+	_nota_suave(0.44, 0.85, LA_4, 0.012)
+
+
+## Nota de sino suave: ataque macio, queda longa e um triângulo grave por baixo dando corpo
+func _nota_suave(inicio: float, duracao: float, frequencia: float, vibrato: float) -> void:
+	_voz(inicio, duracao, frequencia, frequencia * 0.995, "seno", 0.6, 0.012, 1.6, vibrato, 5.0)
+	var grave := frequencia * 0.5
+	_voz(inicio, duracao, grave, grave, "triangulo", 0.3, 0.02, 1.8, vibrato, 5.0)
 
 
 ## Prata: fanfarra curta e simpática
@@ -268,40 +283,6 @@ func _sino(inicio: float, duracao: float, frequencia: float, volume: float) -> v
 	)
 
 
-## Trombone de 8 bits: quadrada com vibrato e o tom caindo de leve (o "uá" vem do envelope)
-func _trombone(
-	inicio: float,
-	duracao: float,
-	frequencia_inicial: float,
-	frequencia_final: float,
-	vibrato: float
-) -> void:
-	_voz(
-		inicio,
-		duracao,
-		frequencia_inicial,
-		frequencia_final,
-		"quadrada",
-		0.4,
-		0.03,
-		0.7,
-		vibrato * 0.08,
-		5.5
-	)
-	_voz(
-		inicio,
-		duracao,
-		frequencia_inicial * 0.5,
-		frequencia_final * 0.5,
-		"triangulo",
-		0.55,
-		0.03,
-		0.7,
-		vibrato * 0.08,
-		5.5
-	)
-
-
 ## Passagem fechando (o ralo desliga ao passar da prata): lâmpada de holofote falhando. Estalo, dois
 ## "zzt" de zumbido elétrico, e o relé desarmando com a energia caindo. Os tempos batem com a
 ## piscada do ralo (Ralo.PISCADAS_FECHANDO)
@@ -319,6 +300,31 @@ func _passagem_fechando() -> void:
 	_voz(0.42, 0.75, 240.0, 56.0, "seno", 0.18, 0.01, 1.8)
 	# Filamento esfriando: chiadinho que some
 	_ruido(0.45, 0.5, 4200.0, 2500.0, 0.06, 2.5)
+
+
+## Luz do ralo trocando para a passagem normal (passou do ouro): piscada leve, o filamento falha
+## uma vez e volta na cor nova. Só a lâmpada (estalos e zumbido), curto e discreto, sem o relé
+## grave da passagem_fechando. Batidas com Ralo.PISCADA_TROCANDO (0,05 s falha, 0,10 s volta)
+func _passagem_trocando() -> void:
+	_estalo_eletrico(0.0, 0.18)
+	_zumbido_eletrico(0.0, 0.05, 0.25)
+	_estalo_eletrico(0.10, 0.25)
+	_zumbido_eletrico(0.10, 0.10, 0.2)
+
+
+## Fim da 3ª run, a fase é lavada: descarga do laboratório. Redemoinho de água descendo (ruído
+## com o corte caindo em ondas), bolhas subindo no meio e um "glup" grave quando o ralo engole tudo
+func _descarga() -> void:
+	for indice in 12:
+		var progresso := float(indice) / 12.0
+		var corte := lerpf(2600.0, 500.0, progresso)
+		_ruido(indice * 0.085, 0.2, corte, corte * 0.7, 0.55 * (1.0 - progresso * 0.5), 1.0, 0.04)
+	for indice in 10:
+		var inicio_bolha := 0.12 + indice * 0.09 + _gerador_aleatorio.randf_range(0.0, 0.04)
+		var tom := _gerador_aleatorio.randf_range(380.0, 720.0) * (1.0 - indice * 0.04)
+		_voz(inicio_bolha, 0.05, tom, tom * 1.9, "seno", 0.3, 0.002, 1.2)
+	_voz(1.05, 0.16, 260.0, 120.0, "seno", 0.6, 0.006, 1.4)
+	_voz(1.05, 0.16, 520.0, 240.0, "triangulo", 0.15, 0.006, 1.8)
 
 
 ## Passagem secreta descoberta (parede falsa revelada): a pedra falsa desmorona (estrondo grave com

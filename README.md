@@ -211,6 +211,7 @@ Short version (full walkthrough in [`docs/GUIA.md`](docs/GUIA.md)):
 | `godot --headless --path . -s tools/medir_pulo_portal.gd` | prints post-portal jump heights (tuning aid) |
 | `godot --headless --path . -s tools/gerar_arte.gd` | **legacy**: regenerates the original slime/eyes/tile/key-block PNGs. Overwrites the current art. |
 | `godot --headless --path . -s tools/gerar_sons.gd` | regenerates the synthesized sound effects in `arte/sons/` (then run `godot --headless --path . --import`). |
+| `python3 tools/medir_sons.py` | perceived loudness of each sound in game (EBU R128 max momentary via ffmpeg + `SomJogo.VOLUME_DB`); tiers: highlight -16, medium -19, frequent -24, fireworks -26 LUFS. |
 | `godot --headless --path . -s tools/gerar_placas.gd` | regenerates the 60x47 pixel-art tutorial signs in `arte/placas/` (shown at scale 1; then run `godot --headless --path . --import`). |
 | `tools/gravar_gifs.sh [chave passagem pixel rastro atravessar]` | records gameplay GIFs into `build/gifs/` (scripted runs in `tools/gravar_gif.gd`, Godot Movie Maker at a fixed 30 fps, assembled at 480x270 by `tools/montar_gif.py` with Pillow; `ESCALA=2` for 960x540). Needs a window, not headless. |
 | `godot --headless --path . -s tools/gerar_fases.gd` | **legacy**: builds the tileset and the 4 original levels when their scenes are missing (`-- --recriar` overwrites them with the old layouts). |
