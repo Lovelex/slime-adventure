@@ -6,8 +6,8 @@
 [ext_resource type="PackedScene" path="res://cenas/bandeira.tscn" id="4_8ilf4"]
 [ext_resource type="PackedScene" path="res://cenas/chave.tscn" id="7_8ilf4"]
 [ext_resource type="PackedScene" path="res://cenas/pixel_perdido.tscn" id="8_74rjb"]
-[ext_resource type="Texture2D" uid="uid://cast8478tk4ti" path="res://arte/placas/placa_correr.png" id="9_2shdy"]
-[ext_resource type="Texture2D" uid="uid://bcrigcd7l7bv7" path="res://arte/placas/placa_pulo_portal.png" id="10_sgru1"]
+[ext_resource type="PackedScene" path="res://cenas/placas/placa_correr.tscn" id="9_2shdy"]
+[ext_resource type="PackedScene" path="res://cenas/placas/placa_pulo_portal.tscn" id="10_sgru1"]
 [ext_resource type="TileSet" uid="uid://duqwl8xhq0rmw" path="res://arte/blocos_chave.tres" id="blocos_chave_tileset"]
 [ext_resource type="Script" uid="uid://bml4xnj8n8dar" path="res://scripts/parede_falsa.gd" id="parede_falsa_script"]
 
@@ -59,12 +59,10 @@ position = Vector2(392, 296)
 collision_layer = 0
 collision_mask = 4
 
-[node name="PlacaCorrer" type="Sprite2D" parent="." unique_id=1355776975]
-position = Vector2(223.54597, 216)
-scale = Vector2(0.11940296, 0.11940296)
-texture = ExtResource("9_2shdy")
+[node name="PlacaCorrer" parent="." unique_id=1355776975 instance=ExtResource("9_2shdy")]
+position = Vector2(223.54597, 240)
+scale = Vector2(0.75, 0.75)
 
-[node name="PlacaPuloPortal" type="Sprite2D" parent="." unique_id=657934490]
-position = Vector2(295, 216)
-scale = Vector2(0.11940296, 0.11940296)
-texture = ExtResource("10_sgru1")
+[node name="PlacaPuloPortal" parent="." unique_id=657934490 instance=ExtResource("10_sgru1")]
+position = Vector2(295, 240)
+scale = Vector2(0.75, 0.75)

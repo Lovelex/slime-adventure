@@ -1,14 +1,14 @@
 @tool
 class_name Placa
 extends Sprite2D
-## Placa de madeira com ilustração tutorial desenhada à mão em alta resolução.
+## Placa de madeira com ilustração tutorial em pixel art (80x63).
 ## A origem (0, 0) fica no pé da estaca: basta apoiar no chão no editor do Godot.
 ## Fica atrás da slime, do rastro e dos colecionáveis (z_index = 0).
 
 
 func _init() -> void:
 	centered = false
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	z_index = 0
 
 
