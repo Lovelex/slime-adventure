@@ -43,6 +43,7 @@ enum Pose {
 const TAMANHO := Vector2(12, 12)
 const CELULA_SPRITE := 28
 const ESTAGIOS_TOTAL := 9
+const MINIMO_OLHAR_OLHOS := 8.0  ## px de câmera deslocada (Olhar o mapa) para os olhos seguirem
 ## Morte (menos por massa, que tem a do último pixel): achata e clareia por este tempo e estoura
 ## (Fase solta as gotas e o anel em Efeitos quando o tempo acaba)
 const DURACAO_ESTOURO := 0.08
@@ -303,6 +304,13 @@ func _process(delta: float) -> void:
 			signf(mira.x) * 3.0 if absf(mira.x) > 0.1 else olhar,
 			signf(mira.y) * 2.0 if absf(mira.y) > 0.1 else 0.0
 		)
+	elif _olhando_o_mapa() != Vector2.ZERO:
+		# Olhar o mapa: os olhos acompanham para onde a câmera foi (e voltam com ela)
+		var para_onde := _olhando_o_mapa().normalized()
+		alvo_olho = Vector2(
+			signf(para_onde.x) * 3.0 if absf(para_onde.x) > 0.38 else 0.0,
+			signf(para_onde.y) * 2.0 if absf(para_onde.y) > 0.38 else 0.0
+		)
 	if chegou and triste:
 		alvo_olho = Vector2(0.0, 1.0)  # cabisbaixa: olhos descem e param de seguir a mira
 		_tempo_triste += delta
@@ -349,6 +357,14 @@ func morrer(motivo: String) -> void:
 	deslizando_parede = 0
 	velocity = Vector2.ZERO
 	acabou.emit(motivo)
+
+
+## Deslocamento da câmera pelo Olhar o mapa (zero se não está olhando ou se é pouca coisa)
+func _olhando_o_mapa() -> Vector2:
+	if fase == null or fase.camera == null or estado == Estado.MORTO:
+		return Vector2.ZERO
+	var deslocamento: Vector2 = fase.camera.deslocamento_olhar
+	return deslocamento if deslocamento.length() > MINIMO_OLHAR_OLHOS else Vector2.ZERO
 
 
 # --- Leitura de direção (8 setores angulares limpos para analógico e D-Pad) --
@@ -1165,6 +1181,13 @@ func _preparar_pupilas() -> void:
 func _mira_pupila() -> Vector2:
 	# Direção para onde as pupilas olham, no referencial do sprite (x+ = para frente)
 	var direcao := direcao_mira()
+	if direcao == Vector2.ZERO and _olhando_o_mapa() != Vector2.ZERO:
+		# Olhar o mapa: as pupilas olham para onde a câmera foi (8 setores, como a mira)
+		var para_onde := _olhando_o_mapa().normalized()
+		direcao = Vector2(
+			signf(para_onde.x) if absf(para_onde.x) > 0.38 else 0.0,
+			signf(para_onde.y) if absf(para_onde.y) > 0.38 else 0.0
+		)
 	if direcao == Vector2.ZERO:
 		return Vector2(1.0, 0.0)
 	var frente := -1.0 if olhar < 0.0 else 1.0

@@ -14,15 +14,17 @@ extends Node2D
 
 ## PIXEL_PERFEITO: chegou carregando o Pixel Dourado
 ## dentro de ouro + bonus_pixel (é o que coleta ele)
-enum Medalha { PIXEL_PERFEITO, OURO, PRATA, BRONZE }
+## FECHADO não é medalha: passou da prata, o ralo se fecha (chega, mas não passa de fase)
+enum Medalha { PIXEL_PERFEITO, OURO, PRATA, FECHADO }
 
 const RUNS := 3
 const TILE := 16
 const TELA := Vector2i(480, 270)
-const NOMES_MEDALHA := ["PIXEL PERFEITO", "OURO", "PRATA", "BRONZE"]
+const NOMES_MEDALHA := ["PIXEL PERFEITO", "OURO", "PRATA", "PASSAGEM FECHADA"]
 ## SomJogo, na chegada
-const SOM_DA_MEDALHA := ["fim_pixel_perfeito", "fim_ouro", "fim_prata", "fim_bronze"]
-const MEDALHA_PARA_PASSAR := Medalha.PRATA  ## prata ou melhor passa de fase; bronze recomeça
+const SOM_DA_MEDALHA := ["fim_pixel_perfeito", "fim_ouro", "fim_prata", "fim_fechado"]
+## Prata ou melhor passa de fase; passagem fechada recomeça
+const MEDALHA_PARA_PASSAR := Medalha.PRATA
 const MASSA_PIXEL_PERDIDO := 20.0  ## massa que o Pixel Perdido devolve ao ser pego
 const DISTANCIA_LUPA_PIXEL := 64.0  ## perto assim do Pixel Perdido, a lupa mostra ele
 const CENA_BLOCO_CHAVE := preload("res://cenas/bloco_chave.tscn")
@@ -38,7 +40,7 @@ static var apresentar_ao_entrar := true
 @export var nome_fase := ""
 @export_group("Medalhas (tempo da run, em segundos)")
 @export var tempo_ouro := 1.5
-@export var tempo_prata := 2.5  ## acima disso é bronze: chega, mas não passa de fase
+@export var tempo_prata := 2.5  ## acima disso a passagem fecha: chega, mas não passa de fase
 ## Segundos a mais em todos os tempos enquanto a slime carrega o Pixel Perdido (o custo do desvio
 ## até ele). O pixel só fica com ouro: estourou o ouro + bônus, ele larga a slime e volta pro lugar.
 @export var bonus_pixel := 2.0
@@ -400,7 +402,7 @@ func medalha_para(tempo: float) -> int:
 	for medalha in [Medalha.OURO, Medalha.PRATA]:
 		if tempo <= limite_medalha(medalha):
 			return medalha
-	return Medalha.BRONZE
+	return Medalha.FECHADO
 
 
 ## Tempo máximo da medalha nesta run (com o bônus do Pixel Perdido se a slime está com ele)
@@ -435,8 +437,8 @@ static func cores_medalha(medalha: int) -> Array[Color]:
 			return [Paleta.OURO_LUZ, Paleta.OURO_ESCURO]
 		Medalha.PRATA:
 			return [Paleta.PRATA_LUZ, Paleta.PRATA_ESCURA]
-		Medalha.BRONZE:
-			return [Paleta.BRONZE_LUZ, Paleta.BRONZE_ESCURO]
+		Medalha.FECHADO:
+			return [Paleta.FECHADO_LUZ, Paleta.FECHADO_ESCURO]
 	return [Paleta.OURO_LUZ, Paleta.OURO_ESCURO]
 
 
@@ -472,7 +474,7 @@ func _chegou(corpo: Node) -> void:
 	var com_debug: bool = usou_debug_na_fase or (jogo != null and jogo.debug_ativo())
 	var medalha := medalha_atual()
 	slime.chegou = true
-	slime.triste = medalha > MEDALHA_PARA_PASSAR  # bronze não passa de fase: chega triste
+	slime.triste = medalha > MEDALHA_PARA_PASSAR  # passagem fechada não passa de fase: chega triste
 	if not slime.triste:
 		efeitos.estouro_portal(slime.global_position + Vector2(0, -6), Vector2.UP, 14)
 	SomJogo.tocar(self, SOM_DA_MEDALHA[medalha])
@@ -495,8 +497,8 @@ func _chegou(corpo: Node) -> void:
 			# Estourou o prazo (ouro + bônus): ele foi embora
 			# antes, ou estourou no mesmo quadro da chegada
 			var escapou := pixel_escapou_na_run or pixel_na_run
-			if pixel_na_run:
-				pixel_perdido.voltar()
+			if pixel_na_run:  # estourou no quadro da chegada: foge igual, com animação e som
+				_pixel_foge(true)
 			if escapou and not pixel_perdido.ja_achado:
 				estado_pixel = "escapou"
 	if not com_debug:
@@ -504,7 +506,7 @@ func _chegou(corpo: Node) -> void:
 		# Melhor tempo da fase (só de quem passou), separado com e sem o Pixel Dourado
 		if jogo and medalha <= MEDALHA_PARA_PASSAR:
 			jogo.marcar_tempo(scene_file_path, tempo_run, estado_pixel == "novo")
-	# Tela de conclusão: o jogador escolhe avançar ou repetir (bronze só deixa repetir)
+	# Tela de conclusão: o jogador escolhe avançar ou repetir (passagem fechada só deixa repetir)
 	hud.mostrar_resultado(medalha, tempo_run, estado_pixel, origem_pixel_na_tela, com_debug)
 
 
@@ -523,7 +525,11 @@ func _verificar_ouro_do_pixel() -> void:
 		return
 	if tempo_run <= limite_medalha(Medalha.PIXEL_PERFEITO):
 		return
-	var estava_com_a_slime := pixel_na_run
+	_pixel_foge(pixel_na_run)
+
+
+## O Pixel Dourado vai embora (estourou o ouro + bônus): voa para cima com som e estouro
+func _pixel_foge(estava_com_a_slime: bool) -> void:
 	pixel_na_run = false
 	pixel_escapou_na_run = true
 	# Num segredo ainda fechado ele some quieto: voar dali entregaria onde fica

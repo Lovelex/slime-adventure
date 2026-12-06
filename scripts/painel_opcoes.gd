@@ -7,9 +7,15 @@ enum Pagina { PRINCIPAL, CONTROLES }
 
 const RETANGULO_PRINCIPAL := Rect2(92, 34, 296, 198)
 const RETANGULO_CONTROLES := Rect2(64, 18, 352, 226)
+const LINHA_LETRAS := 3
+const LINHA_CONTROLES := 4
+const LINHA_VOLTAR := 5
+## Nome de cada escolha de letras do controle (FamiliaControle; -1 = automático)
+const NOMES_ROTULOS := {-1: "AUTO", 0: "XBOX", 1: "NINTENDO", 2: "PLAYSTATION"}
 
 var aberto := false
 var pagina := Pagina.PRINCIPAL
+
 var _selecao := 0
 var _tempo := 0.0
 var _esperando_entrada := false
@@ -115,7 +121,7 @@ func processar_comandos(apertos: Dictionary, jogo: Node) -> bool:
 
 
 func _comandos_principal(apertos: Dictionary, jogo: Node) -> bool:
-	var total := 5  # Volume, Tela cheia, Idioma, Controles, Voltar
+	var total := 6  # Volume, Tela cheia, Idioma, Letras do controle, Controles, Voltar
 	if apertos.get("cima", false):
 		_selecao = posmod(_selecao - 1, total)
 		_tocar(jogo, "mover")
@@ -132,6 +138,9 @@ func _comandos_principal(apertos: Dictionary, jogo: Node) -> bool:
 		elif _selecao == 2:
 			jogo.alternar_idioma()
 			_tocar(jogo, "ajuste")
+		elif _selecao == LINHA_LETRAS:
+			jogo.alternar_rotulos_controle(-1)
+			_tocar(jogo, "ajuste")
 	elif apertos.get("direita", false):
 		if _selecao == 0:
 			jogo.definir_volume_passos(jogo.obter_volume_passos() + 1)
@@ -141,6 +150,9 @@ func _comandos_principal(apertos: Dictionary, jogo: Node) -> bool:
 			_tocar(jogo, "ajuste")
 		elif _selecao == 2:
 			jogo.alternar_idioma()
+			_tocar(jogo, "ajuste")
+		elif _selecao == LINHA_LETRAS:
+			jogo.alternar_rotulos_controle()
 			_tocar(jogo, "ajuste")
 	elif apertos.get("confirmar", false):
 		match _selecao:
@@ -158,11 +170,14 @@ func _comandos_principal(apertos: Dictionary, jogo: Node) -> bool:
 			2:
 				jogo.alternar_idioma()
 				_tocar(jogo, "ajuste")
-			3:
+			LINHA_LETRAS:
+				jogo.alternar_rotulos_controle()
+				_tocar(jogo, "ajuste")
+			LINHA_CONTROLES:
 				pagina = Pagina.CONTROLES
 				_selecao = 0
 				_tocar(jogo, "confirmar")
-			4:
+			LINHA_VOLTAR:
 				fechar(jogo)
 				_tocar(jogo, "voltar")
 				return true
@@ -193,11 +208,11 @@ func _comandos_controles(apertos: Dictionary, jogo: Node) -> bool:
 			_tocar(jogo, "ajuste")
 		else:
 			pagina = Pagina.PRINCIPAL
-			_selecao = 3
+			_selecao = LINHA_CONTROLES
 			_tocar(jogo, "voltar")
 	elif apertos.get("voltar", false):
 		pagina = Pagina.PRINCIPAL
-		_selecao = 3
+		_selecao = LINHA_CONTROLES
 		_tocar(jogo, "voltar")
 	return false
 
@@ -238,7 +253,7 @@ func tratar_mouse(evento: InputEvent, jogo: Node) -> bool:
 
 func _indice_sob_mouse(posicao: Vector2, jogo: Node) -> int:
 	if pagina == Pagina.PRINCIPAL:
-		for indice in 5:
+		for indice in LINHA_VOLTAR + 1:
 			var linha := _retangulo_linha_principal(indice)
 			if linha.has_point(posicao):
 				return indice
@@ -254,8 +269,16 @@ func _indice_sob_mouse(posicao: Vector2, jogo: Node) -> int:
 func _retangulo_linha_principal(indice: int) -> Rect2:
 	var caixa := RETANGULO_PRINCIPAL
 	var y_base := caixa.position.y + 40.0
-	var extra := 8.0 if indice == 4 else 0.0
-	return Rect2(caixa.position.x + 12.0, y_base + indice * 27.0 + extra, caixa.size.x - 24.0, 23.0)
+	var extra := 8.0 if indice == LINHA_VOLTAR else 0.0
+	return Rect2(caixa.position.x + 12.0, y_base + indice * 24.0 + extra, caixa.size.x - 24.0, 21.0)
+
+
+## Escolha de letras atual; no automático, mostra também a família detectada que está valendo
+static func nome_rotulos(jogo: Node, item: CanvasItem) -> String:
+	var escolha: int = jogo.rotulos_escolhidos
+	if escolha >= 0:
+		return NOMES_ROTULOS[escolha]
+	return item.tr("AUTO") + " (" + NOMES_ROTULOS[jogo.familia_controle] + ")"
 
 
 func _retangulo_linha_controles(indice: int, quantidade_acoes: int) -> Rect2:
@@ -320,6 +343,7 @@ func _desenhar_principal(item: CanvasItem, jogo: Node) -> void:
 		["mudo" if volume <= 0 else "som", item.tr("VOLUME")],
 		["tela_cheia", item.tr("TELA CHEIA")],
 		["idioma", item.tr("IDIOMA")],
+		["botoes", item.tr("LETRAS DO CONTROLE")],
 		["controle", item.tr("CONTROLES")],
 		["voltar", item.tr("VOLTAR")],
 	]
@@ -327,7 +351,7 @@ func _desenhar_principal(item: CanvasItem, jogo: Node) -> void:
 	for indice in linhas.size():
 		var selecionada := indice == _selecao
 		var retangulo := _retangulo_linha_principal(indice)
-		if indice == 4:
+		if indice == LINHA_VOLTAR:
 			EstiloInterface.desenhar_divisor(
 				item, caixa.position.x + 16.0, retangulo.position.y - 5.0, caixa.size.x - 32.0
 			)
@@ -376,7 +400,18 @@ func _desenhar_principal(item: CanvasItem, jogo: Node) -> void:
 					HORIZONTAL_ALIGNMENT_RIGHT,
 					124.0
 				)
-			3:
+			LINHA_LETRAS:
+				var nome_letras := nome_rotulos(jogo, item)
+				FontePixel.desenhar(
+					item,
+					"< " + nome_letras + " >" if selecionada else nome_letras,
+					Vector2(caixa.position.x + 150.0, y_texto),
+					Paleta.OURO_LUZ if selecionada else Paleta.INTERFACE_TEXTO_SUAVE,
+					1,
+					HORIZONTAL_ALIGNMENT_RIGHT,
+					124.0
+				)
+			LINHA_CONTROLES:
 				FontePixel.desenhar(
 					item,
 					item.tr("TROCAR BOTÕES") + " >",

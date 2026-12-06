@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://0y8q8bcf82jw"
-path="res://.godot/imported/fim_bronze.wav-4a259d4621f2a930f2a6a5d09b6bed29.sample"
+uid="uid://dj1q7bblvwj1s"
+path="res://.godot/imported/fim_fechado.wav-0d06eee2616939041fca87980c8940f1.sample"
 
 [deps]
 
-source_file="res://arte/sons/fim_bronze.wav"
-dest_files=["res://.godot/imported/fim_bronze.wav-4a259d4621f2a930f2a6a5d09b6bed29.sample"]
+source_file="res://arte/sons/fim_fechado.wav"
+dest_files=["res://.godot/imported/fim_fechado.wav-0d06eee2616939041fca87980c8940f1.sample"]
 
 [params]
 

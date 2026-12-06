@@ -13,13 +13,15 @@ const SONS := {
 	"pixel_pego": preload("res://arte/sons/pixel_pego.wav"),
 	"pixel_fugindo": preload("res://arte/sons/pixel_fugindo.wav"),
 	"cadeado": preload("res://arte/sons/cadeado.wav"),
-	"fim_bronze": preload("res://arte/sons/fim_bronze.wav"),
+	"fim_fechado": preload("res://arte/sons/fim_fechado.wav"),
 	"fim_prata": preload("res://arte/sons/fim_prata.wav"),
 	"fim_ouro": preload("res://arte/sons/fim_ouro.wav"),
 	"fim_pixel_perfeito": preload("res://arte/sons/fim_pixel_perfeito.wav"),
 	"fogos_subida": preload("res://arte/sons/fogos_subida.wav"),
 	"fogos_estouro": preload("res://arte/sons/fogos_estouro.wav"),
 	"morte": preload("res://arte/sons/morte.wav"),
+	"passagem_fechando": preload("res://arte/sons/passagem_fechando.wav"),
+	"passagem_descoberta": preload("res://arte/sons/passagem_descoberta.wav"),
 }
 const VOLUME_DB := {
 	"pulo": -7.0,  # o som mais repetido: fica baixinho

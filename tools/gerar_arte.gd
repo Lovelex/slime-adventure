@@ -73,7 +73,7 @@ const OLHOS_GRADE := [
 	],
 	# 4: feliz
 	[".KK...KK.", "K..K.K..K", "K..K.K..K", "........."],
-	# 5: triste (bronze: olhos fechados caídos, a ponta de dentro mais alta)
+	# 5: triste (passagem fechada: olhos fechados caídos, a ponta de dentro mais alta)
 	[".........", "..KK.KK..", "KK.....KK"],
 ]
 

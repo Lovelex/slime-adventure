@@ -53,6 +53,11 @@ const GLIFOS := {
 	";": [".....", "..#..", ".....", ".....", "..#..", "..#..", ".#..."],
 	"!": ["..#..", "..#..", "..#..", "..#..", "..#..", ".....", "..#.."],
 	"?": [".###.", "#...#", "....#", "..##.", "..#..", ".....", "..#.."],
+	# Botões do PlayStation (dicas de controle): centrados na altura das maiúsculas
+	"✕": [".....", "#...#", ".#.#.", "..#..", ".#.#.", "#...#", "....."],
+	"○": [".....", ".###.", "#...#", "#...#", "#...#", ".###.", "....."],
+	"□": [".....", "#####", "#...#", "#...#", "#...#", "#####", "....."],
+	"△": [".....", "..#..", "..#..", ".#.#.", ".#.#.", "#####", "....."],
 	"-": [".....", ".....", ".....", ".###.", ".....", ".....", "....."],
 	"+": [".....", "..#..", "..#..", "#####", "..#..", "..#..", "....."],
 	"/": ["....#", "...#.", "...#.", "..#..", ".#...", ".#...", "#...."],
@@ -70,6 +75,27 @@ const GLIFOS := {
 }
 
 # Acentos desenhados acima (ou cedilha abaixo) do glifo base
+## Fonte mini 3x5 (ver desenhar_mini)
+const ALTURA_MINI := 5
+const GLIFOS_MINI := {
+	"0": ["###", "#.#", "#.#", "#.#", "###"],
+	"1": [".#.", "##.", ".#.", ".#.", "###"],
+	"2": ["###", "..#", "###", "#..", "###"],
+	"3": ["###", "..#", ".##", "..#", "###"],
+	"4": ["#.#", "#.#", "###", "..#", "..#"],
+	"5": ["###", "#..", "###", "..#", "###"],
+	"6": ["###", "#..", "###", "#.#", "###"],
+	"7": ["###", "..#", ".#.", ".#.", ".#."],
+	"8": ["###", "#.#", "###", "#.#", "###"],
+	"9": ["###", "#.#", "###", "..#", "###"],
+	":": [".", "#", ".", "#", "."],
+	".": [".", ".", ".", ".", "#"],
+	" ": ["..", "..", "..", "..", ".."],
+	"T": ["###", ".#.", ".#.", ".#.", ".#."],
+	"O": ["###", "#.#", "#.#", "#.#", "###"],
+	"A": [".#.", "#.#", "###", "#.#", "#.#"],
+	"L": ["#..", "#..", "#..", "#..", "###"],
+}
 const ACENTOS := {
 	"Á": ["A", ["...#.", "..#.."], []],
 	"À": ["A", [".#...", "..#.."], []],
@@ -84,6 +110,29 @@ const ACENTOS := {
 	"Ú": ["U", ["...#.", "..#.."], []],
 	"Ç": ["C", [], ["..#..", ".##.."]],
 }
+
+
+## Largura em px de um texto na fonte mini (3x5)
+static func largura_mini(texto: String) -> int:
+	var largura := 0
+	for caractere in texto.to_upper():
+		var grade: Array = GLIFOS_MINI.get(caractere, GLIFOS_MINI[" "])
+		largura += (grade[0] as String).length() + 1
+	return maxi(0, largura - 1)
+
+
+## Fonte mini 3x5 (só números, ":", "." e as letras de TOTAL), para informação secundária
+static func desenhar_mini(item: CanvasItem, texto: String, posicao: Vector2, cor: Color) -> void:
+	var x_cursor := roundf(posicao.x)
+	var y_base := roundf(posicao.y)
+	for caractere in texto.to_upper():
+		var grade: Array = GLIFOS_MINI.get(caractere, GLIFOS_MINI[" "])
+		for linha in grade.size():
+			var texto_linha: String = grade[linha]
+			for coluna in texto_linha.length():
+				if texto_linha[coluna] == "#":
+					item.draw_rect(Rect2(x_cursor + coluna, y_base + linha, 1, 1), cor)
+		x_cursor += (grade[0] as String).length() + 1
 
 
 static func largura_linha(texto: String, escala := 1) -> int:

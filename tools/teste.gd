@@ -1,6 +1,6 @@
 extends SceneTree
 ## Suíte de testes sem janela:
-##   - Sem espinhos, sem agarrar, tile único sólido e mapeamento Nintendo 8BitDo;
+##   - Sem espinhos, sem agarrar, tile único sólido e botões do controle por posição;
 ##   - Movimento, pulo variável, wall slide e wall jump estilo Super Meat Boy;
 ##   - Rastro gratuito na 2ª passagem e ciclo de 3 runs;
 ##   - Andar / correr com aceleração (sem dash);
@@ -16,6 +16,8 @@ const ARQUIVO_CONFIG_TESTE := "user://config_teste.cfg"
 const CENA_PIXEL_PERDIDO := "res://cenas/pixel_perdido.tscn"
 const CENA_BLOCO_CHAVE := "res://cenas/bloco_chave.tscn"
 const CENA_INICIO := "res://cenas/inicio.tscn"
+## Script do autoload Jogo (sem class_name: o nome global é o do autoload, que não existe em -s)
+const SCRIPT_JOGO := preload("res://scripts/jogo.gd")
 
 var falhas := 0
 
@@ -28,7 +30,7 @@ func _preparar_jogo() -> void:
 	# O autoload Jogo pode já existir aqui; se não, cria um. Em todo caso, usa um save só de teste
 	var jogo: Node = root.get_node_or_null("Jogo")
 	if jogo == null:
-		jogo = load("res://scripts/jogo.gd").new()
+		jogo = SCRIPT_JOGO.new()
 		jogo.name = "Jogo"
 		root.add_child(jogo)
 	jogo.arquivo_config = ARQUIVO_CONFIG_TESTE  # nunca mexe no save de verdade do jogador
@@ -139,33 +141,142 @@ func _tem_botao_controle(acao: String, indice_botao: int) -> bool:
 
 
 func _rodar() -> void:
-	print("1. regras simples, tile único e controles Nintendo 8BitDo")
+	print("1. regras simples, tile único e controle (botões por posição, rótulos por família)")
 	_ok(not InputMap.has_action("agarrar"), "não existe botão de agarrar (parede automática SMB)")
-	_ok(_tem_botao_controle("pulo", JOY_BUTTON_A), "controle 8BitDo: B (baixo) mapeado para pulo")
+	_ok(_tem_botao_controle("pulo", JOY_BUTTON_A), "controle: botão de baixo mapeado para pulo")
 	_ok(not InputMap.has_action("dash"), "não existe mais dash")
 	_ok(
 		_tem_botao_controle("correr", JOY_BUTTON_X),
-		"controle 8BitDo: Y (esquerda) mapeado para correr"
+		"controle: botão da esquerda mapeado para correr"
 	)
 	_ok(
 		(
 			_tem_botao_controle("atravessar", JOY_BUTTON_Y)
 			and _tem_botao_controle("atravessar", JOY_BUTTON_RIGHT_SHOULDER)
 		),
-		"controle 8BitDo: X e R mapeados para atravessar"
+		"controle: botão de cima e ombro direito mapeados para atravessar"
 	)
 	_ok(
 		(
-			_tem_botao_controle("confirmar", JOY_BUTTON_START)
-			and _tem_botao_controle("confirmar", JOY_BUTTON_B)
+			_tem_botao_controle("confirmar", JOY_BUTTON_A)
+			and not _tem_botao_controle("confirmar", JOY_BUTTON_B)
+			and not _tem_botao_controle("confirmar", JOY_BUTTON_START)
+			and _tem_botao_controle("voltar_menu", JOY_BUTTON_Y)
+			and not _tem_botao_controle("voltar_menu", JOY_BUTTON_BACK)
+			and not _tem_botao_controle("idioma", JOY_BUTTON_BACK)
 		),
-		"controle 8BitDo: Start e A confirmam telas"
+		"menus no controle: baixo seleciona, cima volta; direita, Start e Select não mexem neles"
+	)
+	_ok(_tem_botao_controle("reiniciar_run", JOY_BUTTON_BACK), "controle: Select reinicia a run")
+	_ok(_tem_botao_controle("pausar", JOY_BUTTON_START), "controle: Start pausa")
+	_ok(
+		(
+			SCRIPT_JOGO.PADROES_CONTROLE_BOTOES["atravessar"][0] == JOY_BUTTON_RIGHT_SHOULDER
+			and (
+				SCRIPT_JOGO.nome_botao_controle(
+					"botao", JOY_BUTTON_RIGHT_SHOULDER, SCRIPT_JOGO.FamiliaControle.NINTENDO
+				)
+				== "R"
+			)
+		),
+		"dica de atravessar no controle mostra o ombro R"
+	)
+	# Rótulos: detecta a família pelo nome/fabricante (Xbox se não reconhecer)
+	var familias := SCRIPT_JOGO.FamiliaControle
+	_ok(
+		(
+			SCRIPT_JOGO.familia_do_controle("Xbox Wireless Controller", 0x045E) == familias.XBOX
+			and SCRIPT_JOGO.familia_do_controle("Generic USB Gamepad", 0) == familias.XBOX
+			and (
+				SCRIPT_JOGO.familia_do_controle("Wireless Controller", 0x054C)
+				== familias.PLAYSTATION
+			)
+			and (
+				SCRIPT_JOGO.familia_do_controle("DualSense Wireless Controller", 0)
+				== familias.PLAYSTATION
+			)
+			and (
+				SCRIPT_JOGO.familia_do_controle("Nintendo Switch Pro Controller", 0x057E)
+				== familias.NINTENDO
+			)
+			and (
+				SCRIPT_JOGO.familia_do_controle("8BitDo Ultimate Wireless", 0x2DC8)
+				== familias.NINTENDO
+			)
+			and (
+				SCRIPT_JOGO.familia_do_controle("8BitDo Ultimate (Xbox mode)", 0x2DC8)
+				== familias.XBOX
+			)
+		),
+		"controle: reconhece Xbox (padrão), PlayStation e Nintendo/8BitDo"
 	)
 	_ok(
-		_tem_botao_controle("reiniciar_run", JOY_BUTTON_BACK),
-		"controle 8BitDo: Select reinicia a run"
+		(
+			SCRIPT_JOGO.nome_botao_controle("botao", JOY_BUTTON_A, familias.XBOX) == "A"
+			and SCRIPT_JOGO.nome_botao_controle("botao", JOY_BUTTON_A, familias.NINTENDO) == "B"
+			and SCRIPT_JOGO.nome_botao_controle("botao", JOY_BUTTON_A, familias.PLAYSTATION) == "✕"
+			and SCRIPT_JOGO.nome_botao_controle("botao", JOY_BUTTON_Y, familias.PLAYSTATION) == "△"
+			and (
+				SCRIPT_JOGO.nome_botao_controle("eixo", JOY_AXIS_TRIGGER_RIGHT, familias.XBOX)
+				== "RT"
+			)
+			and (
+				SCRIPT_JOGO.nome_botao_controle("eixo", JOY_AXIS_TRIGGER_RIGHT, familias.NINTENDO)
+				== "ZR"
+			)
+		),
+		"controle: botão de baixo vira A (Xbox), B (Nintendo) e ✕ (PlayStation)"
 	)
-	_ok(_tem_botao_controle("pausar", JOY_BUTTON_START), "controle 8BitDo: Start pausa")
+	var jogo_rotulos: Node = root.get_node("Jogo")
+	var familia_antes: int = jogo_rotulos.familia_controle
+	var usando_antes: bool = jogo_rotulos.usando_controle
+	jogo_rotulos.usando_controle = true
+	var confirmar_por_familia := []
+	for familia in [familias.XBOX, familias.NINTENDO, familias.PLAYSTATION]:
+		jogo_rotulos.familia_controle = familia
+		confirmar_por_familia.append(jogo_rotulos.rotulo_dica("confirmar"))
+	jogo_rotulos.familia_controle = familia_antes
+	jogo_rotulos.usando_controle = usando_antes
+	_ok(
+		confirmar_por_familia == ["A", "B", "✕"],
+		(
+			"dica de confirmar: A no Xbox, B no Nintendo, ✕ no PlayStation (%s)"
+			% [confirmar_por_familia]
+		)
+	)
+	# Escolha manual das letras (Opções): fixa a família mesmo com outro controle detectado
+	var escolha_antes: int = jogo_rotulos.rotulos_escolhidos
+	var detectada_antes: int = jogo_rotulos._familia_detectada
+	jogo_rotulos._familia_detectada = familias.XBOX
+	jogo_rotulos.rotulos_escolhidos = SCRIPT_JOGO.ROTULOS_AUTOMATICO
+	var sequencia := []
+	for indice in 4:
+		jogo_rotulos.alternar_rotulos_controle()
+		sequencia.append(jogo_rotulos.familia_controle)
+	var configuracao_letras := ConfigFile.new()
+	configuracao_letras.load(jogo_rotulos.arquivo_config)
+	jogo_rotulos.alternar_rotulos_controle(-1)
+	var voltou_playstation: bool = jogo_rotulos.familia_controle == familias.PLAYSTATION
+	jogo_rotulos._familia_detectada = detectada_antes
+	jogo_rotulos.rotulos_escolhidos = escolha_antes
+	jogo_rotulos._aplicar_rotulos()
+	_ok(
+		(
+			sequencia == [familias.XBOX, familias.NINTENDO, familias.PLAYSTATION, familias.XBOX]
+			and voltou_playstation
+			and int(configuracao_letras.get_value("jogo", "rotulos_controle", 99)) == -1
+		),
+		"letras do controle: automático -> Xbox -> Nintendo -> PlayStation, salvo no config"
+	)
+	_ok(
+		(
+			FontePixel.GLIFOS.has("✕")
+			and FontePixel.GLIFOS.has("○")
+			and FontePixel.GLIFOS.has("□")
+			and FontePixel.GLIFOS.has("△")
+		),
+		"fonte tem os símbolos do PlayStation"
+	)
 	# Daqui em diante o teste não pode ouvir um controle
 	# de verdade conectado (o jogador pode estar jogando)
 	for acao in InputMap.get_actions():
@@ -857,6 +968,34 @@ func _rodar() -> void:
 	fase_ouro_pixel.queue_free()
 	await _frames(2)
 
+	# Estourou o tempo no mesmo quadro da chegada: o pixel foge com animação (não volta quieto)
+	var fase_chegada_pixel: Fase = _instanciar_sem_extras("res://fases/04_parede.tscn")
+	var pixel_chegada: PixelPerdido = load(CENA_PIXEL_PERDIDO).instantiate()
+	pixel_chegada.position = Vector2(120, 40)
+	fase_chegada_pixel.add_child(pixel_chegada)
+	root.add_child(fase_chegada_pixel)
+	await _frames(8)
+	fase_chegada_pixel.slime.global_position = pixel_chegada.global_position
+	await _frames(4)
+	fase_chegada_pixel.slime.set_physics_process(false)
+	pixel_chegada.ja_achado = false
+	var carregava := fase_chegada_pixel.pixel_na_run
+	fase_chegada_pixel.tempo_run = (
+		fase_chegada_pixel.limite_medalha(Fase.Medalha.PIXEL_PERFEITO) + 0.05
+	)
+	fase_chegada_pixel._chegou(fase_chegada_pixel.slime)
+	await process_frame
+	_ok(
+		(
+			carregava
+			and pixel_chegada.esta_indo_embora()
+			and fase_chegada_pixel.hud._resultado.get("pixel_perdido") == "escapou"
+		),
+		"chegou com o pixel depois do prazo: ele foge com animação e a placa avisa"
+	)
+	fase_chegada_pixel.queue_free()
+	await _frames(2)
+
 	# Sem pegar: estourou o tempo para levar o pixel (ouro + bônus), ele vai embora do lugar
 	var fase_pixel_parado: Fase = _instanciar_sem_extras("res://fases/04_parede.tscn")
 	var pixel_parado: PixelPerdido = load(CENA_PIXEL_PERDIDO).instantiate()
@@ -1134,14 +1273,55 @@ func _rodar() -> void:
 		),
 		"Slime Real ligada: o rosa da slime vira dourado"
 	)
-	jogo_conquistas.zerar_conquistas()
+	# Zerar = recomeço do zero: progresso some, preferências (idioma, volume) ficam
+	var fase_zerar: String = jogo_conquistas.fases[0]
+	jogo_conquistas.marcar_medalha(fase_zerar, Fase.Medalha.OURO)
+	jogo_conquistas.marcar_tempo(fase_zerar, 3.0, false)
+	jogo_conquistas.marcar_pixel_perdido(fase_zerar)
+	var configuracao_zerar := ConfigFile.new()
+	configuracao_zerar.load(jogo_conquistas.arquivo_config)
+	configuracao_zerar.set_value("jogo", "volume", 3)
+	configuracao_zerar.save(jogo_conquistas.arquivo_config)
+	var painel_antes_de_zerar := PainelFases.new()
+	painel_antes_de_zerar.abrir(jogo_conquistas)
+	_ok(
+		painel_antes_de_zerar._liberada(1) and painel_antes_de_zerar._selecao >= 1,
+		"antes de zerar: fase 1 vencida libera a fase 2 e a lista não abre na 1"
+	)
+	jogo_conquistas.zerar_progresso()
 	_ok(
 		(
 			jogo_conquistas.contar_conquistas().x == 0
 			and not jogo_conquistas.slime_real_desbloqueada()
 			and not SlimeReal.ativa
 		),
-		"zerar conquistas: apaga todas e tranca a Slime Dourada de novo"
+		"zerar progresso: apaga as conquistas e tranca a Slime Dourada de novo"
+	)
+	configuracao_zerar.load(jogo_conquistas.arquivo_config)
+	_ok(
+		(
+			jogo_conquistas.melhor_medalha(fase_zerar) < 0
+			and jogo_conquistas.melhor_tempo(fase_zerar, false) == INF
+			and jogo_conquistas.contar_pixels_perdidos().x == 0
+			and jogo_conquistas.contar_fases_vencidas() == 0
+			and configuracao_zerar.get_value("jogo", "volume", -1) == 3
+		),
+		"zerar progresso: apaga medalhas, tempos e Pixels Dourados e mantém as preferências"
+	)
+	# Acesso às fases vem das medalhas: depois de zerar, só a fase 1 abre e a lista começa nela
+	var painel_zerado := PainelFases.new()
+	painel_zerado.abrir(jogo_conquistas)
+	var outras_trancadas := true
+	for indice in range(1, jogo_conquistas.fases.size()):
+		outras_trancadas = outras_trancadas and not painel_zerado._liberada(indice)
+	_ok(
+		(
+			painel_zerado._selecao == 0
+			and painel_zerado._liberada(0)
+			and outras_trancadas
+			and painel_zerado.quantidade_vencidas() == 0
+		),
+		"zerar progresso: lista de fases volta a liberar só a fase 1 e abre nela"
 	)
 	for conquista: Array in Conquistas.LISTA:
 		jogo_conquistas.desbloquear(conquista[0])
@@ -1156,10 +1336,11 @@ func _rodar() -> void:
 	configuracao_real.save(jogo_conquistas.arquivo_config)
 	jogo_conquistas.atualizar_slime_real()
 
-	# Melhor medalha por fase: bronze não conta, prata sobe para ouro, ouro não cai para prata
+	# Melhor medalha por fase: passagem fechada não conta, prata sobe para ouro, ouro não
+	# cai para prata
 	# nenhuma outra parte do teste marca esta
 	var fase_medalha := "res://fases/fase_so_para_teste_de_medalha.tscn"
-	jogo_conquistas.marcar_medalha(fase_medalha, Fase.Medalha.BRONZE)
+	jogo_conquistas.marcar_medalha(fase_medalha, Fase.Medalha.FECHADO)
 	var sem_medalha: int = jogo_conquistas.melhor_medalha(fase_medalha)
 	jogo_conquistas.marcar_medalha(fase_medalha, Fase.Medalha.PRATA)
 	var depois_prata: int = jogo_conquistas.melhor_medalha(fase_medalha)
@@ -1171,7 +1352,7 @@ func _rodar() -> void:
 			and depois_prata == Fase.Medalha.PRATA
 			and jogo_conquistas.melhor_medalha(fase_medalha) == Fase.Medalha.OURO
 		),
-		"melhor medalha da fase: bronze não vence, prata fica salva, ouro não cai para prata"
+		"melhor medalha da fase: passagem fechada não vence, prata fica salva, ouro não cai para prata"
 	)
 
 	# Pixel Perfeito fica acima do ouro e conta como ouro
@@ -1270,10 +1451,10 @@ func _rodar() -> void:
 			fase.medalha_para(fase.tempo_ouro) == Fase.Medalha.OURO
 			and fase.medalha_para(fase.tempo_ouro + 0.01) == Fase.Medalha.PRATA
 			and fase.medalha_para(fase.tempo_prata) == Fase.Medalha.PRATA
-			and fase.medalha_para(fase.tempo_prata + 0.01) == Fase.Medalha.BRONZE
-			and fase.medalha_para(fase.tempo_prata + 60.0) == Fase.Medalha.BRONZE
+			and fase.medalha_para(fase.tempo_prata + 0.01) == Fase.Medalha.FECHADO
+			and fase.medalha_para(fase.tempo_prata + 60.0) == Fase.Medalha.FECHADO
 		),
-		"medalhas por tempo da run: ouro, prata e bronze em qualquer tempo acima da prata"
+		"medalhas por tempo da run: ouro, prata e passagem fechada em qualquer tempo acima da prata"
 	)
 	slime = fase.slime
 	fase.reiniciar_run()
@@ -1283,6 +1464,24 @@ func _rodar() -> void:
 			break
 	await _frames(2)
 	_ok(fase.run == 2, "botão de reiniciar a run gasta a run (run %d)" % fase.run)
+	# Start dentro das Opções da pausa volta direto para o jogo; voltar na pausa também
+	await _toque_menu("pausar")
+	fase.hud._opcao = Hud.OPCOES_PAUSA.find("OPÇÕES")
+	await _toque_menu("confirmar")
+	var opcoes_abriram: bool = fase.hud._painel_opcoes.aberto
+	await _toque_menu("pausar")
+	_ok(
+		(
+			opcoes_abriram
+			and not paused
+			and not fase.hud.pausado
+			and not fase.hud._painel_opcoes.aberto
+		),
+		"Start nas Opções da pausa volta direto para o jogo"
+	)
+	await _toque_menu("pausar")
+	await _toque_menu("voltar_menu")
+	_ok(not paused and not fase.hud.pausado, "voltar no menu de pausa volta para o jogo")
 	await _toque_menu("pausar")
 	_ok(paused and fase.hud.pausado, "Start pausa o jogo")
 	# Pausa > REINICIAR ÚLTIMO PONTO gasta a run como o Select
@@ -1311,7 +1510,7 @@ func _rodar() -> void:
 	await _toque_menu("confirmar")
 	await _frames(3)
 	_ok(not paused and fase.run == 1, "pausa > reiniciar fase volta para a run 1 com as 3 vidas")
-	# Bronze: chega à bandeira, mas não passa de fase
+	# Ralo fechado: chega à bandeira, mas não passa de fase
 	slime = fase.slime
 	slime.comecou = true
 	fase.tempo_run = fase.tempo_prata + 1.0
@@ -1320,9 +1519,9 @@ func _rodar() -> void:
 	_ok(
 		(
 			not fase.hud._resultado.is_empty()
-			and int(fase.hud._resultado["medalha"]) == Fase.Medalha.BRONZE
+			and int(fase.hud._resultado["medalha"]) == Fase.Medalha.FECHADO
 		),
-		"chegada com bronze mostra a placa"
+		"chegada com a passagem fechada mostra a placa"
 	)
 	_ok(
 		(
@@ -1332,7 +1531,7 @@ func _rodar() -> void:
 			)
 			and not fase.hud._resultado["opcoes"].any(func(opcao): return opcao[1] == "proxima")
 		),
-		"bronze: tela de conclusão sem a opção de avançar"
+		"passagem fechada: tela de conclusão sem a opção de avançar"
 	)
 	await create_timer(0.6).timeout
 	await _toque_menu("baixo")
@@ -1345,7 +1544,7 @@ func _rodar() -> void:
 			and fase.slime != slime
 			and fase.hud._resultado.is_empty()
 		),
-		"bronze > repetir fase: recomeça limpa"
+		"passagem fechada > repetir fase: recomeça limpa"
 	)
 	# Prata ou melhor: tela oferece avançar e repetir
 	slime = fase.slime
@@ -1426,16 +1625,21 @@ func _rodar() -> void:
 		"conflito de tecla troca automaticamente as duas ações"
 	)
 	jogo_menu.definir_controle_acao("pulo", "botao", JOY_BUTTON_B)
+	var familia_menu: int = jogo_menu.familia_controle
+	jogo_menu.familia_controle = SCRIPT_JOGO.FamiliaControle.NINTENDO
+	var rotulo_nintendo: String = jogo_menu.rotulo_controle_acao("pulo")
+	jogo_menu.familia_controle = SCRIPT_JOGO.FamiliaControle.XBOX
+	var rotulo_xbox: String = jogo_menu.rotulo_controle_acao("pulo")
 	_ok(
-		jogo_menu.rotulo_controle_acao("pulo") == "A",
-		"trocar botão do controle usa rótulo Nintendo (8BitDo)"
+		rotulo_nintendo == "A" and rotulo_xbox == "B",
+		"trocar botão do controle mostra o rótulo da família (Nintendo A, Xbox B)"
 	)
 	jogo_menu.restaurar_controles_padrao()
+	jogo_menu.familia_controle = SCRIPT_JOGO.FamiliaControle.NINTENDO
+	var rotulo_restaurado: String = jogo_menu.rotulo_controle_acao("pulo")
+	jogo_menu.familia_controle = familia_menu
 	_ok(
-		(
-			jogo_menu.obter_tecla_principal("pulo") == KEY_C
-			and jogo_menu.rotulo_controle_acao("pulo") == "B"
-		),
+		jogo_menu.obter_tecla_principal("pulo") == KEY_C and rotulo_restaurado == "B",
 		"restaurar padrão devolve teclado e controle originais"
 	)
 

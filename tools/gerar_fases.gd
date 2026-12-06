@@ -9,7 +9,7 @@ const TILE := 16
 const FASES := {
 	"01_rastro":
 	{
-		"medalhas": [3.3, 7.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
+		"medalhas": [3.3, 7.0],  # ouro, prata (segundos; acima da prata a passagem fecha, não passa)
 		"nome": "RASTRO NO MATAGAL",
 		"largura": 38,
 		"inicio": Vector2i(2, 11),
@@ -37,7 +37,7 @@ const FASES := {
 	},
 	"03_portal":
 	{
-		"medalhas": [4.0, 8.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
+		"medalhas": [4.0, 8.0],  # ouro, prata (segundos; acima da prata a passagem fecha, não passa)
 		"bonus_pixel": 2.4,  # Pixel Perfeito = ouro + bônus = 6.4 s
 		"nome": "PORTAL DE GOSMA",
 		"largura": 38,
@@ -66,7 +66,7 @@ const FASES := {
 	},
 	"04_parede":
 	{
-		"medalhas": [6.5, 9.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
+		"medalhas": [6.5, 9.0],  # ouro, prata (segundos; acima da prata a passagem fecha, não passa)
 		"bonus_pixel": 1.5,  # Pixel Perfeito = ouro + bônus = 8 s
 		"nome": "VALE DAS PAREDES",
 		"largura": 30,
@@ -96,7 +96,7 @@ const FASES := {
 	},
 	"02_escada":
 	{
-		"medalhas": [2.5, 4.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
+		"medalhas": [2.5, 4.0],  # ouro, prata (segundos; acima da prata a passagem fecha, não passa)
 		"nome": "ESCADA DE GOSMA",
 		"largura": 36,
 		"inicio": Vector2i(2, 13),

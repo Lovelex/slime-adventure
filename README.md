@@ -91,7 +91,7 @@ short glossary of the domain words you will see everywhere:
 | `apresentação` | camera intro flyover to the flag |
 | `olhar` | "look around the map" camera action |
 | `bandeira`, `chegada` | goal flag, arrival |
-| `medalha` (`ouro`, `prata`, `bronze`) | medal (gold, silver, bronze) |
+| `medalha` (`ouro`, `prata`, `FECHADO`) | medal (gold, silver; `FECHADO` = "passage closed", too slow: not a medal, the level restarts) |
 | `chave`, `bloco_chave`, `trancada` | key, key block, locked |
 | `parede_falsa`, `revelar` | false wall (secret passage), reveal |
 | `pixel_perdido` | the "Golden Pixel" collectible |
@@ -159,7 +159,7 @@ and false-wall reveal. It is also the **facade** other nodes query: `buscar_port
 | `scripts/pixel_perdido.gd` | `PixelPerdido` | Golden Pixel: follows the slime Celeste-style, only collected on arrival within gold + bonus time, leaves the level if time runs out. |
 | `scripts/hud.gd` | `Hud` (`CanvasLayer`) | Timers, lives, medal target, pause menu, result panel, magnifier for the last pixel. |
 | `scripts/efeitos.gd`, `fundo.gd` | `Efeitos`, `Fundo` | Flat pixel particles, portal tunnel and preview line; parallax "Alchemist Lab" background with animated sprites. |
-| `scripts/jogo.gd` | autoload `Jogo` | Input map (keyboard + Nintendo-layout pad, remappable), device detection for button prompts, rumble, level list (`res://fases/*.tscn`), options, save file, medals/times/achievements, web scaling, debug mode (dev builds only). |
+| `scripts/jogo.gd` | autoload `Jogo` | Input map (keyboard + any pad by button position, remappable), device and pad-family detection for button prompts (Xbox default, Nintendo/8BitDo, PlayStation), rumble, level list (`res://fases/*.tscn`), options, save file, medals/times/achievements, web scaling, debug mode (dev builds only). |
 | `scripts/tela.gd`, `painel_*.gd` | | Main/end screen, level select, options/controls, achievements, debug panels. |
 | `scripts/estilo_interface.gd`, `fonte_pixel.gd`, `paleta.gd`, `som_interface.gd` | | Shared UI kit, 5x7 bitmap font (with PT-BR accents), official palette, UI sounds synthesized in memory (no audio files). |
 | `scripts/slime_real.gd` | `SlimeReal` (static) | Reward for every achievement ("Golden Slime" in game): golden crown, body and trail. Pink slime/trail colors pass through `SlimeReal.cor()` and the sprite through `SlimeReal.textura()`; on/off in the achievements panel (`Jogo.definir_slime_real`). |

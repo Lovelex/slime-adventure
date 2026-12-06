@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://cenas/chave.tscn" id="7_for4p"]
 [ext_resource type="PackedScene" path="res://cenas/placas/placa_portal.tscn" id="8_toq0l"]
 [ext_resource type="PackedScene" path="res://cenas/pixel_perdido.tscn" id="9_i38mb"]
+[ext_resource type="PackedScene" path="res://cenas/placas/placa_olhar.tscn" id="10_opsid"]
 [ext_resource type="TileSet" uid="uid://duqwl8xhq0rmw" path="res://arte/blocos_chave.tres" id="blocos_chave_tileset"]
 [ext_resource type="Script" uid="uid://bml4xnj8n8dar" path="res://scripts/parede_falsa.gd" id="parede_falsa_script"]
 
@@ -49,7 +50,7 @@ collision_mask = 4
 position = Vector2(656, 160)
 
 [node name="PlacaPortal" parent="." unique_id=941813297 instance=ExtResource("8_toq0l")]
-position = Vector2(97.39514, 160)
+position = Vector2(88, 160)
 
 [node name="PixelPerdido" parent="." unique_id=247011781 instance=ExtResource("9_i38mb")]
 z_index = 4
@@ -57,3 +58,6 @@ texture_filter = 1
 position = Vector2(472, 0)
 collision_layer = 0
 collision_mask = 4
+
+[node name="PlacaOlhar" parent="." unique_id=1023366152 instance=ExtResource("10_opsid")]
+position = Vector2(256, 160)

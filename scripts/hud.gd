@@ -22,6 +22,7 @@ const OPCOES_PAUSA := [
 	"CONTINUAR", "REINICIAR ÚLTIMO PONTO", "REINICIAR FASE", "OPÇÕES", "MENU INICIAL"
 ]
 const OPCAO_PAUSA_ULTIMO_PONTO := 1
+const ATRASO_DICA_REINICIAR := 0.5  ## s depois da passagem fechar, sugere reiniciar no rodapé
 
 var fase: Fase
 var pausado := false
@@ -197,6 +198,16 @@ func _entrada_resultado(delta: float) -> void:
 		fase.escolher_fim(_resultado["opcoes"][_opcao_fim][1])
 
 
+## A passagem fechou há pelo menos ATRASO_DICA_REINICIAR e a slime segue viva na fase
+func _sugerir_reinicio() -> bool:
+	if not fase or not is_instance_valid(fase.slime) or fase.slime.chegou:
+		return false
+	if fase.slime.estado == Slime.Estado.MORTO or fase.medalha_atual() != Fase.Medalha.FECHADO:
+		return false
+	var fechou_em := fase.limite_medalha(Fase.Medalha.PRATA)
+	return fase.tempo_run >= fechou_em + ATRASO_DICA_REINICIAR
+
+
 func _na_ultima_vida() -> bool:
 	var jogo := get_node_or_null("/root/Jogo")
 	if jogo and jogo.debug_vidas_infinitas_ativas():
@@ -246,6 +257,13 @@ func _entrada_pausa() -> void:
 	if not _resultado.is_empty():
 		return
 	var jogo := get_node_or_null("/root/Jogo")
+	# Start (ou P) com o jogo pausado volta para o jogo de onde estiver (opções, debug), menos no
+	# meio de uma troca de botão, em que Start cancela a captura. Esc é pausar e voltar ao mesmo
+	# tempo: nos submenus ele volta uma etapa
+	var so_pausar := _apertou("pausar") and not _apertou("voltar_menu")
+	if pausado and so_pausar and not _painel_opcoes.esta_capturando():
+		_retomar(jogo)
+		return
 	if pausado and _painel_opcoes.aberto:
 		var comandos := {
 			"cima": _apertou("cima"),
@@ -283,6 +301,9 @@ func _entrada_pausa() -> void:
 		return
 	if not pausado:
 		return
+	if _apertou("voltar_menu"):  # voltar no primeiro nível da pausa = voltar para o jogo
+		_retomar(jogo)
+		return
 	var opcoes := _opcoes_pausa_atuais()
 	if _apertou("cima"):
 		_opcao = _proxima_opcao(_opcao, -1, _opcoes_pausa_desabilitadas())
@@ -310,6 +331,14 @@ func _entrada_pausa() -> void:
 				fase.reiniciar_fase()
 			"MENU INICIAL":
 				get_tree().change_scene_to_file.call_deferred("res://cenas/inicio.tscn")
+
+
+func _retomar(jogo: Node) -> void:
+	pausado = false
+	_painel_opcoes.fechar(jogo)
+	_painel_debug.fechar()
+	get_tree().paused = false
+	_tocar_som(jogo, "voltar")
 
 
 func _desenhar() -> void:
@@ -373,23 +402,25 @@ func _desenhar() -> void:
 			Paleta.INTERFACE_TEXTO
 		)
 
-	# 2. Barra compacta no topo central: cronômetro total + run atual + meta da medalha
+	# 2. Barra compacta no topo central: o tempo da run em destaque (é ele que dá a medalha), o
+	# total da fase miúdo ao lado (fonte mini) e a meta da medalha embaixo
 	var medalha := fase.medalha_atual()
 	var limite := fase.limite_medalha(medalha)
 	var nome_medalha := tr(Fase.NOMES_MEDALHA[medalha])
 	var meta: String = (
 		nome_medalha if limite == INF else tr("%s ATÉ %s") % [nome_medalha, _formatar(limite)]
 	)
+	var texto_run := _formatar(fase.tempo_run)
 	var texto_total := _formatar(fase.tempo_total)
-	var texto_run := "RUN " + _formatar(fase.tempo_run)
 	var extra_cadeado := 10.0 if relogio_trancado else 0.0
-	var largura_tempos := (
-		extra_cadeado
-		+ float(FontePixel.largura_linha(texto_total) + 12 + FontePixel.largura_linha(texto_run))
+	var largura_run := float(FontePixel.largura_linha(texto_run, 2))
+	var largura_total := float(
+		maxi(FontePixel.largura_mini("TOTAL"), FontePixel.largura_mini(texto_total))
 	)
+	var largura_tempos := extra_cadeado + largura_run + 6.0 + largura_total
 	var largura_meta := float(FontePixel.largura_linha(meta)) + 12.0
 	var largura_topo := maxf(120.0, maxf(largura_tempos, largura_meta) + 16.0)
-	var caixa_topo := Rect2(roundf(240.0 - largura_topo * 0.5), 4, roundf(largura_topo), 29)
+	var caixa_topo := Rect2(roundf(240.0 - largura_topo * 0.5), 4, roundf(largura_topo), 32)
 	EstiloInterface.desenhar_painel(
 		_tela,
 		caixa_topo,
@@ -401,21 +432,19 @@ func _desenhar() -> void:
 
 	var x_tempos := roundf(240.0 - largura_tempos * 0.5)
 	if relogio_trancado:
-		EstiloInterface.desenhar_icone(_tela, "cadeado", Vector2(x_tempos, 8), Paleta.OURO_LUZ)
+		EstiloInterface.desenhar_icone(_tela, "cadeado", Vector2(x_tempos, 11), Paleta.OURO_LUZ)
 		x_tempos += extra_cadeado
 	FontePixel.desenhar(
-		_tela,
-		texto_total,
-		Vector2(x_tempos, 8),
-		Paleta.OURO_LUZ if relogio_trancado else Paleta.INTERFACE_TEXTO
+		_tela, texto_run, Vector2(x_tempos, 7), Paleta.SLIME_LUZ, 2, HORIZONTAL_ALIGNMENT_LEFT
 	)
-	var x_separador := x_tempos + float(FontePixel.largura_linha(texto_total)) + 5.0
-	_tela.draw_rect(Rect2(x_separador, 8, 1, 7), Paleta.INTERFACE_BORDA_LUZ)
-	FontePixel.desenhar(_tela, texto_run, Vector2(x_separador + 6.0, 8), Paleta.SLIME_LUZ)
+	var x_total := x_tempos + largura_run + 6.0
+	var cor_total := Paleta.OURO_LUZ if relogio_trancado else Paleta.INTERFACE_TEXTO_APAGADO
+	FontePixel.desenhar_mini(_tela, "TOTAL", Vector2(x_total, 8), cor_total)
+	FontePixel.desenhar_mini(_tela, texto_total, Vector2(x_total, 15), cor_total)
 
 	var x_meta := roundf(240.0 - largura_meta * 0.5)
-	EstiloInterface.desenhar_medalha(_tela, Vector2(x_meta + 3.0, 24.0), medalha, 3)
-	FontePixel.desenhar(_tela, meta, Vector2(x_meta + 10.0, 21.0), Fase.cores_medalha(medalha)[0])
+	EstiloInterface.desenhar_medalha(_tela, Vector2(x_meta + 3.0, 28.0), medalha, 3)
+	FontePixel.desenhar(_tela, meta, Vector2(x_meta + 10.0, 25.0), Fase.cores_medalha(medalha)[0])
 
 	# 3. Lupa 4x em moldura escura limpa
 	if _lupa.visible:
@@ -501,6 +530,12 @@ func _desenhar() -> void:
 				]
 			)
 		)
+	elif not pausado and _sugerir_reinicio():
+		# Passagem fechada: não dá mais para passar de fase nesta run, sugere reiniciar
+		var acao_reinicio := tr("REINICIAR FASE") if _na_ultima_vida() else tr("REINICIAR RUN")
+		EstiloInterface.desenhar_rodape(
+			_tela, [[EstiloInterface.rotulo_dica(_tela, "reiniciar_run"), acao_reinicio]]
+		)
 	if pausado:
 		_desenhar_pausa()
 
@@ -582,7 +617,7 @@ func _desenhar_resultado() -> void:
 	var y_cursor := retangulo.position.y + 11.0
 	FontePixel.desenhar(
 		_tela,
-		tr("FASE CONCLUÍDA!") if not reprovou else tr("CHEGOU!"),
+		tr("FASE CONCLUÍDA!") if not reprovou else tr("TEMPO ESGOTADO!"),
 		Vector2(retangulo.position.x, y_cursor),
 		Paleta.INTERFACE_TEXTO,
 		1,
@@ -603,7 +638,7 @@ func _desenhar_resultado() -> void:
 		14
 	)
 
-	var texto_medalha := tr(Fase.NOMES_MEDALHA[medalha]) + "!"
+	var texto_medalha := tr(Fase.NOMES_MEDALHA[medalha]) + ("" if reprovou else "!")
 	var largura_livre := caixa_medalha.size.x - 70.0
 	var escala_medalha := 2 if FontePixel.largura_linha(texto_medalha) * 2 <= largura_livre else 1
 	FontePixel.desenhar(
@@ -683,6 +718,8 @@ func _desenhar_slot_pixel_perdido(estado_pixel: String, placa: Rect2, y_linha: f
 	)
 	# A linha fica centrada pelo texto mais longo, para o slot não pular quando o pixel chega
 	var texto_capturado := tr("PIXEL DOURADO CAPTURADO")
+	if estado_pixel == "ja_tinha":
+		texto_capturado = tr("PIXEL DOURADO JÁ CAPTURADO")
 	var largura_texto := FontePixel.largura_linha(texto_capturado)
 	var centro_slot := Vector2(
 		roundf(240.0 - (largura_texto + 16.0) * 0.5) + 5.0, faixa.position.y + 8.0
@@ -726,6 +763,8 @@ func _desenhar_slot_pixel_perdido(estado_pixel: String, placa: Rect2, y_linha: f
 					Rect2((centro_slot + direcao * raio).round(), Vector2.ONE), Paleta.OURO_LUZ
 				)
 	var texto := texto_capturado if chegou else tr("PIXEL DOURADO")
+	if estado_pixel == "ja_tinha":  # capturado numa vez anterior, não agora
+		texto = tr("PIXEL DOURADO JÁ CAPTURADO")
 	var cor_texto := Paleta.OURO_LUZ if chegou else Paleta.INTERFACE_TEXTO_APAGADO
 	if estado_pixel == "escapou":
 		texto = tr("PIXEL DOURADO ESCAPOU")
@@ -807,7 +846,7 @@ func _desenhar_pausa() -> void:
 	EstiloInterface.desenhar_rebaixado(
 		_tela, caixa_metas, Paleta.INTERFACE_CARTAO, Paleta.INTERFACE_BORDA
 	)
-	# Só Pixel Perfeito (se a fase tem pixel), ouro e prata têm tempo (acima da prata é bronze)
+	# Só Pixel Perfeito (se a fase tem pixel), ouro e prata têm tempo (acima da prata a passagem fecha)
 	var medalhas_com_tempo: Array[int] = [Fase.Medalha.OURO, Fase.Medalha.PRATA]
 	if tem_pixel:
 		medalhas_com_tempo.push_front(Fase.Medalha.PIXEL_PERFEITO)

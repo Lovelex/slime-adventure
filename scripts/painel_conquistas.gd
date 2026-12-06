@@ -17,7 +17,16 @@ const SELECAO_SLIME_REAL := -2
 const SELECAO_AGRADECIMENTOS := -3
 ## Zerar as conquistas: botão embaixo do VOLTAR que abre uma confirmação já em CANCELAR
 const SELECAO_ZERAR := -4
-const CONFIRMACAO := Rect2(110, 92, 260, 84)
+const CONFIRMACAO := Rect2(100, 84, 280, 100)
+## Aviso da confirmação de ZERAR (chaves de tradução em idioma.gd)
+const AVISO_ZERAR := (
+	"APAGA CONQUISTAS, MEDALHAS, TEMPOS E PIXELS\nDOURADOS, E SÓ A FASE 1 FICA LIBERADA.\n"
+	+ "NÃO DÁ PARA DESFAZER."
+)
+const AVISO_ZERAR_COM_SLIME_DOURADA := (
+	"APAGA CONQUISTAS, MEDALHAS, TEMPOS E PIXELS\nDOURADOS, E A SLIME DOURADA VOLTA A FICAR\n"
+	+ "TRANCADA. NÃO DÁ PARA DESFAZER."
+)
 
 var aberto := false
 var _selecao := 0  # índice do cartão, ou SELECAO_VOLTAR quando o botão VOLTAR está selecionado
@@ -152,7 +161,7 @@ func _fechar_confirmacao(zerar: bool, jogo: Node) -> void:
 	if jogo == null:
 		return
 	if zerar:
-		jogo.zerar_conquistas()
+		jogo.zerar_progresso()
 		_carregar(jogo)
 		_selecao = SELECAO_ZERAR
 	if jogo.som_interface:
@@ -502,13 +511,13 @@ func desenhar(item: CanvasItem) -> void:
 		)
 		FontePixel.desenhar(
 			item,
-			item.tr("ZERAR CONQUISTAS"),
+			item.tr("ZERAR PROGRESSO"),
 			detalhe_zerar.position + Vector2(12.0, 9.0),
 			Paleta.INTERFACE_TEXTO
 		)
 		FontePixel.desenhar(
 			item,
-			item.tr("APAGA AS CONQUISTAS PARA FAZER DE NOVO (MEDALHAS E TEMPOS FICAM)"),
+			item.tr("RECOMEÇA DO ZERO: CONQUISTAS, MEDALHAS, TEMPOS E PIXELS DOURADOS"),
 			detalhe_zerar.position + Vector2(12.0, 24.0),
 			Paleta.INTERFACE_TEXTO_SUAVE
 		)
@@ -686,16 +695,14 @@ func _desenhar_rodape_ou_confirmacao(item: CanvasItem, dicas: Array) -> void:
 	)
 	FontePixel.desenhar(
 		item,
-		item.tr("ZERAR TODAS AS CONQUISTAS?"),
+		item.tr("ZERAR TODO O PROGRESSO?"),
 		Vector2(CONFIRMACAO.position.x, CONFIRMACAO.position.y + 12.0),
 		Paleta.INTERFACE_TEXTO,
 		1,
 		HORIZONTAL_ALIGNMENT_CENTER,
 		CONFIRMACAO.size.x
 	)
-	var aviso := item.tr("NÃO DÁ PARA DESFAZER.")
-	if _recompensa:
-		aviso = item.tr("NÃO DÁ PARA DESFAZER. A SLIME DOURADA\nVOLTA A FICAR TRANCADA.")
+	var aviso := item.tr(AVISO_ZERAR_COM_SLIME_DOURADA if _recompensa else AVISO_ZERAR)
 	FontePixel.desenhar(
 		item,
 		aviso,

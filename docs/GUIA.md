@@ -8,16 +8,21 @@ A slime deixa rastro por onde encosta e encolhe estágio por estágio até sobra
 
 ## Controles
 
-| Ação | Teclado | Controle Nintendo (8BitDo) |
-|---|---|---|
-| Andar / mirar o Atravessar (8 direções) | Setas / WASD | D-Pad ou Analógico Esquerdo |
-| Pular (soltar cedo = pulo curto) | C / Z / Espaço / K | **B** (baixo) |
-| Correr (segurar) | Shift / J | **Y** (esquerda), **ZL** ou **ZR** |
-| Atravessar a gosma | X / L | **X** (cima), **L** ou **R** |
-| Confirmar nas telas | Enter / Espaço / C / Z | **Start (`+`)**, **A** (direita) ou **B** (baixo) |
-| Reiniciar a run (gasta a run, como morrer) | R | **Select (`-`)** |
-| Olhar o mapa (a câmera anda pela fase inteira; soltou, volta para a slime) | Segurar Q + Setas / WASD | **Analógico Direito** (ou segurar R3 + D-Pad) |
-| Pausa (continuar / reiniciar último ponto / reiniciar fase / opções / menu inicial) | Esc ou P | **Start (`+`)** |
+Qualquer controle funciona: os botões valem pela **posição** (o de baixo pula em todos). As dicas
+na tela mostram as letras do controle em uso (Xbox, Nintendo/8BitDo ou PlayStation; sem reconhecer,
+Xbox). Em **Opções > Letras do controle** dá para fixar uma delas ou deixar no automático.
+
+| Ação | Teclado | Controle (posição) | Xbox | Nintendo / 8BitDo | PlayStation |
+|---|---|---|---|---|---|
+| Andar / mirar o Atravessar (8 direções) | Setas / WASD | D-Pad ou analógico esquerdo | | | |
+| Pular (soltar cedo = pulo curto) | C / Z / Espaço / K | baixo | **A** | **B** | **✕** |
+| Correr (segurar) | Shift / J | esquerda ou gatilhos | **X**, LT, RT | **Y**, ZL, ZR | **□**, L2, R2 |
+| Atravessar a gosma | X / L | cima ou ombros | **Y**, LB, RB | **X**, L, R | **△**, L1, R1 |
+| Selecionar nos menus | Enter / Espaço / C / Z | baixo | **A** | **B** | **✕** |
+| Voltar uma etapa nos menus (no menu de pausa, volta para o jogo) | Esc / Backspace | cima | **Y** | **X** | **△** |
+| Reiniciar a run (gasta a run, como morrer) | R | Select | View | Select (`-`) | Share |
+| Olhar o mapa (a câmera anda pela fase inteira; soltou, volta para a slime) | Segurar Q + Setas / WASD | analógico direito (ou segurar o clique dele + D-Pad) | | | |
+| Pausa (continuar / reiniciar último ponto / reiniciar fase / opções / menu inicial); pausado, Start volta para o jogo de qualquer submenu | Esc ou P | Start | Menu | Start (`+`) | Options |
 | Tela cheia | F11 | — |
 
 **Na parede (estilo Super Meat Boy):** basta segurar na direção da parede no ar para deslizar devagar pintando a superfície; aperte **Pulo** para chutar para o outro lado (sem botão de agarrar).
@@ -31,11 +36,11 @@ A slime deixa rastro por onde encosta e encolhe estágio por estágio até sobra
 
 ## Idioma
 
-O jogo abre em **inglês** (padrão da jam). Para jogar em português: **Tab** ou **Select** na tela inicial, ou a opção de idioma no menu de pausa. A escolha fica salva. Textos novos são escritos em português com `tr("...")` e a versão em inglês vai em `scripts/idioma.gd`.
+O jogo abre em **inglês** (padrão da jam). Para jogar em português: **Tab** na tela inicial, ou a opção de idioma nas Opções (menu inicial ou pausa). A escolha fica salva. Textos novos são escritos em português com `tr("...")` e a versão em inglês vai em `scripts/idioma.gd`.
 
 ## Medalhas
 
-Cada fase tem 2 tempos no nó raiz (Inspector > **Medalhas**): `Tempo Ouro` e `Tempo Prata`, em segundos, contados no cronômetro da run (cada run nova volta a valer ouro); o menu de pausa mostra os 2 tempos. Acima da prata é **bronze**: a slime chega, mas a fase recomeça; só passa de fase com prata ou melhor. O **Pixel Dourado é tudo ou nada**: carregando ele, a meta é a medalha **Pixel Perfeito** (acima do ouro), chegar até `Tempo Ouro` + `Bonus Pixel` (o custo do desvio até ele, padrão 2 s); o HUD mostra "PIXEL PERFEITO ATÉ" e a pausa mostra os 3 tempos. É o único jeito de coletar o pixel; se o tempo passa do ouro + bônus, o pixel **vai embora da fase**, esteja com a slime ou ainda no lugar (treme, sobe em ziguezague e some; escondido num segredo ainda fechado, some sem aparecer). Nessa run não dá para pegar de novo (se ele estava com a slime, o bônus continua valendo para a prata); na run seguinte ele está de volta no lugar. A chegada (nó **Bandeira**) aparece no jogo como um ralo no chão com um poste de lâmpada; a luz muda de cor conforme a medalha que ainda dá para pegar. Posicione ela no chão com espaço livre de ~1,5 tile à esquerda (poste) e 1 tile para cada lado (grade); desmarcando `Visual Ralo` no Inspector volta a bandeira antiga. Na placa de conclusão e na pausa, **REINICIAR ÚLTIMO PONTO** faz o mesmo que o Select (gasta a run e volta com a vida que sobrar, rastro mantido) e fica desabilitado na última vida; **REINICIAR FASE** recomeça a fase com as 3 runs.
+Cada fase tem 2 tempos no nó raiz (Inspector > **Medalhas**): `Tempo Ouro` e `Tempo Prata`, em segundos, contados no cronômetro da run (cada run nova volta a valer ouro); o menu de pausa mostra os 2 tempos. Acima da prata a **passagem fecha** (não é medalha, é falha): a lâmpada do ralo pisca e apaga, a slime chega, mas a fase recomeça; só passa de fase com prata ou melhor. O **Pixel Dourado é tudo ou nada**: carregando ele, a meta é a medalha **Pixel Perfeito** (acima do ouro), chegar até `Tempo Ouro` + `Bonus Pixel` (o custo do desvio até ele, padrão 2 s); o HUD mostra "PIXEL PERFEITO ATÉ" e a pausa mostra os 3 tempos. É o único jeito de coletar o pixel; se o tempo passa do ouro + bônus, o pixel **vai embora da fase**, esteja com a slime ou ainda no lugar (treme, sobe em ziguezague e some; escondido num segredo ainda fechado, some sem aparecer). Nessa run não dá para pegar de novo (se ele estava com a slime, o bônus continua valendo para a prata); na run seguinte ele está de volta no lugar. A chegada (nó **Bandeira**) aparece no jogo como um ralo no chão com um poste de lâmpada; a luz muda de cor conforme a medalha que ainda dá para pegar. Posicione ela no chão com espaço livre de ~1,5 tile à esquerda (poste) e 1 tile para cada lado (grade); desmarcando `Visual Ralo` no Inspector volta a bandeira antiga. Na placa de conclusão e na pausa, **REINICIAR ÚLTIMO PONTO** faz o mesmo que o Select (gasta a run e volta com a vida que sobrar, rastro mantido) e fica desabilitado na última vida; **REINICIAR FASE** recomeça a fase com as 3 runs.
 
 A melhor medalha de cada fase fica salva. No menu inicial, **COMEÇAR JOGO** abre a lista de fases com a melhor medalha de cada uma: dá para entrar nas já vencidas (prata ou melhor) e na seguinte à última vencida (a fase 1 sempre, marcada NOVA!); as outras aparecem trancadas. A lista abre na fase liberada mais adiantada. Cada fase vencida mostra também o melhor tempo de run sem o Pixel Dourado (relógio) e, se a fase tem um, o melhor tempo trazendo ele (salvos em `user://config.cfg` [tempos]). A pausa mostra os mesmos recordes da fase atual.
 

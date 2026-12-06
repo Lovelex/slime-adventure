@@ -1,8 +1,13 @@
 extends Node
-## Autoload: controles (teclado + controle Nintendo/8BitDo), opções salvas (volume,
-## tela cheia, idioma e remapeamento de botões), lista de fases e troca de fase.
+## Autoload: controles (teclado + qualquer controle, com as dicas nas letras de Xbox, Nintendo
+## ou PlayStation), opções salvas (volume, tela cheia, idioma e remapeamento de botões), lista de
+## fases e troca de fase.
 ## As fases são todas as cenas .tscn em res://fases/, em ordem alfabética
 ## (01_..., 02_..., ...). Para criar uma fase nova basta duplicar uma cena lá.
+
+## Família do controle em uso, para as dicas mostrarem as letras certas. Os botões são lidos pela
+## posição (o de baixo pula em todos); só o nome muda. Sem reconhecer, vale Xbox.
+enum FamiliaControle { XBOX, NINTENDO, PLAYSTATION }
 
 const VERSAO_MEDALHAS := 2  ## ver _migrar_medalhas
 const PASTA_FASES := "res://fases/"
@@ -11,7 +16,19 @@ const CENA_AGRADECIMENTOS := "res://cenas/agradecimentos.tscn"
 const CENA_PIXEL_PERDIDO := "res://cenas/pixel_perdido.tscn"
 
 const VOLUME_PASSOS_MAXIMO := 10
+const FABRICANTE_SONY := 0x054C
+const FABRICANTE_NINTENDO := 0x057E
+const FABRICANTE_8BITDO := 0x2DC8  ## modo Switch/DInput com letras da Nintendo
+## Rótulos por família: baixo, direita, esquerda, cima, ombros, gatilhos, select/start, sticks
+const ROTULOS_CONTROLE := {
+	FamiliaControle.XBOX: ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "VIEW", "MENU", "LS", "RS"],
+	FamiliaControle.NINTENDO:
+	["B", "A", "Y", "X", "L", "R", "ZL", "ZR", "SELECT", "START", "L3", "R3"],
+	FamiliaControle.PLAYSTATION:
+	["✕", "○", "□", "△", "L1", "R1", "L2", "R2", "SHARE", "OPTIONS", "L3", "R3"],
+}
 const VOLUME_PASSOS_PADRAO := 8
+const ROTULOS_AUTOMATICO := -1  ## letras do controle seguem a detecção
 
 ## Ações que o jogador pode remapear na tela de Opções > Controles
 const ACOES_REMAPEAVEIS := [
@@ -33,7 +50,8 @@ const PADROES_TECLADO := {
 const PADROES_CONTROLE_BOTOES := {
 	"pulo": [JOY_BUTTON_A],
 	"correr": [JOY_BUTTON_X],
-	"atravessar": [JOY_BUTTON_Y, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_LEFT_SHOULDER],
+	# O primeiro é o principal (o que aparece nas dicas e nas placas): o ombro R
+	"atravessar": [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_Y],
 	"reiniciar_run": [JOY_BUTTON_BACK],
 	"olhar": [JOY_BUTTON_RIGHT_STICK],
 }
@@ -54,6 +72,10 @@ const ZONAS_MORTAS := {
 	"olhar": 0.25,
 }
 
+## Seções do save apagadas por "ZERAR" no painel de conquistas (idioma, controles, volume e debug
+## ficam)
+const SECOES_DE_PROGRESSO := ["conquistas", "medalhas", "tempos", "pixels_perdidos"]
+
 var fases: PackedStringArray = []
 ## os testes trocam por outro arquivo para não mexer no save do jogador
 var arquivo_config := "user://config.cfg"
@@ -63,6 +85,10 @@ var som_jogo: SomJogo  ## efeitos da gameplay (scripts/som_jogo.gd)
 var capturando_entrada := false
 ## Último dispositivo usado: as dicas de tela mostram só as teclas dele (teclado/mouse ou controle)
 var usando_controle := false
+## Letras que as dicas mostram: a escolhida nas Opções ou, no automático, a do último controle
+## usado (ou conectado ao abrir)
+var familia_controle := FamiliaControle.XBOX
+var rotulos_escolhidos := ROTULOS_AUTOMATICO  ## FamiliaControle ou ROTULOS_AUTOMATICO
 ## Aparelho de controle que as ações aceitam (-1 = qualquer um). tools/teste.gd troca para um
 ## que não existe, para um controle de verdade conectado não mexer na slime no meio dos testes.
 var aparelho_dos_controles := -1
@@ -78,6 +104,8 @@ var debug_trancar_relogio := false
 var debug_liberar_fases := false
 ## Para onde a tela de agradecimentos vai quando o jogador sai dela
 var destino_depois_agradecimentos := "res://cenas/inicio.tscn"
+
+var _familia_detectada := FamiliaControle.XBOX
 
 var _aviso_conquista: Node2D  # plaquinha de conquista (fica numa CanvasLayer acima de tudo)
 var _volume_passos := VOLUME_PASSOS_PADRAO
@@ -104,8 +132,16 @@ func _ready() -> void:
 	if debug_disponivel():
 		_carregar_debug(configuracao)
 	usando_controle = not Input.get_connected_joypads().is_empty()
+	if usando_controle:
+		_familia_detectada = familia_do_aparelho(Input.get_connected_joypads()[0])
+	rotulos_escolhidos = int(configuracao.get_value("jogo", "rotulos_controle", ROTULOS_AUTOMATICO))
+	if not ROTULOS_CONTROLE.has(rotulos_escolhidos):
+		rotulos_escolhidos = ROTULOS_AUTOMATICO
+	_aplicar_rotulos()
 	# window_input chega antes de qualquer nó tratar o evento (as telas marcam como tratado)
 	get_window().window_input.connect(_detectar_dispositivo)
+	# O controle costuma conectar um instante depois de abrir: as letras seguem quem chegou
+	Input.joy_connection_changed.connect(_controle_conectado)
 	_listar_fases()
 	atualizar_slime_real()
 	if OS.has_feature("web"):
@@ -196,6 +232,31 @@ func alternar_idioma() -> void:
 	configuracao.save(arquivo_config)
 
 
+## Passa as letras do controle para a próxima opção (automático -> Xbox -> Nintendo ->
+## PlayStation -> automático, ou para trás com sentido -1) e salva
+func alternar_rotulos_controle(sentido := 1) -> void:
+	var opcoes := [ROTULOS_AUTOMATICO] + ROTULOS_CONTROLE.keys()
+	var atual := opcoes.find(rotulos_escolhidos)
+	rotulos_escolhidos = opcoes[posmod(atual + sentido, opcoes.size())]
+	_aplicar_rotulos()
+	var configuracao := ConfigFile.new()
+	configuracao.load(arquivo_config)
+	configuracao.set_value("jogo", "rotulos_controle", rotulos_escolhidos)
+	configuracao.save(arquivo_config)
+
+
+func _controle_conectado(aparelho: int, conectado: bool) -> void:
+	if conectado:
+		_familia_detectada = familia_do_aparelho(aparelho)
+		_aplicar_rotulos()
+
+
+func _aplicar_rotulos() -> void:
+	familia_controle = (
+		_familia_detectada if rotulos_escolhidos == ROTULOS_AUTOMATICO else rotulos_escolhidos
+	)
+
+
 func obter_volume_passos() -> int:
 	return _volume_passos
 
@@ -244,7 +305,7 @@ func alternar_tela_cheia() -> void:
 	definir_tela_cheia(not esta_tela_cheia())
 
 
-# --- Remapeamento de controles (teclado e controle Nintendo/8BitDo) -----------
+# --- Remapeamento de controles (teclado e controle) ------------------------------
 func _carregar_controles_personalizados(configuracao: ConfigFile) -> void:
 	_teclas_personalizadas.clear()
 	_controles_personalizados.clear()
@@ -389,6 +450,8 @@ func _detectar_dispositivo(evento: InputEvent) -> void:
 		or (evento is InputEventJoypadMotion and absf(evento.axis_value) > 0.5)
 	):
 		usando_controle = true
+		_familia_detectada = familia_do_aparelho(evento.device)
+		_aplicar_rotulos()
 	elif (
 		(evento is InputEventKey and evento.pressed)
 		or (evento is InputEventMouseButton and evento.pressed)
@@ -407,19 +470,19 @@ func rotulo_dica(nome: String) -> String:
 			return "D-PAD" if usando_controle else "< >"
 		"confirmar":
 			return (
-				nome_botao_controle("botao", JOY_BUTTON_B)
+				nome_botao_controle("botao", JOY_BUTTON_A, familia_controle)
 				if usando_controle
 				else nome_tecla(KEY_ENTER)
 			)
 		"voltar":
 			return (
-				nome_botao_controle("botao", JOY_BUTTON_BACK)
+				nome_botao_controle("botao", JOY_BUTTON_Y, familia_controle)
 				if usando_controle
 				else nome_tecla(KEY_ESCAPE)
 			)
 		"cancelar_captura":
 			return (
-				nome_botao_controle("botao", JOY_BUTTON_START)
+				nome_botao_controle("botao", JOY_BUTTON_START, familia_controle)
 				if usando_controle
 				else nome_tecla(KEY_ESCAPE)
 			)
@@ -438,7 +501,7 @@ func rotulo_tecla_acao(nome_acao: String) -> String:
 
 func rotulo_controle_acao(nome_acao: String) -> String:
 	var controle := obter_controle_principal(nome_acao)
-	return nome_botao_controle(controle["tipo"], int(controle["codigo"]))
+	return nome_botao_controle(controle["tipo"], int(controle["codigo"]), familia_controle)
 
 
 static func nome_tecla(codigo_tecla: int) -> String:
@@ -473,36 +536,39 @@ static func nome_tecla(codigo_tecla: int) -> String:
 	return texto if not texto.is_empty() else "?"
 
 
-static func nome_botao_controle(tipo: String, codigo: int) -> String:
+## Nome do botão/eixo na família do controle (Xbox se não informada)
+static func nome_botao_controle(
+	tipo: String, codigo: int, familia := FamiliaControle.XBOX
+) -> String:
+	var rotulos: Array = ROTULOS_CONTROLE[familia]
 	if tipo == "eixo":
 		match codigo:
 			JOY_AXIS_TRIGGER_LEFT:
-				return "ZL"
+				return rotulos[6]
 			JOY_AXIS_TRIGGER_RIGHT:
-				return "ZR"
+				return rotulos[7]
 		return "AXIS"
-	# Rótulos no padrão Nintendo (8BitDo)
 	match codigo:
 		JOY_BUTTON_A:
-			return "B"
+			return rotulos[0]
 		JOY_BUTTON_B:
-			return "A"
+			return rotulos[1]
 		JOY_BUTTON_X:
-			return "Y"
+			return rotulos[2]
 		JOY_BUTTON_Y:
-			return "X"
+			return rotulos[3]
 		JOY_BUTTON_LEFT_SHOULDER:
-			return "L"
+			return rotulos[4]
 		JOY_BUTTON_RIGHT_SHOULDER:
-			return "R"
+			return rotulos[5]
 		JOY_BUTTON_BACK:
-			return "SELECT"
+			return rotulos[8]
 		JOY_BUTTON_START:
-			return "START"
+			return rotulos[9]
 		JOY_BUTTON_LEFT_STICK:
-			return "L3"
+			return rotulos[10]
 		JOY_BUTTON_RIGHT_STICK:
-			return "R3"
+			return rotulos[11]
 		JOY_BUTTON_DPAD_UP:
 			return "D-UP"
 		JOY_BUTTON_DPAD_DOWN:
@@ -512,6 +578,33 @@ static func nome_botao_controle(tipo: String, codigo: int) -> String:
 		JOY_BUTTON_DPAD_RIGHT:
 			return "D-RIGHT"
 	return "BTN%d" % codigo
+
+
+func familia_do_aparelho(aparelho: int) -> FamiliaControle:
+	var informacoes := Input.get_joy_info(aparelho)
+	return familia_do_controle(
+		Input.get_joy_name(aparelho) + " " + str(informacoes.get("raw_name", "")),
+		int(informacoes.get("vendor_id", 0))
+	)
+
+
+## Família pelo nome e pelo fabricante (USB vendor id) que o sistema informa. 8BitDo vale Nintendo,
+## menos no modo XInput, quando ele se apresenta como controle de Xbox.
+static func familia_do_controle(nome: String, fabricante: int) -> FamiliaControle:
+	var minusculo := nome.to_lower()
+	if fabricante == FABRICANTE_SONY:
+		return FamiliaControle.PLAYSTATION
+	for marca in ["playstation", "dualshock", "dualsense", "ps3", "ps4", "ps5", "sony"]:
+		if minusculo.contains(marca):
+			return FamiliaControle.PLAYSTATION
+	if minusculo.contains("xbox") or minusculo.contains("x-box") or minusculo.contains("xinput"):
+		return FamiliaControle.XBOX
+	if fabricante in [FABRICANTE_NINTENDO, FABRICANTE_8BITDO]:
+		return FamiliaControle.NINTENDO
+	for marca in ["nintendo", "switch", "pro controller", "joy-con", "8bitdo"]:
+		if minusculo.contains(marca):
+			return FamiliaControle.NINTENDO
+	return FamiliaControle.XBOX
 
 
 # --- Pixels Perdidos (colecionável salvo por fase) -----------------------------
@@ -579,13 +672,15 @@ func tem_conquista(identificador: String) -> bool:
 
 
 # --- Slime Real e agradecimentos (recompensa por todas as conquistas) ----------
-## Apaga as conquistas (painel de conquistas > ZERAR, com confirmação). Medalhas, tempos e Pixels
-## Dourados ficam; a Slime Dourada volta a ficar trancada.
-func zerar_conquistas() -> void:
+## Recomeço do zero (painel de conquistas > ZERAR, com confirmação): apaga conquistas, medalhas,
+## tempos e Pixels Dourados (SECOES_DE_PROGRESSO). A Slime Dourada volta a ficar trancada e a
+## lista de fases volta a liberar só a fase 1; idioma, controles e volume ficam.
+func zerar_progresso() -> void:
 	var configuracao := ConfigFile.new()
 	configuracao.load(arquivo_config)
-	if configuracao.has_section("conquistas"):
-		configuracao.erase_section("conquistas")
+	for secao in SECOES_DE_PROGRESSO:
+		if configuracao.has_section(secao):
+			configuracao.erase_section(secao)
 	if configuracao.has_section_key("extras", "agradecimentos_pendentes"):
 		configuracao.erase_section_key("extras", "agradecimentos_pendentes")
 	configuracao.save(arquivo_config)
@@ -689,7 +784,7 @@ func melhor_medalha(caminho_fase: String) -> int:
 	var nome_fase := caminho_fase.get_file().get_basename()
 	if configuracao.has_section_key("medalhas", nome_fase):
 		var medalha := int(configuracao.get_value("medalhas", nome_fase))
-		# bronze de saves antigos não vence mais
+		# passagem fechada (bronze de saves antigos) não vence
 		return medalha if medalha <= Fase.MEDALHA_PARA_PASSAR else -1
 	if configuracao.get_value("ouros", nome_fase, false):
 		return Fase.Medalha.OURO
@@ -885,17 +980,13 @@ func _criar_controles() -> void:
 	_acao("camera_cima", [], [], [[JOY_AXIS_RIGHT_Y, -1.0]], 0.3)
 	_acao("camera_baixo", [], [], [[JOY_AXIS_RIGHT_Y, 1.0]], 0.3)
 
+	# Menus no controle (letras Nintendo): B (baixo) seleciona, X (cima) volta uma etapa, Start
+	# só pausa/despausa; A (direita) e Select não fazem nada nos menus
 	_acao("pausar", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], [], 0.25)
-	_acao("voltar_menu", [KEY_ESCAPE, KEY_BACKSPACE], [JOY_BUTTON_BACK], [], 0.25)
-	# Troca rápida de idioma
-	_acao("idioma", [KEY_TAB], [JOY_BUTTON_BACK], [], 0.25)
-	_acao(
-		"confirmar",
-		[KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_C, KEY_Z],
-		[JOY_BUTTON_START, JOY_BUTTON_B, JOY_BUTTON_A],
-		[],
-		0.25
-	)
+	_acao("voltar_menu", [KEY_ESCAPE, KEY_BACKSPACE], [JOY_BUTTON_Y], [], 0.25)
+	# Troca rápida de idioma (só teclado)
+	_acao("idioma", [KEY_TAB], [], [], 0.25)
+	_acao("confirmar", [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_C, KEY_Z], [JOY_BUTTON_A], [], 0.25)
 	_acao("tela_cheia", [KEY_F11], [], [], 0.25)
 
 

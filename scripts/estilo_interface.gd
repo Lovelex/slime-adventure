@@ -75,6 +75,16 @@ const ICONES := {
 		"##...##",
 		".......",
 	],
+	"botoes":  # os quatro botões de ação do controle (losango)
+	[
+		"..###..",
+		"..###..",
+		"##...##",
+		"##...##",
+		"##...##",
+		"..###..",
+		"..###..",
+	],
 	"voltar":
 	[
 		"...#...",
@@ -335,6 +345,7 @@ static func desenhar_icone_conquista(
 ## Medalha pixel-perfect com aro, centro e brilho (substitui draw_circle suavizado em menus)
 static func desenhar_medalha(item: CanvasItem, centro: Vector2, medalha: int, raio: int) -> void:
 	var cores := Fase.cores_medalha(medalha)
+	var fechado := medalha == Fase.Medalha.FECHADO
 	var ponto := centro.round()
 	var raio_quadrado_externo := float(raio + 1) * float(raio + 1)
 	var raio_quadrado_meio := float(raio) * float(raio)
@@ -355,9 +366,18 @@ static func desenhar_medalha(item: CanvasItem, centro: Vector2, medalha: int, ra
 						+ (deslocamento_y + 1) * (deslocamento_y + 1)
 					)
 				)
-				if distancia_luz <= raio_quadrado_luz - 0.5:
+				if distancia_luz <= raio_quadrado_luz - 0.5 and not fechado:
 					cor = cores[0]
 			item.draw_rect(Rect2(ponto.x + deslocamento_x, ponto.y + deslocamento_y, 1, 1), cor)
+	# Ralo fechado não é medalha: disco apagado com um X vermelho (entrada bloqueada)
+	if fechado:
+		var braco := maxi(1, raio - 1 - raio / 4)
+		var espessura := 1 if raio < 6 else 2
+		for passo in range(-braco, braco + 1):
+			for desvio in espessura:
+				item.draw_rect(Rect2(ponto.x + passo + desvio, ponto.y + passo, 1, 1), cores[0])
+				item.draw_rect(Rect2(ponto.x + passo + desvio, ponto.y - passo, 1, 1), cores[0])
+		return
 	# Pixel Perfeito: ouro com o Pixel Dourado no meio, trocando de cor
 	if medalha == Fase.Medalha.PIXEL_PERFEITO:
 		var cor_pixel: Color = PixelPerdido.CORES[

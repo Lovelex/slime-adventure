@@ -131,6 +131,10 @@ func revelar() -> void:
 	if _frestas:
 		_frestas.visible = false
 	transicao.tween_property(_caverna, "modulate:a", 1.0, DURACAO_REVELAR)
+	# Som posicional saindo do meio do trecho revelado
+	var tamanho := float(tile_set.tile_size.x) if tile_set else 16.0
+	var centro := Vector2(get_used_rect().get_center()) * tamanho
+	SomJogo.tocar_em(self, "passagem_descoberta", self, centro)
 	foi_revelada.emit()
 
 

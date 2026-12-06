@@ -128,6 +128,13 @@ const LAMPADA := [
 	".nno.",
 	" ... ",
 ]
+## Binóculo visto de frente, por cima dos olhos da slime (lentes azuladas com brilho)
+const BINOCULO := [
+	" ... ... ",
+	".hgh.hgh.",
+	".ihi.ihi.",
+	" ... ... ",
+]
 const FANTASMA := {".": "t", "k": "u", "l": "u", "p": "u"}
 
 
@@ -135,6 +142,7 @@ func _initialize() -> void:
 	var placas := {
 		"placa_chave": _ilustrar_chave,
 		"placa_correr": _ilustrar_correr,
+		"placa_olhar": _ilustrar_olhar,
 		"placa_desfazendo": _ilustrar_desfazendo,
 		"placa_pixel": _ilustrar_pixel,
 		"placa_portal": _ilustrar_portal,
@@ -232,6 +240,51 @@ func _ilustrar_pixel(imagem: Image) -> void:
 	_tracejado(imagem, _curva(Vector2(18, 16), Vector2(19, 22), Vector2(23, 19)))
 	_carimbo(imagem, 24, 20, SLIME)
 	_ralo(imagem, 42)
+
+
+## Olhar o mapa: a slime olha de binóculo e a vista ampliada (dois círculos) mostra o ralo longe
+func _ilustrar_olhar(imagem: Image) -> void:
+	_chao(imagem, 8, 22)
+	_carimbo(imagem, 9, 20, SLIME)
+	_carimbo(imagem, 9, 22, BINOCULO)
+	# Zoom: duas linhas abrindo do binóculo até a vista
+	_tracejado(imagem, _linha(Vector2i(19, 22), Vector2i(28, 12)), 1, 1)
+	_tracejado(imagem, _linha(Vector2i(19, 25), Vector2i(28, 25)), 1, 1)
+	_vista_binoculo(imagem)
+
+
+## A vista do binóculo: dois círculos sobrepostos (contorno), com o chão, a grade e a lâmpada acesa
+func _vista_binoculo(imagem: Image) -> void:
+	for y in range(PAPEL.position.y, PAPEL.end.y):
+		for x in range(PAPEL.position.x, PAPEL.end.x):
+			if not _na_vista(x, y):
+				continue
+			var borda := false
+			for vizinho: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if not _na_vista(x + vizinho.x, y + vizinho.y):
+					borda = true
+			if borda:
+				_pintar(imagem, x, y, ".")
+	# Dentro da vista: chão, ralo com luz subindo e o poste com a lâmpada
+	for x in range(30, 52):
+		if _na_vista(x, 23) and _na_vista(x - 1, 23) and _na_vista(x + 1, 23):
+			_pintar(imagem, x, 23, ".")
+	_retangulo(imagem, 34, 22, 9, 2, ".")
+	for x in range(35, 42, 2):
+		_pintar(imagem, x, 22, "L")
+	_retangulo(imagem, 35, 23, 7, 1, "D")
+	for luz: Vector2i in [Vector2i(36, 19), Vector2i(38, 17), Vector2i(40, 20), Vector2i(37, 15)]:
+		_pintar(imagem, luz.x, luz.y, "n")
+	_retangulo(imagem, 45, 16, 3, 7, ".")
+	_retangulo(imagem, 46, 16, 1, 7, "L")
+	_carimbo(imagem, 44, 12, LAMPADA)
+
+
+func _na_vista(x: int, y: int) -> bool:
+	for centro: Vector2i in [Vector2i(36, 18), Vector2i(45, 18)]:
+		if Vector2(x - centro.x, y - centro.y).length() <= 8.4:
+			return true
+	return false
 
 
 ## Atravessar: slime entra na gosma de um lado da pedra e sai do outro

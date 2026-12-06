@@ -42,13 +42,15 @@ func _init() -> void:
 	_gerar("pixel_pego", 0.6, _pixel_pego, 0.55)
 	_gerar("pixel_fugindo", 1.75, _pixel_fugindo, 0.6)
 	_gerar("cadeado", 0.62, _cadeado, 0.7)
-	_gerar("fim_bronze", 1.9, _fim_bronze, 0.6)
+	_gerar("fim_fechado", 1.9, _fim_fechado, 0.6)
 	_gerar("fim_prata", 1.1, _fim_prata, 0.6)
 	_gerar("fim_ouro", 1.6, _fim_ouro, 0.65)
 	_gerar("fim_pixel_perfeito", 2.4, _fim_pixel_perfeito, 0.65)
 	_gerar("fogos_subida", 0.55, _fogos_subida, 0.35)
 	_gerar("fogos_estouro", 1.2, _fogos_estouro, 0.6)
 	_gerar("morte", 0.24, _morte, 0.5)
+	_gerar("passagem_fechando", 1.2, _passagem_fechando, 0.6)
+	_gerar("passagem_descoberta", 1.5, _passagem_descoberta, 0.6)
 	quit()
 
 
@@ -180,8 +182,8 @@ func _fogos_estouro() -> void:
 		_ruido(inicio, 0.025, 5000.0, 3500.0, 0.35 * (1.0 - inicio * 0.6), 3.0)
 
 
-## Bronze: "uá-uá-uá-uáaaa" de trombone triste (chegou, mas não passa de fase)
-func _fim_bronze() -> void:
+## Ralo fechado: "uá-uá-uá-uáaaa" de trombone triste (chegou, mas não passa de fase)
+func _fim_fechado() -> void:
 	var notas := [SOL_4, FA_SUSTENIDO_4, FA_4]
 	for indice in notas.size():
 		_trombone(indice * 0.32, 0.30, notas[indice], notas[indice] * 0.985, 0.0)
@@ -297,6 +299,64 @@ func _trombone(
 		vibrato * 0.08,
 		5.5
 	)
+
+
+## Passagem fechando (o ralo desliga ao passar da prata): lâmpada de holofote falhando. Estalo, dois
+## "zzt" de zumbido elétrico, e o relé desarmando com a energia caindo. Os tempos batem com a
+## piscada do ralo (Ralo.PISCADAS_FECHANDO)
+func _passagem_fechando() -> void:
+	_estalo_eletrico(0.0, 0.5)
+	_zumbido_eletrico(0.07, 0.10, 0.55)
+	_estalo_eletrico(0.17, 0.6)
+	_zumbido_eletrico(0.26, 0.08, 0.8)
+	_estalo_eletrico(0.34, 0.4)
+	# 0,40 s: relé desarmando ("TCHUNK") e a energia descendo até sumir
+	_voz(0.40, 0.14, 110.0, 45.0, "seno", 1.0, 0.002, 2.0)
+	_ruido(0.40, 0.08, 1800.0, 300.0, 0.6, 2.0)
+	_estalo_eletrico(0.40, 0.8)
+	_voz(0.42, 0.75, 120.0, 28.0, "quadrada", 0.16, 0.01, 1.6)
+	_voz(0.42, 0.75, 240.0, 56.0, "seno", 0.18, 0.01, 1.8)
+	# Filamento esfriando: chiadinho que some
+	_ruido(0.45, 0.5, 4200.0, 2500.0, 0.06, 2.5)
+
+
+## Passagem secreta descoberta (parede falsa revelada): a pedra falsa desmorona (estrondo grave com
+## pedrinhas estalando) e um arpejo misterioso de "achou um segredo" sobe por cima
+func _passagem_descoberta() -> void:
+	_ruido(0.0, 0.55, 500.0, 140.0, 0.9, 1.4, 0.01)
+	_voz(0.0, 0.5, 80.0, 48.0, "seno", 0.9, 0.006, 1.6)
+	_voz(0.0, 0.35, 160.0, 90.0, "triangulo", 0.3, 0.006, 2.0)
+	for pedrinha in 9:
+		var inicio := 0.03 + _gerador_aleatorio.randf() * 0.5
+		var corte := _gerador_aleatorio.randf_range(1800.0, 3600.0)
+		_ruido(inicio, 0.02, corte, corte * 0.7, _gerador_aleatorio.randf_range(0.25, 0.5), 3.0)
+	# Segredo: arpejo em mi menor com sétima, sinos suaves subindo
+	var notas := [MI_5, SOL_5, SI_5, RE_6, MI_6]
+	for indice in notas.size():
+		_sino(0.28 + indice * 0.09, 0.9 - indice * 0.08, notas[indice], 0.32)
+
+
+## Estalo elétrico seco (contato faiscando)
+func _estalo_eletrico(inicio: float, volume: float) -> void:
+	_ruido(inicio, 0.014, 5200.0, 2600.0, volume, 3.0)
+	_voz(inicio, 0.02, 2300.0, 1700.0, "quadrada", volume * 0.2, 0.0005, 3.0)
+
+
+## Zumbido de lâmpada acesa com mau contato: 120 Hz quadrado com harmônicos e chiado
+func _zumbido_eletrico(inicio: float, duracao: float, volume: float) -> void:
+	_voz(inicio, duracao, 120.0, 118.0, "quadrada", volume * 0.5, 0.003, 0.3)
+	for harmonico: float in [2.0, 3.0, 5.0]:
+		_voz(
+			inicio,
+			duracao,
+			120.0 * harmonico,
+			118.0 * harmonico,
+			"seno",
+			volume / harmonico,
+			0.003,
+			0.3
+		)
+	_ruido(inicio, duracao, 3500.0, 3000.0, volume * 0.3, 0.3)
 
 
 ## Estalo metálico: ruído agudo bem curto + parciais inarmônicas que somem rápido
