@@ -80,6 +80,7 @@ func _gerar(nome: String, duracao: float, compor: Callable, pico: float) -> void
 
 # --- Sons -----------------------------------------------------------------------
 
+
 ## Pulo: "blup" de gosma subindo, com um respingo curto no começo
 func _pulo() -> void:
 	_voz(0.0, 0.13, 210.0, 560.0, "seno", 1.0, 0.004, 1.6)
@@ -128,7 +129,16 @@ func _pixel_fugindo() -> void:
 	var tempo := 0.0
 	var alto := false
 	while tempo < 0.40:
-		_voz(tempo, passo, SOL_6 if alto else MI_6, SOL_6 if alto else MI_6, "pulso", 0.35, 0.002, 0.4)
+		_voz(
+			tempo,
+			passo,
+			SOL_6 if alto else MI_6,
+			SOL_6 if alto else MI_6,
+			"pulso",
+			0.35,
+			0.002,
+			0.4
+		)
 		alto = not alto
 		tempo += passo
 	# Sobe acelerando com vibrato no ritmo do ziguezague (sin(subida * 14))
@@ -137,7 +147,12 @@ func _pixel_fugindo() -> void:
 	# Faíscas que ficam para trás
 	for indice in 9:
 		var inicio := 0.45 + indice * 0.12
-		_sino(inicio, 0.12, _gerador_aleatorio.randf_range(2500.0, 4200.0), 0.18 * (1.0 - indice / 10.0))
+		_sino(
+			inicio,
+			0.12,
+			_gerador_aleatorio.randf_range(2500.0, 4200.0),
+			0.18 * (1.0 - indice / 10.0)
+		)
 
 
 ## Cadeado destrancando: "tric-TRAC" metálico, baque da lingueta e um brilhinho de abertura
@@ -217,22 +232,71 @@ func _fim_pixel_perfeito() -> void:
 
 # --- Instrumentos ---------------------------------------------------------------
 
+
 ## Nota de fanfarra: pulso de 8 bits com um triângulo uma oitava abaixo (corpo), quase sem queda
 func _nota_fanfarra(inicio: float, duracao: float, frequencia: float, volume := 0.75) -> void:
-	_voz(inicio, duracao, frequencia, frequencia, "pulso", volume * 0.45, 0.004, 0.5, 0.004 if duracao > 0.3 else 0.0, 6.0)
+	_voz(
+		inicio,
+		duracao,
+		frequencia,
+		frequencia,
+		"pulso",
+		volume * 0.45,
+		0.004,
+		0.5,
+		0.004 if duracao > 0.3 else 0.0,
+		6.0
+	)
 	_voz(inicio, duracao, frequencia * 0.5, frequencia * 0.5, "triangulo", volume * 0.5, 0.004, 0.6)
 
 
 ## Sininho: seno com harmônico inarmônico, ataque seco e queda longa
 func _sino(inicio: float, duracao: float, frequencia: float, volume: float) -> void:
 	_voz(inicio, duracao, frequencia, frequencia, "seno", volume, 0.001, 3.0)
-	_voz(inicio, duracao * 0.6, frequencia * 2.76, frequencia * 2.76, "seno", volume * 0.3, 0.001, 4.0)
+	_voz(
+		inicio,
+		duracao * 0.6,
+		frequencia * 2.76,
+		frequencia * 2.76,
+		"seno",
+		volume * 0.3,
+		0.001,
+		4.0
+	)
 
 
 ## Trombone de 8 bits: quadrada com vibrato e o tom caindo de leve (o "uá" vem do envelope)
-func _trombone(inicio: float, duracao: float, frequencia_inicial: float, frequencia_final: float, vibrato: float) -> void:
-	_voz(inicio, duracao, frequencia_inicial, frequencia_final, "quadrada", 0.4, 0.03, 0.7, vibrato * 0.08, 5.5)
-	_voz(inicio, duracao, frequencia_inicial * 0.5, frequencia_final * 0.5, "triangulo", 0.55, 0.03, 0.7, vibrato * 0.08, 5.5)
+func _trombone(
+	inicio: float,
+	duracao: float,
+	frequencia_inicial: float,
+	frequencia_final: float,
+	vibrato: float
+) -> void:
+	_voz(
+		inicio,
+		duracao,
+		frequencia_inicial,
+		frequencia_final,
+		"quadrada",
+		0.4,
+		0.03,
+		0.7,
+		vibrato * 0.08,
+		5.5
+	)
+	_voz(
+		inicio,
+		duracao,
+		frequencia_inicial * 0.5,
+		frequencia_final * 0.5,
+		"triangulo",
+		0.55,
+		0.03,
+		0.7,
+		vibrato * 0.08,
+		5.5
+	)
 
 
 ## Estalo metálico: ruído agudo bem curto + parciais inarmônicas que somem rápido
@@ -244,11 +308,22 @@ func _estalo_metal(inicio: float, volume: float) -> void:
 
 # --- Síntese --------------------------------------------------------------------
 
-## Uma voz de onda somada ao som: tom desliza (exponencial) de frequencia_inicial a frequencia_final,
-## ataque linear e queda em potência (curva_queda baixa = sustenta mais), vibrato opcional.
-## forma: "seno", "triangulo", "quadrada" ou "pulso" (25%)
-func _voz(inicio: float, duracao: float, frequencia_inicial: float, frequencia_final: float, forma: String,
-		volume: float, ataque: float, curva_queda: float, vibrato_profundidade := 0.0, vibrato_ritmo := 0.0) -> void:
+
+## Uma voz de onda somada ao som: tom desliza (exponencial) de frequencia_inicial a
+## frequencia_final, ataque linear e queda em potência (curva_queda baixa = sustenta
+## mais), vibrato opcional. forma: "seno", "triangulo", "quadrada" ou "pulso" (25%)
+func _voz(
+	inicio: float,
+	duracao: float,
+	frequencia_inicial: float,
+	frequencia_final: float,
+	forma: String,
+	volume: float,
+	ataque: float,
+	curva_queda: float,
+	vibrato_profundidade := 0.0,
+	vibrato_ritmo := 0.0
+) -> void:
 	var primeira := int(inicio * TAXA_AMOSTRAGEM)
 	var total := int(duracao * TAXA_AMOSTRAGEM)
 	var fase_onda := 0.0
@@ -278,8 +353,15 @@ func _voz(inicio: float, duracao: float, frequencia_inicial: float, frequencia_f
 
 
 ## Ruído branco passado num filtro passa-faixa cujo corte desliza de corte_inicial a corte_final
-func _ruido(inicio: float, duracao: float, corte_inicial: float, corte_final: float, volume: float,
-		curva_queda: float, ataque := 0.001) -> void:
+func _ruido(
+	inicio: float,
+	duracao: float,
+	corte_inicial: float,
+	corte_final: float,
+	volume: float,
+	curva_queda: float,
+	ataque := 0.001
+) -> void:
 	var primeira := int(inicio * TAXA_AMOSTRAGEM)
 	var total := int(duracao * TAXA_AMOSTRAGEM)
 	var passa_baixa := 0.0

@@ -1,9 +1,9 @@
 extends Node2D
-## Tela de agradecimentos (recompensa por fazer todas as conquistas): céu de laboratório com fogos de
-## artifício em pixel, a Slime Real (dourada e de coroa) pulando de alegria e o recado de obrigado.
-## Abre sozinha uma vez, na primeira troca de tela depois da última conquista
-## (Jogo.abrir_agradecimentos_pendentes), e depois pelo painel de conquistas. Confirmar ou voltar
-## segue para Jogo.destino_depois_agradecimentos.
+## Tela de agradecimentos (recompensa por fazer todas as conquistas): céu de laboratório
+## com fogos de artifício em pixel, a Slime Real (dourada e de coroa) pulando de alegria
+## e o recado de obrigado. Abre sozinha uma vez, na primeira troca de tela depois da
+## última conquista (Jogo.abrir_agradecimentos_pendentes), e depois pelo painel de
+## conquistas. Confirmar ou voltar segue para Jogo.destino_depois_agradecimentos.
 
 const TELA := Vector2(480, 270)
 const CHAO := 236  ## y do chão de pedra
@@ -22,7 +22,8 @@ const ESTRELAS := 70
 
 var _tempo := 0.0
 var _proximo_foguete := 0.2
-var _foguetes: Array[Dictionary] = []  # {posicao, velocidade, altura_estouro, cores, rastro: Array[Vector2]}
+# {posicao, velocidade, altura_estouro, cores, rastro: Array[Vector2]}
+var _foguetes: Array[Dictionary] = []
 var _faiscas: Array[Dictionary] = []  # {posicao, velocidade, vida, vida_maxima, cores}
 var _estrelas: Array[Vector3] = []  # x, y, fase do brilho
 var _sorteio := RandomNumberGenerator.new()
@@ -37,7 +38,13 @@ func _ready() -> void:
 	_textura_slime = SlimeReal.textura(load("res://arte/slime.png"), true)
 	_textura_olhos = load("res://arte/olhos.png")
 	for indice in ESTRELAS:
-		_estrelas.append(Vector3(_sorteio.randi_range(0, int(TELA.x) - 1), _sorteio.randi_range(0, 150), _sorteio.randf() * TAU))
+		_estrelas.append(
+			Vector3(
+				_sorteio.randi_range(0, int(TELA.x) - 1),
+				_sorteio.randi_range(0, 150),
+				_sorteio.randf() * TAU
+			)
+		)
 	# Abre com uma salva de três
 	for indice in 3:
 		_lancar_foguete(80.0 + indice * 160.0 + _sorteio.randf_range(-30.0, 30.0))
@@ -60,7 +67,12 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(evento: InputEvent) -> void:
-	if _tempo > ESPERA_PARA_SAIR and not _saindo and evento is InputEventMouseButton and evento.pressed:
+	if (
+		_tempo > ESPERA_PARA_SAIR
+		and not _saindo
+		and evento is InputEventMouseButton
+		and evento.pressed
+	):
 		_sair()
 
 
@@ -75,14 +87,21 @@ func _sair() -> void:
 
 # --- Fogos ----------------------------------------------------------------------
 
+
 func _lancar_foguete(x: float) -> void:
-	_foguetes.append({
-		"posicao": Vector2(x, CHAO),
-		"velocidade": Vector2(_sorteio.randf_range(-12.0, 12.0), _sorteio.randf_range(-215.0, -165.0)),
-		"altura_estouro": _sorteio.randf_range(28.0, 95.0),
-		"cores": CORES_FOGOS[_sorteio.randi_range(0, CORES_FOGOS.size() - 1)],
-		"rastro": [] as Array[Vector2],
-	})
+	(
+		_foguetes
+		. append(
+			{
+				"posicao": Vector2(x, CHAO),
+				"velocidade":
+				Vector2(_sorteio.randf_range(-12.0, 12.0), _sorteio.randf_range(-215.0, -165.0)),
+				"altura_estouro": _sorteio.randf_range(28.0, 95.0),
+				"cores": CORES_FOGOS[_sorteio.randi_range(0, CORES_FOGOS.size() - 1)],
+				"rastro": [] as Array[Vector2],
+			}
+		)
+	)
 	SomJogo.tocar(self, "fogos_subida", 0.15)
 
 
@@ -111,13 +130,18 @@ func _estourar(centro: Vector2, cores: Array) -> void:
 		if dois_aneis and indice % 2 == 1:
 			velocidade *= 0.5
 		var vida := _sorteio.randf_range(1.0, 1.6)
-		_faiscas.append({
-			"posicao": centro,
-			"velocidade": Vector2.from_angle(angulo) * velocidade,
-			"vida": vida,
-			"vida_maxima": vida,
-			"cores": cores,
-		})
+		(
+			_faiscas
+			. append(
+				{
+					"posicao": centro,
+					"velocidade": Vector2.from_angle(angulo) * velocidade,
+					"vida": vida,
+					"vida_maxima": vida,
+					"cores": cores,
+				}
+			)
+		)
 	SomJogo.tocar(self, "fogos_estouro", 0.2)
 
 
@@ -137,6 +161,7 @@ func _atualizar_faiscas(delta: float) -> void:
 
 # --- Desenho --------------------------------------------------------------------
 
+
 func _draw() -> void:
 	_desenhar_ceu()
 	_desenhar_fogos()
@@ -148,7 +173,10 @@ func _draw() -> void:
 func _desenhar_ceu() -> void:
 	draw_rect(Rect2(Vector2.ZERO, TELA), Color("120c1f"))
 	for faixa in 6:
-		draw_rect(Rect2(0, 130 + faixa * 18, TELA.x, 18), Color("120c1f").lerp(Color("2a1f45"), float(faixa + 1) / 6.0))
+		draw_rect(
+			Rect2(0, 130 + faixa * 18, TELA.x, 18),
+			Color("120c1f").lerp(Color("2a1f45"), float(faixa + 1) / 6.0)
+		)
 	for estrela: Vector3 in _estrelas:
 		var brilho := 0.35 + 0.65 * (0.5 + 0.5 * sin(_tempo * 2.2 + estrela.z))
 		draw_rect(Rect2(estrela.x, estrela.y, 1, 1), Color(Paleta.NUVEM_LUZ, brilho * 0.8))
@@ -159,12 +187,19 @@ func _desenhar_fogos() -> void:
 		var rastro: Array[Vector2] = foguete["rastro"]
 		for indice in rastro.size():
 			var cor: Color = (foguete["cores"] as Array)[mini(indice / 2, 2)]
-			draw_rect(Rect2(rastro[indice].round(), Vector2.ONE), Color(cor, 1.0 - float(indice) / rastro.size()))
-		draw_rect(Rect2((foguete["posicao"] as Vector2).round() - Vector2.ONE, Vector2(2, 2)), Color.WHITE)
+			draw_rect(
+				Rect2(rastro[indice].round(), Vector2.ONE),
+				Color(cor, 1.0 - float(indice) / rastro.size())
+			)
+		draw_rect(
+			Rect2((foguete["posicao"] as Vector2).round() - Vector2.ONE, Vector2(2, 2)), Color.WHITE
+		)
 	for faisca: Dictionary in _faiscas:
 		var progresso := 1.0 - float(faisca["vida"]) / float(faisca["vida_maxima"])
 		var cores: Array = faisca["cores"]
-		var cor: Color = cores[0] if progresso < 0.2 else (cores[1] if progresso < 0.6 else cores[2])
+		var cor: Color = (
+			cores[0] if progresso < 0.2 else (cores[1] if progresso < 0.6 else cores[2])
+		)
 		# No fim elas piscam (estalinhos)
 		if progresso > 0.75 and int((_tempo + float(faisca["vida_maxima"])) * 20.0) % 2 == 0:
 			continue
@@ -198,17 +233,41 @@ func _desenhar_slime() -> void:
 	var ciclo := fmod(_tempo, 1.1)
 	var no_ar := ciclo < 0.5
 	var altura := roundf(sin(ciclo / 0.5 * PI) * 10.0) if no_ar else 0.0
-	var pose: int = Slime.Pose.PULO_SUBIDA if no_ar else (Slime.Pose.POUSO if ciclo < 0.62 else Slime.Pose.IDLE_1)
-	var regiao := Rect2(pose * Slime.CELULA_SPRITE, (Slime.ESTAGIOS_TOTAL - 1) * Slime.CELULA_SPRITE, Slime.CELULA_SPRITE, Slime.CELULA_SPRITE)
+	var pose: int = (
+		Slime.Pose.PULO_SUBIDA
+		if no_ar
+		else (Slime.Pose.POUSO if ciclo < 0.62 else Slime.Pose.IDLE_1)
+	)
+	var regiao := Rect2(
+		pose * Slime.CELULA_SPRITE,
+		(Slime.ESTAGIOS_TOTAL - 1) * Slime.CELULA_SPRITE,
+		Slime.CELULA_SPRITE,
+		Slime.CELULA_SPRITE
+	)
 	# Desenha em escala 2 com a origem no pé da slime (pixel 14, 25 do sprite)
-	draw_set_transform(Vector2(roundf(TELA.x * 0.5), CHAO - altura * ESCALA_SLIME), 0.0, Vector2(ESCALA_SLIME, ESCALA_SLIME))
+	draw_set_transform(
+		Vector2(roundf(TELA.x * 0.5), CHAO - altura * ESCALA_SLIME),
+		0.0,
+		Vector2(ESCALA_SLIME, ESCALA_SLIME)
+	)
 	var destino := Rect2(-14.0, -25.0, Slime.CELULA_SPRITE, Slime.CELULA_SPRITE)
 	draw_texture_rect_region(_textura_slime, destino, regiao)
 	# Olhos acompanham o topo do corpo (no menu, parada, ficam 9 px acima do pé)
-	var regiao_parada := Rect2(Slime.Pose.IDLE_1 * Slime.CELULA_SPRITE, regiao.position.y, Slime.CELULA_SPRITE, Slime.CELULA_SPRITE)
-	var subida_do_topo := SlimeReal.topo_da_cabeca(regiao).y - SlimeReal.topo_da_cabeca(regiao_parada).y
+	var regiao_parada := Rect2(
+		Slime.Pose.IDLE_1 * Slime.CELULA_SPRITE,
+		regiao.position.y,
+		Slime.CELULA_SPRITE,
+		Slime.CELULA_SPRITE
+	)
+	var subida_do_topo := (
+		SlimeReal.topo_da_cabeca(regiao).y - SlimeReal.topo_da_cabeca(regiao_parada).y
+	)
 	var centro_olhos := Vector2(1.0, -9.0 + roundf(subida_do_topo * 0.6))
-	draw_texture_rect_region(_textura_olhos, Rect2(centro_olhos - Vector2(8, 5), Vector2(16, 10)), Rect2(4 * 16, 0, 16, 10))
+	draw_texture_rect_region(
+		_textura_olhos,
+		Rect2(centro_olhos - Vector2(8, 5), Vector2(16, 10)),
+		Rect2(4 * 16, 0, 16, 10)
+	)
 	var topo := SlimeReal.topo_da_cabeca(regiao)
 	SlimeReal.desenhar_coroa(self, destino.position + topo)
 	draw_set_transform(Vector2.ZERO)
@@ -217,11 +276,63 @@ func _desenhar_slime() -> void:
 func _desenhar_textos() -> void:
 	var sombra := Paleta.INTERFACE_SOMBRA
 	var pulso := 0.5 + 0.5 * sin(_tempo * 4.0)
-	FontePixel.desenhar(self, tr("PARABÉNS!"), Vector2(0, 118), Paleta.OURO_LUZ.lerp(Color.WHITE, pulso * 0.4), 3, HORIZONTAL_ALIGNMENT_CENTER, TELA.x, sombra, true)
-	FontePixel.desenhar(self, tr("VOCÊ FEZ TODAS AS CONQUISTAS"), Vector2(0, 144), Paleta.INTERFACE_TEXTO, 1, HORIZONTAL_ALIGNMENT_CENTER, TELA.x, sombra, true)
-	FontePixel.desenhar(self, tr("OBRIGADO POR JOGAR!"), Vector2(0, 156), Paleta.SLIME_LUZ, 1, HORIZONTAL_ALIGNMENT_CENTER, TELA.x, sombra, true)
+	FontePixel.desenhar(
+		self,
+		tr("PARABÉNS!"),
+		Vector2(0, 118),
+		Paleta.OURO_LUZ.lerp(Color.WHITE, pulso * 0.4),
+		3,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		TELA.x,
+		sombra,
+		true
+	)
+	FontePixel.desenhar(
+		self,
+		tr("VOCÊ FEZ TODAS AS CONQUISTAS"),
+		Vector2(0, 144),
+		Paleta.INTERFACE_TEXTO,
+		1,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		TELA.x,
+		sombra,
+		true
+	)
+	FontePixel.desenhar(
+		self,
+		tr("OBRIGADO POR JOGAR!"),
+		Vector2(0, 156),
+		Paleta.SLIME_LUZ,
+		1,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		TELA.x,
+		sombra,
+		true
+	)
 	# Recompensa, à esquerda e à direita da slime
-	FontePixel.desenhar(self, tr("SLIME DOURADA\nDESBLOQUEADA"), Vector2(24, 206), Paleta.OURO_LUZ, 1, HORIZONTAL_ALIGNMENT_LEFT, 0.0, sombra, true)
-	FontePixel.desenhar(self, tr("COROA, CORPO E\nRASTRO DOURADOS"), Vector2(TELA.x - 24.0 - 150.0, 206), Paleta.INTERFACE_TEXTO_SUAVE, 1, HORIZONTAL_ALIGNMENT_RIGHT, 150.0, sombra, true)
+	FontePixel.desenhar(
+		self,
+		tr("SLIME DOURADA\nDESBLOQUEADA"),
+		Vector2(24, 206),
+		Paleta.OURO_LUZ,
+		1,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		0.0,
+		sombra,
+		true
+	)
+	FontePixel.desenhar(
+		self,
+		tr("COROA, CORPO E\nRASTRO DOURADOS"),
+		Vector2(TELA.x - 24.0 - 150.0, 206),
+		Paleta.INTERFACE_TEXTO_SUAVE,
+		1,
+		HORIZONTAL_ALIGNMENT_RIGHT,
+		150.0,
+		sombra,
+		true
+	)
 	if _tempo > ESPERA_PARA_SAIR:
-		EstiloInterface.desenhar_rodape(self, [[EstiloInterface.rotulo_dica(self, "confirmar"), tr("PROSSEGUIR")]], 256.0)
+		EstiloInterface.desenhar_rodape(
+			self, [[EstiloInterface.rotulo_dica(self, "confirmar"), tr("PROSSEGUIR")]], 256.0
+		)

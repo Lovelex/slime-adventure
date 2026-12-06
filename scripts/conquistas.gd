@@ -11,7 +11,11 @@ const LISTA := [
 	["na_primeira", "NA PRIMEIRA", "VENÇA UMA FASE SEM PERDER NENHUMA VIDA"],
 	["por_um_pixel", "POR UM PIXEL", "CHEGUE À BANDEIRA NO ÚLTIMO PIXEL"],
 	["colecionador", "COLECIONADOR", "PEGUE TODOS OS PIXELS DOURADOS"],
-	["quem_precisa_de_chave", "QUEM PRECISA DE CHAVE?", "VENÇA UMA FASE COM A PASSAGEM AINDA TRANCADA"],
+	[
+		"quem_precisa_de_chave",
+		"QUEM PRECISA DE CHAVE?",
+		"VENÇA UMA FASE COM A PASSAGEM AINDA TRANCADA"
+	],
 ]
 
 ## Troféu 7x8: K = contorno, L = brilho, G = ouro (travada: tudo em cinza)

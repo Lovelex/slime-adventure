@@ -3,19 +3,18 @@ extends CharacterBody2D
 ## A slime:
 ##   - Andar / correr (segurando Correr) com aceleração, controle aéreo com embalo, pulo assimétrico
 ##     e wall slide / wall jump estilo Super Meat Boy (sem botão agarrar);
-##   - Atravessar (Portal de Gosma): a até `folga_portal` px de uma face pintada, a slime brilha e o botão
-##     Atravessar leva ela através do terreno em 8 direções. Sem gosma na face de saída o portal não existe:
+##   - Atravessar (Portal de Gosma): a até `folga_portal`
+## px de uma face pintada, a slime brilha e o botão
+##     Atravessar leva ela através do terreno em 8 direções.
+## Sem gosma na face de saída o portal não existe:
 ##     não brilha e o botão não faz nada (a mira mostra o tracejado até a saída). Segurando o botão,
 ##     ela entra sozinha no primeiro portal que aparecer na mira.
 ##     Não gasta massa; a saída dá coyote generoso para emendar um pulo no ar;
-##   - 9 estágios de pixel art esférica que rastejam até 1 pixel sustentando os dois olhões ("zoião").
+##   - 9 estágios de pixel art esférica que rastejam
+## até 1 pixel sustentando os dois olhões ("zoião").
 
 signal acabou(motivo: String)  # "massa", "queda" ou "reinicio" (botão de reiniciar a run)
 signal ultimo_pixel
-
-const TAMANHO := Vector2(12, 12)
-const CELULA_SPRITE := 28
-const ESTAGIOS_TOTAL := 9
 
 enum Estado { NORMAL, PORTAL, MORTO }
 enum Pose {
@@ -41,9 +40,25 @@ enum Pose {
 	POUSO_REBOTE,
 }
 
+const TAMANHO := Vector2(12, 12)
+const CELULA_SPRITE := 28
+const ESTAGIOS_TOTAL := 9
+## Morte (menos por massa, que tem a do último pixel): achata e clareia por este tempo e estoura
+## (Fase solta as gotas e o anel em Efeitos quando o tempo acaba)
+const DURACAO_ESTOURO := 0.08
+
+# olhos sem pupila: a pupila é desenhada por cima, olhando para a mira
+static var _textura_olhos_branco: Texture2D
+# pose -> Array de {area: Rect2i (miolo branco do olho), tamanho: Vector2i (pupila)}
+static var _pupilas := {}
+## tools/teste.gd zera para medir a física sem as paradas do portal
+static var escala_congelamento := 1.0
+static var _pixels_estagio: Array[int] = []  # pixels opacos do sprite (pose parada) em cada estágio
+
 @export_group("Ritmo")
 ## Relógio da física da slime (1.0 = original). 0.8 = tudo 20% mais lento (andar, pulo, queda,
-## parede, portal) com a MESMA altura e alcance de pulo; os números abaixo ficam em "tempo da slime".
+## parede, portal) com a MESMA altura e alcance de
+## pulo; os números abaixo ficam em "tempo da slime".
 @export var ritmo := 0.8
 
 @export_group("Andar e correr (Super Meat Boy)")
@@ -76,7 +91,8 @@ enum Pose {
 @export var parede_alcance := 5.0
 @export var parede_pulo_x := 191.0  ## coice da parede: 212 - 10% (original era 265)
 @export var parede_pulo_y := 272.0
-@export var parede_trava := 0.09  ## blend curto: segurar p/ parede escala a mesma; p/ fora cruza o vão
+## blend curto: segurar p/ parede escala a mesma; p/ fora cruza o vão
+@export var parede_trava := 0.09
 @export var coyote_parede := 0.09  ## permite soltar a seta 1-4 frames antes do pulo sem cair
 
 @export_group("Atravessar (Portal de Gosma)")
@@ -101,30 +117,26 @@ var massa := 100.0
 var estado := Estado.NORMAL
 var olhar := 1.0
 var no_rastro := false
+## chegou à bandeira: para o relógio e fica feliz (ou triste, se a medalha não passa de fase)
+var chegou := false
+var triste := false
+var comecou := false  ## vira true no primeiro comando do jogador nesta run (liga os cronômetros)
+var motivo_fim := ""
+var deslizando_parede := 0  # -1 esquerda, 1 direita, 0 não
+# portal completo (com "destino") na direção mirada; vazio = não brilha
+var mira_portal: Dictionary = {}
+
 var _chao_rastro := false  # chão sob a slime já tinha gosma quando ela chegou nele (pulo grátis)
 var _parede_rastro := false  # idem para a parede do wall jump
 var _tempo_chegou_chao := -1.0
 var _tempo_chegou_parede := -1.0
-var chegou := false  ## chegou à bandeira: para o relógio e fica feliz (ou triste, se a medalha não passa de fase)
-var triste := false
 var _tempo_triste := 0.0  # relógio da lágrima
-var comecou := false  ## vira true no primeiro comando do jogador nesta run (liga os cronômetros)
-var motivo_fim := ""
-## Morte (menos por massa, que tem a do último pixel): achata e clareia por este tempo e estoura
-## (Fase solta as gotas e o anel em Efeitos quando o tempo acaba)
-const DURACAO_ESTOURO := 0.08
 var _tempo_morte := 0.0
 var _regiao_morte := Rect2()
 var _espelhar_morte := false
-var deslizando_parede := 0  # -1 esquerda, 1 direita, 0 não
-var mira_portal: Dictionary = {}  # portal completo (com "destino") na direção mirada; vazio = não brilha
 
 var _textura_slime: Texture2D
 var _textura_olhos: Texture2D
-static var _textura_olhos_branco: Texture2D  # olhos sem pupila: a pupila é desenhada por cima, olhando para a mira
-static var _pupilas := {}  # pose -> Array de {area: Rect2i (miolo branco do olho), tamanho: Vector2i (pupila)}
-static var escala_congelamento := 1.0  ## tools/teste.gd zera para medir a física sem as paradas do portal
-static var _pixels_estagio: Array[int] = []  # pixels opacos do sprite (pose parada) em cada estágio
 var _textura_silhueta: Texture2D  # sprite todo branco, para o contorno de luz do "pode atravessar"
 var _direcao_portal := Vector2.ZERO
 var _tempo_buffer_atravessar := 0.0
@@ -147,14 +159,16 @@ var _tempo_piscar := 2.8
 var _tempo_fantasma := 0.0
 var _tempo_gota_parede := 0.0
 var _tempo_efeito_velocidade := 0.0  # ritmo das silhuetas/poeira de velocidade correndo
-var _deslocamento_olhos := Vector2.ZERO  # globos oculares deslizam pelo corpo para onde a slime olha (suavizado)
+# globos oculares deslizam pelo corpo para onde a slime olha (suavizado)
+var _deslocamento_olhos := Vector2.ZERO
 var _era_ultimo := false
 var _no_chao_antes := false
 var _portal_inicio := Vector2.ZERO
 var _portal_fim := Vector2.ZERO
 var _tempo_portal := 0.0
 var _portal_duracao := 0.10
-var _topo_coroa := Vector2.ZERO  # onde a coroa da Slime Real se apoia (calculado ao desenhar o corpo)
+# onde a coroa da Slime Real se apoia (calculado ao desenhar o corpo)
+var _topo_coroa := Vector2.ZERO
 
 
 func _init() -> void:
@@ -226,7 +240,14 @@ func _physics_process(delta: float) -> void:
 	else:
 		_tempo_buffer_atravessar -= delta
 
-	if not comecou and (_tempo_buffer_pulo > 0.0 or _tempo_buffer_atravessar > 0.0 or direcao_mira() != Vector2.ZERO):
+	if (
+		not comecou
+		and (
+			_tempo_buffer_pulo > 0.0
+			or _tempo_buffer_atravessar > 0.0
+			or direcao_mira() != Vector2.ZERO
+		)
+	):
 		comecou = true
 
 	if _tempo_congelado > 0.0:
@@ -267,12 +288,21 @@ func _process(delta: float) -> void:
 	_tempo_parada += delta
 	if estado == Estado.MORTO:
 		_tempo_morte += delta
-	# Globos oculares escorregam pelo corpo: sem mira, um pouco para o lado em que virou (mais correndo);
-	# mirando, vão até 3 px para o lado e 2 px para cima/baixo, inclusive nas diagonais
-	var alvo_olho := Vector2(olhar * (1.0 + clampf(absf(velocity.x) / velocidade_correr, 0.0, 1.0)), 0.0)
-	var mira := direcao_mira() if (estado != Estado.MORTO and (fase == null or not fase.em_apresentacao())) else Vector2.ZERO
+	# Globos oculares escorregam pelo corpo: sem mira, um pouco para o lado em que virou (mais
+	# correndo); mirando, vão até 3 px para o lado e 2 px para cima/baixo, inclusive nas diagonais
+	var alvo_olho := Vector2(
+		olhar * (1.0 + clampf(absf(velocity.x) / velocidade_correr, 0.0, 1.0)), 0.0
+	)
+	var mira := (
+		direcao_mira()
+		if (estado != Estado.MORTO and (fase == null or not fase.em_apresentacao()))
+		else Vector2.ZERO
+	)
 	if mira != Vector2.ZERO:
-		alvo_olho = Vector2(signf(mira.x) * 3.0 if absf(mira.x) > 0.1 else olhar, signf(mira.y) * 2.0 if absf(mira.y) > 0.1 else 0.0)
+		alvo_olho = Vector2(
+			signf(mira.x) * 3.0 if absf(mira.x) > 0.1 else olhar,
+			signf(mira.y) * 2.0 if absf(mira.y) > 0.1 else 0.0
+		)
 	if chegou and triste:
 		alvo_olho = Vector2(0.0, 1.0)  # cabisbaixa: olhos descem e param de seguir a mira
 		_tempo_triste += delta
@@ -322,7 +352,6 @@ func morrer(motivo: String) -> void:
 
 
 # --- Leitura de direção (8 setores angulares limpos para analógico e D-Pad) --
-
 ## Direção pressionada para andar/mirar. Segurando Olhar o mapa, as direções movem a câmera
 ## (Fase) e não a slime.
 func _vetor_direcao() -> Vector2:
@@ -360,7 +389,6 @@ func _eixo_y() -> float:
 
 
 # --- NORMAL (Movimento + Pulo + Parede estilo Super Meat Boy) ----------------
-
 func _normal(delta: float) -> void:
 	var entrada_x := _eixo_x()
 	var entrada_y := _eixo_y()
@@ -379,17 +407,26 @@ func _normal(delta: float) -> void:
 	var entrada_x_efetiva := entrada_x
 	if _tempo_forca > 0.0:
 		_tempo_forca -= delta
-		entrada_x_efetiva = lerpf(entrada_x, _forca_x, clampf(_tempo_forca / parede_trava, 0.0, 1.0))
+		entrada_x_efetiva = lerpf(
+			entrada_x, _forca_x, clampf(_tempo_forca / parede_trava, 0.0, 1.0)
+		)
 
 	if entrada_x != 0.0 and deslizando_parede == 0:
 		olhar = entrada_x
 
-	# Andar/correr estilo SMB: arranca até andar, embala até correr; virar derrapa; no ar conserva embalo
+	# Andar/correr estilo SMB: arranca até andar, embala
+	# até correr; virar derrapa; no ar conserva embalo
 	var multiplicador := 1.0 if no_chao else multiplicador_ar
 	var correndo := Input.is_action_pressed("correr")
-	var velocidade_alvo := (velocidade_correr if correndo else velocidade_andar) * (bonus_rastro if no_rastro and no_chao else 1.0)
+	var velocidade_alvo := (
+		(velocidade_correr if correndo else velocidade_andar)
+		* (bonus_rastro if no_rastro and no_chao else 1.0)
+	)
 	var alvo := entrada_x_efetiva * velocidade_alvo
-	if entrada_x_efetiva == 0.0 or (velocity.x != 0.0 and signf(velocity.x) != signf(entrada_x_efetiva)):
+	if (
+		entrada_x_efetiva == 0.0
+		or (velocity.x != 0.0 and signf(velocity.x) != signf(entrada_x_efetiva))
+	):
 		velocity.x = move_toward(velocity.x, alvo, freio * multiplicador * delta)
 	elif absf(velocity.x) > absf(alvo):
 		velocity.x = move_toward(velocity.x, alvo, (reducao if no_chao else reducao_ar) * delta)
@@ -406,7 +443,13 @@ func _normal(delta: float) -> void:
 		_ultimo_lado_parede = encosto
 		_tempo_coyote_parede = coyote_parede
 
-	if not no_chao and entrada_x != 0.0 and _parede(1.8, entrada_x) != 0 and velocity.y >= -15.0 and _tempo_forca <= 0.0:
+	if (
+		not no_chao
+		and entrada_x != 0.0
+		and _parede(1.8, entrada_x) != 0
+		and velocity.y >= -15.0
+		and _tempo_forca <= 0.0
+	):
 		deslizando_parede = int(entrada_x)
 		olhar = -entrada_x
 		_pulando = false
@@ -419,11 +462,18 @@ func _normal(delta: float) -> void:
 		_tempo_gota_parede -= delta
 		if _tempo_gota_parede <= 0.0 and fase.efeitos:
 			_tempo_gota_parede = 0.14
-			fase.efeitos.espirrar_gosma(global_position + Vector2(entrada_x * 5.0, 4.0), Vector2(-entrada_x, -0.5), 1, 35.0)
+			fase.efeitos.espirrar_gosma(
+				global_position + Vector2(entrada_x * 5.0, 4.0), Vector2(-entrada_x, -0.5), 1, 35.0
+			)
 	else:
 		deslizando_parede = 0
 		# Corte seco do pulo ao soltar o botão na subida (assinatura SMB)
-		if _pulando and _tempo_minimo_pulo <= 0.0 and velocity.y < 0.0 and not Input.is_action_pressed("pulo"):
+		if (
+			_pulando
+			and _tempo_minimo_pulo <= 0.0
+			and velocity.y < 0.0
+			and not Input.is_action_pressed("pulo")
+		):
 			velocity.y *= corte_pulo
 			_pulando = false
 		if velocity.y >= 0.0:
@@ -453,8 +503,12 @@ func _normal(delta: float) -> void:
 
 	# Atravessar (Portal de Gosma em 8 direções)
 	_atualizar_mira_portal()
-	# Segurar Atravessar também vale: entra sozinha no primeiro portal que aparecer (encadeia embalo)
-	if (_tempo_buffer_atravessar > 0.0 or Input.is_action_pressed("atravessar")) and not mira_portal.is_empty():
+	# Segurar Atravessar também vale: entra sozinha no
+	# primeiro portal que aparecer (encadeia embalo)
+	if (
+		(_tempo_buffer_atravessar > 0.0 or Input.is_action_pressed("atravessar"))
+		and not mira_portal.is_empty()
+	):
 		_atravessar()
 		return
 
@@ -472,7 +526,8 @@ func correndo_rapido() -> bool:
 
 
 func _efeitos_velocidade(delta: float) -> void:
-	# Correndo acima da velocidade de andar: silhuetas e respingos ficam para trás (sensação de embalo)
+	# Correndo acima da velocidade de andar: silhuetas
+	# e respingos ficam para trás (sensação de embalo)
 	if not correndo_rapido() or not fase.efeitos:
 		_tempo_efeito_velocidade = 0.0
 		return
@@ -480,10 +535,13 @@ func _efeitos_velocidade(delta: float) -> void:
 	if _tempo_efeito_velocidade > 0.0:
 		return
 	_tempo_efeito_velocidade = 0.05
-	_emitir_fantasma(Color(SlimeReal.cor(Paleta.SLIME_LUZ), 0.85))  # opaco: rosa translúcido sobre o verde vira cinza
+	# opaco: rosa translúcido sobre o verde vira cinza
+	_emitir_fantasma(Color(SlimeReal.cor(Paleta.SLIME_LUZ), 0.85))
 	if is_on_floor():
 		var sentido_tras := -signf(velocity.x)
-		fase.efeitos.espirrar_gosma(global_position + Vector2(sentido_tras * 5.0, 5.0), Vector2(sentido_tras, -0.7), 1, 50.0)
+		fase.efeitos.espirrar_gosma(
+			global_position + Vector2(sentido_tras * 5.0, 5.0), Vector2(sentido_tras, -0.7), 1, 50.0
+		)
 
 
 func _pular(entrada_x: float) -> void:
@@ -498,7 +556,9 @@ func _pular(entrada_x: float) -> void:
 		gastar(custo_pulo)
 	SomJogo.tocar(self, "pulo", 0.06)
 	if fase.efeitos:
-		fase.efeitos.espirrar_gosma(global_position + Vector2(0, 6), Vector2(-entrada_x * 0.4, -1.0), 3, 55.0)
+		fase.efeitos.espirrar_gosma(
+			global_position + Vector2(0, 6), Vector2(-entrada_x * 0.4, -1.0), 3, 55.0
+		)
 
 
 func _pulo_portal(entrada_x: float) -> void:
@@ -509,9 +569,12 @@ func _pulo_portal(entrada_x: float) -> void:
 	_pulando = true
 	velocity.y = -pulo
 	var direcao_horizontal := entrada_x if entrada_x != 0.0 else signf(velocity.x)
-	var contra_embalo := entrada_x != 0.0 and absf(velocity.x) > 1.0 and signf(entrada_x) != signf(velocity.x)
+	var contra_embalo := (
+		entrada_x != 0.0 and absf(velocity.x) > 1.0 and signf(entrada_x) != signf(velocity.x)
+	)
 	if contra_embalo:
-		# Apertando o lado oposto ao embalo: não inverte a velocidade; o controle aéreo freia normalmente
+		# Apertando o lado oposto ao embalo: não inverte a
+		# velocidade; o controle aéreo freia normalmente
 		olhar = entrada_x
 	elif direcao_horizontal != 0.0:
 		velocity.x = direcao_horizontal * maxf(absf(velocity.x), portal_pulo_horizontal)
@@ -537,12 +600,14 @@ func _pulo_parede(direcao: float) -> void:
 		gastar(custo_pulo)
 	SomJogo.tocar(self, "pulo", 0.06)
 	if fase.efeitos:
-		fase.efeitos.espirrar_gosma(global_position + Vector2(-direcao * 5.0, 2.0), Vector2(direcao, -0.6), 4, 65.0)
+		fase.efeitos.espirrar_gosma(
+			global_position + Vector2(-direcao * 5.0, 2.0), Vector2(direcao, -0.6), 4, 65.0
+		)
 
 
-## O wall jump vale com a parede a até `parede_alcance` px, mas _pintar só pinta encostada (< 1.5 px):
-## aqui pinta a face da parede de onde a slime pulou (e cobra as faces novas). Devolve se o pulo é
-## grátis (todas as faces tocadas já tinham gosma antes de ela chegar nessa parede).
+## O wall jump vale com a parede a até `parede_alcance` px, mas _pintar só pinta encostada (<
+## 1.5 px): aqui pinta a face da parede de onde a slime pulou (e cobra as faces novas). Devolve
+## se o pulo é grátis (todas as faces tocadas já tinham gosma antes de ela chegar nessa parede).
 func _pintar_parede_do_pulo(lado: int) -> bool:
 	var retangulo_slime := retangulo()
 	var tamanho_tile := float(Fase.TILE)
@@ -582,7 +647,6 @@ func _parede(distancia: float, direcao: float) -> int:
 
 
 # --- ATRAVESSAR (Portal de Gosma em 8 direções) -----------------------------
-
 func _direcao_atravessar() -> Vector2:
 	var direcao := direcao_mira()
 	if direcao == Vector2.ZERO:
@@ -595,7 +659,8 @@ func _atualizar_mira_portal() -> void:
 	# Distância do centro até a face, ao longo da direção, com a folga permitida
 	var alcance := (TAMANHO.x * 0.5 + folga_portal) / maxf(absf(direcao.x), absf(direcao.y))
 	var info := fase.buscar_portal(global_position, direcao, alcance)
-	# Só existe portal com saída pintada: sem ela, nem brilha nem deixa apertar (nada de morrer na parede)
+	# Só existe portal com saída pintada: sem ela, nem
+	# brilha nem deixa apertar (nada de morrer na parede)
 	mira_portal = info if info.has("destino") else {}
 
 
@@ -662,7 +727,6 @@ func _sair_portal() -> void:
 
 
 # --- Movimento com correção de quinas ----------------------------------------
-
 func _mover(delta: float) -> void:
 	var passo := velocity * delta
 	# Subindo e raspando na quina de um teto: escorrega pelo canto
@@ -671,8 +735,13 @@ func _mover(delta: float) -> void:
 		var feito := false
 		for distancia_correcao in range(1, canto + 1):
 			for sentido: int in ordem:
-				var transformacao := global_transform.translated(Vector2(sentido * distancia_correcao, 0))
-				if not test_move(global_transform, Vector2(sentido * distancia_correcao, 0)) and not test_move(transformacao, Vector2(0, passo.y)):
+				var transformacao := global_transform.translated(
+					Vector2(sentido * distancia_correcao, 0)
+				)
+				if (
+					not test_move(global_transform, Vector2(sentido * distancia_correcao, 0))
+					and not test_move(transformacao, Vector2(0, passo.y))
+				):
 					global_position.x += sentido * distancia_correcao
 					feito = true
 					break
@@ -689,13 +758,16 @@ func _mover(delta: float) -> void:
 		_duracao_pouso = lerpf(0.15, 0.28, _forca_pouso)
 		_tempo_pouso = _duracao_pouso
 		if fase.efeitos:
-			var gotas := 5 if velocidade_y_antes > 300.0 else (3 if velocidade_y_antes > 200.0 else 2)
-			fase.efeitos.espirrar_gosma(global_position + Vector2(0, 6), Vector2.UP, gotas, lerpf(42.0, 62.0, _forca_pouso))
+			var gotas := (
+				5 if velocidade_y_antes > 300.0 else (3 if velocidade_y_antes > 200.0 else 2)
+			)
+			fase.efeitos.espirrar_gosma(
+				global_position + Vector2(0, 6), Vector2.UP, gotas, lerpf(42.0, 62.0, _forca_pouso)
+			)
 	_no_chao_antes = no_chao
 
 
 # --- Pintura de rastro nas faces encostadas ----------------------------------
-
 func _pintar(_delta: float) -> void:
 	var retangulo_slime := retangulo()
 	var tamanho_tile := float(Fase.TILE)
@@ -717,7 +789,16 @@ func _pintar(_delta: float) -> void:
 				novas += 1
 				pisou_seco = true
 			# Rastro = gosma que já estava lá quando a slime chegou neste chão
-			if resultado == Rastro.NOVA or (resultado == Rastro.JA_TINHA and float(fase.rastro.faces[Vector3i(coluna, linha, Rastro.CIMA)]) >= _tempo_chegou_chao):
+			if (
+				resultado == Rastro.NOVA
+				or (
+					resultado == Rastro.JA_TINHA
+					and (
+						float(fase.rastro.faces[Vector3i(coluna, linha, Rastro.CIMA)])
+						>= _tempo_chegou_chao
+					)
+				)
+			):
 				antigo = false
 		_chao_rastro = pisou and antigo
 	if not pisou and not is_on_floor():
@@ -729,7 +810,9 @@ func _pintar(_delta: float) -> void:
 	var tocou_parede := false
 	var parede_antiga := true
 	for lado_x: int in [Rastro.ESQUERDA, Rastro.DIREITA]:
-		var borda := retangulo_slime.end.x if lado_x == Rastro.ESQUERDA else retangulo_slime.position.x
+		var borda := (
+			retangulo_slime.end.x if lado_x == Rastro.ESQUERDA else retangulo_slime.position.x
+		)
 		if not _encostado(borda):
 			continue
 		if _tempo_chegou_parede < 0.0:
@@ -767,11 +850,12 @@ func _faixa(de: float, ate: float) -> Array:
 
 
 # --- Desenho em Pixel Art (9 estágios esféricos + olhos expressivos) ---------
-
 func _estagio_atual() -> int:
 	if e_ultimo_pixel():
 		return 0
-	var fracao := clampf((massa - massa_ultimo_pixel) / maxf(1.0, massa_maxima - massa_ultimo_pixel), 0.0, 1.0)
+	var fracao := clampf(
+		(massa - massa_ultimo_pixel) / maxf(1.0, massa_maxima - massa_ultimo_pixel), 0.0, 1.0
+	)
 	return clampi(1 + floori(fracao * 7.99), 1, 8)
 
 
@@ -790,7 +874,9 @@ func _pose_corpo() -> int:
 			return Pose.APICE_AR
 		if velocity.y < 0.0:
 			return Pose.PULO_VELOZ if absf(velocity.x) > 125.0 else Pose.PULO_SUBIDA
-		return Pose.CAINDO_VELOZ if (velocity.y > 240.0 or absf(velocity.x) > 155.0) else Pose.CAINDO
+		return (
+			Pose.CAINDO_VELOZ if (velocity.y > 240.0 or absf(velocity.x) > 155.0) else Pose.CAINDO
+		)
 	if _tempo_pouso > 0.0:
 		var progresso_pouso := clampf(1.0 - _tempo_pouso / maxf(0.01, _duracao_pouso), 0.0, 1.0)
 		# Se já está correndo rápido no fim da recuperação, devolve logo a animação de corrida
@@ -817,7 +903,9 @@ func _pose_corpo() -> int:
 	if absf(velocity.x) > 12.0:
 		var correndo := absf(velocity.x) > velocidade_andar * 1.08
 		const CICLO_ANDAR := [Pose.CORRE_IMPULSO, Pose.CORRE_ARCO, Pose.IDLE_1, Pose.CORRE_ARCO]
-		const CICLO_CORRER := [Pose.CORRE_ESTICA, Pose.CORRE_IMPULSO, Pose.CORRE_ARCO, Pose.CORRE_ESTICA]
+		const CICLO_CORRER := [
+			Pose.CORRE_ESTICA, Pose.CORRE_IMPULSO, Pose.CORRE_ARCO, Pose.CORRE_ESTICA
+		]
 		var ciclo := CICLO_CORRER if correndo else CICLO_ANDAR
 		return ciclo[int(_distancia_rastejo / (8.5 if correndo else 7.5)) % ciclo.size()]
 	return Pose.IDLE_2 if fmod(_tempo_parada, 1.35) > 0.72 else Pose.IDLE_1
@@ -842,17 +930,25 @@ func _draw() -> void:
 	var y_pe := TAMANHO.y * 0.5
 	if estado == Estado.MORTO:
 		if motivo_fim == "massa":
-			_desenhar_olhos(1 if _tempo_piscar < 0.0 else 3, ajuste_subpixel + Vector2(0, y_pe - 4.0), olhar < 0.0)
+			_desenhar_olhos(
+				1 if _tempo_piscar < 0.0 else 3,
+				ajuste_subpixel + Vector2(0, y_pe - 4.0),
+				olhar < 0.0
+			)
 		elif motivo_fim != "queda" and _tempo_morte < DURACAO_ESTOURO and _textura_slime:
 			# Achata contra o pé e clareia até estourar
 			var progresso := clampf(_tempo_morte / DURACAO_ESTOURO, 0.0, 1.0)
 			var escala := Vector2(1.0 + 0.45 * progresso, 1.0 - 0.5 * progresso)
 			draw_set_transform(ajuste_subpixel + Vector2(0.0, y_pe), 0.0, escala)
-			var destino := Rect2(Vector2(-14.0, -19.0 - y_pe), Vector2(CELULA_SPRITE, CELULA_SPRITE))
+			var destino := Rect2(
+				Vector2(-14.0, -19.0 - y_pe), Vector2(CELULA_SPRITE, CELULA_SPRITE)
+			)
 			if _espelhar_morte:
 				destino.size.x = -float(CELULA_SPRITE)
 			var clarear := 1.0 + 1.2 * progresso
-			draw_texture_rect_region(_textura_slime, destino, _regiao_morte, Color(clarear, clarear, clarear, 1.0))
+			draw_texture_rect_region(
+				_textura_slime, destino, _regiao_morte, Color(clarear, clarear, clarear, 1.0)
+			)
 			draw_set_transform(Vector2.ZERO)
 		return
 
@@ -868,7 +964,9 @@ func _draw() -> void:
 	if _textura_slime:
 		var regiao := _regiao_corpo(estagio, pose)
 		# y=-19 alinha o pixel PE_Y=24 do sprite 28x28 exatamente no chão (y_pe=+6)
-		var destino := Rect2(ajuste_subpixel + Vector2(-14.0, -19.0), Vector2(CELULA_SPRITE, CELULA_SPRITE))
+		var destino := Rect2(
+			ajuste_subpixel + Vector2(-14.0, -19.0), Vector2(CELULA_SPRITE, CELULA_SPRITE)
+		)
 		if espelhar_corpo:
 			destino.size.x = -float(CELULA_SPRITE)
 		var cor_modulada := Color.WHITE
@@ -877,13 +975,22 @@ func _draw() -> void:
 			var pulso := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.018)
 			var halo := Paleta.PORTAL_NUCLEO.lerp(Paleta.OURO_LUZ, pulso)
 			if _textura_silhueta:
-				for deslocamento: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
-					draw_texture_rect_region(_textura_silhueta, Rect2(destino.position + deslocamento, destino.size), regiao, halo)
+				for deslocamento: Vector2 in [
+					Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)
+				]:
+					draw_texture_rect_region(
+						_textura_silhueta,
+						Rect2(destino.position + deslocamento, destino.size),
+						regiao,
+						halo
+					)
 			cor_modulada = Color(1.0 + 0.25 * pulso, 1.0 + 0.25 * pulso, 1.0 + 0.25 * pulso, 1.0)
 		draw_texture_rect_region(_textura_slime, destino, regiao, cor_modulada)
 		if SlimeReal.ativa:
 			var topo := SlimeReal.topo_da_cabeca(regiao)
-			var meio_x := destino.position.x + (CELULA_SPRITE - topo.x if espelhar_corpo else topo.x)
+			var meio_x := (
+				destino.position.x + (CELULA_SPRITE - topo.x if espelhar_corpo else topo.x)
+			)
 			_topo_coroa = Vector2(meio_x, destino.position.y + topo.y)
 
 	# Atravessando a parede: esfera luminosa limpa e fluida (como no rascunho!)
@@ -893,7 +1000,11 @@ func _draw() -> void:
 	# Linhas de velocidade atrás do corpo correndo
 	if correndo_rapido():
 		var sentido_tras := -signf(velocity.x)
-		var forca := clampf((absf(velocity.x) - velocidade_andar) / maxf(1.0, velocidade_correr - velocidade_andar), 0.3, 1.0)
+		var forca := clampf(
+			(absf(velocity.x) - velocidade_andar) / maxf(1.0, velocidade_correr - velocidade_andar),
+			0.3,
+			1.0
+		)
 		var tique := int(Time.get_ticks_msec() / 50)
 		for indice in 3:
 			var y := y_pe - 3.0 - float(indice) * 3.0
@@ -901,14 +1012,24 @@ func _draw() -> void:
 			var x_inicio := sentido_tras * (8.0 + float((tique + indice) % 2))
 			var cor := Color(Paleta.NUVEM_LUZ, 0.75 if indice == 1 else 0.5)
 			var inicio_linha := minf(x_inicio, x_inicio + sentido_tras * comprimento)
-			draw_rect(Rect2(ajuste_subpixel + Vector2(inicio_linha, y), Vector2(comprimento, 1.0)), cor)
+			draw_rect(
+				Rect2(ajuste_subpixel + Vector2(inicio_linha, y), Vector2(comprimento, 1.0)), cor
+			)
 
 	# No estágio de 1 pixel, destaca o último pixel com brilho vivo (mesmo sobre o rastro rosa!)
 	if estagio == 0:
-		var cor_ultimo_pixel := Paleta.SLIME_BRILHO if int(Time.get_ticks_msec() / 120) % 2 == 0 else Paleta.SLIME_COR
+		var cor_ultimo_pixel := (
+			Paleta.SLIME_BRILHO if int(Time.get_ticks_msec() / 120) % 2 == 0 else Paleta.SLIME_COR
+		)
 		var y_ultimo_pixel := y_pe - 2.0 if is_on_floor() else y_pe - 4.0
-		draw_rect(Rect2(ajuste_subpixel + Vector2(-1.0, y_ultimo_pixel), Vector2(3.0, 2.0)), Paleta.SLIME_CONTORNO)
-		draw_rect(Rect2(ajuste_subpixel + Vector2(0.0, y_ultimo_pixel), Vector2(1.0, 1.0)), cor_ultimo_pixel)
+		draw_rect(
+			Rect2(ajuste_subpixel + Vector2(-1.0, y_ultimo_pixel), Vector2(3.0, 2.0)),
+			Paleta.SLIME_CONTORNO
+		)
+		draw_rect(
+			Rect2(ajuste_subpixel + Vector2(0.0, y_ultimo_pixel), Vector2(1.0, 1.0)),
+			cor_ultimo_pixel
+		)
 
 	# Posição dinâmica dos olhos por estágio e pose (nunca encolhem!)
 	const ALTURA_ESTAGIO := [1, 2, 4, 6, 7, 9, 11, 12, 14]
@@ -975,8 +1096,11 @@ func _draw() -> void:
 	if pose != Pose.PAREDE:
 		deslocamento_x_olhos = _deslocamento_olhos.x
 		deslocamento_y_olhos += _deslocamento_olhos.y
-	# Arredonda só o deslocamento: `ajuste_subpixel` já alinha a slime à grade (arredondar junto fazia o olho tremer)
-	var centro_olhos := ajuste_subpixel + Vector2(deslocamento_x_olhos, deslocamento_y_olhos).round()
+	# Arredonda só o deslocamento: `ajuste_subpixel` já alinha
+	# a slime à grade (arredondar junto fazia o olho tremer)
+	var centro_olhos := (
+		ajuste_subpixel + Vector2(deslocamento_x_olhos, deslocamento_y_olhos).round()
+	)
 	_desenhar_olhos(pose_olho, centro_olhos, olhos_espelhados)
 	if chegou and triste:
 		_desenhar_lagrima(centro_olhos)
@@ -984,7 +1108,6 @@ func _draw() -> void:
 		# Coroa em cima da cabeça, ou dos olhos quando eles ficam acima do corpo (estágios pequenos)
 		var base_coroa := Vector2(_topo_coroa.x, minf(_topo_coroa.y, centro_olhos.y - 4.0))
 		SlimeReal.desenhar_coroa(self, base_coroa.round())
-
 
 
 ## Lágrima de 1x2 px escorrendo do canto de fora do olho esquerdo da tela, em loop, apagando no fim
@@ -997,7 +1120,8 @@ func _desenhar_lagrima(centro_olhos: Vector2) -> void:
 
 
 func _preparar_pupilas() -> void:
-	# Acha, em cada pose de olho, o miolo branco e a pupila escura dentro dele; gera a versão sem pupila
+	# Acha, em cada pose de olho, o miolo branco e a
+	# pupila escura dentro dele; gera a versão sem pupila
 	var imagem := _textura_olhos.get_image()
 	imagem.decompress()
 	imagem.convert(Image.FORMAT_RGBA8)
@@ -1057,8 +1181,8 @@ func _desenhar_olhos(indice_pose: int, centro: Vector2, espelhar: bool) -> void:
 			destino.size.x = -16.0
 		draw_texture_rect_region(_textura_olhos, destino, Rect2(indice_pose * 16, 0, 16, 10))
 		return
-	# Cada olho desenhado à parte: olhando de lado, o olho de trás chega 1 px para perto do da frente
-	# (efeito de perfil). Pupila posicionada na direção pressionada (8 direções).
+	# Cada olho desenhado à parte: olhando de lado, o olho de trás chega 1 px para perto do
+	# da frente (efeito de perfil). Pupila posicionada na direção pressionada (8 direções).
 	var mira := _mira_pupila()
 	var lado_tela := -mira.x if espelhar else mira.x  # +1 = olhando para a direita da tela
 	var olhos: Array = _pupilas[indice_pose]
@@ -1072,15 +1196,22 @@ func _desenhar_olhos(indice_pose: int, centro: Vector2, espelhar: bool) -> void:
 		var destino := Rect2(origem + Vector2(x_tela, 0.0), Vector2(8.0, 10.0))
 		if espelhar:
 			destino.size.x = -8.0
-		draw_texture_rect_region(_textura_olhos_branco, destino, Rect2(indice_pose * 16 + metade * 8, 0, 8, 10))
+		draw_texture_rect_region(
+			_textura_olhos_branco, destino, Rect2(indice_pose * 16 + metade * 8, 0, 8, 10)
+		)
 		for olho: Dictionary in olhos:
 			var area: Rect2i = olho["area"]
 			if area.position.x / 8 != metade:
 				continue
 			var tamanho_pupila: Vector2i = olho["tamanho"]
 			var folga := area.size - tamanho_pupila
-			var x_pupila := area.position.x - metade * 8 + roundi(float(folga.x) * (mira.x + 1.0) * 0.5)
+			var x_pupila := (
+				area.position.x - metade * 8 + roundi(float(folga.x) * (mira.x + 1.0) * 0.5)
+			)
 			var y_pupila := area.position.y + roundi(float(folga.y) * (mira.y + 1.0) * 0.5)
 			if espelhar:
 				x_pupila = 8 - x_pupila - tamanho_pupila.x
-			draw_rect(Rect2(origem + Vector2(x_tela + x_pupila, y_pupila), Vector2(tamanho_pupila)), Paleta.OLHO_CONTORNO)
+			draw_rect(
+				Rect2(origem + Vector2(x_tela + x_pupila, y_pupila), Vector2(tamanho_pupila)),
+				Paleta.OLHO_CONTORNO
+			)

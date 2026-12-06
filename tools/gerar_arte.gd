@@ -1,7 +1,9 @@
 extends SceneTree
 ## Gera todos os PNGs de pixel art do projeto em res://arte/:
-##   - arte/slime.png  (9 estágios de peso/massa x 20 poses fluidas x 2 paletas: com dash / sem dash)
-##   - arte/olhos.png  (6 expressões que nunca encolhem: normal, piscando, arregalado, panico, feliz, triste)
+##   - arte/slime.png  (9 estágios de peso/massa x 20
+## poses fluidas x 2 paletas: com dash / sem dash)
+##   - arte/olhos.png  (6 expressões que nunca encolhem:
+## normal, piscando, arregalado, panico, feliz, triste)
 ##   - arte/tiles.png  (1 tile base 16x16: solido; grama e bordas vêm de terreno.gd)
 ##
 ## Poses (0..19, célula 28x28):
@@ -59,7 +61,16 @@ const OLHOS_GRADE := [
 	# 2: arregalado
 	[".KKK...KKK.", "KWWWK.KWWWK", "KWWKK.KWWKK", "KWWKK.KWWKK", "KWWWK.KWWWK", ".KKK...KKK."],
 	# 3: panico ("zoião" do último pixel)
-	[".KKK...KKK.", "KWWWK.KWWWK", "KWWWK.KWWWK", "KWWKK.KWWKK", "KWWWK.KWWWK", "KWWWK.KWWWK", "KWWWK.KWWWK", ".KKK...KKK."],
+	[
+		".KKK...KKK.",
+		"KWWWK.KWWWK",
+		"KWWWK.KWWWK",
+		"KWWKK.KWWKK",
+		"KWWWK.KWWWK",
+		"KWWWK.KWWWK",
+		"KWWWK.KWWWK",
+		".KKK...KKK."
+	],
 	# 4: feliz
 	[".KK...KK.", "K..K.K..K", "K..K.K..K", "........."],
 	# 5: triste (bronze: olhos fechados caídos, a ponta de dentro mais alta)
@@ -72,11 +83,14 @@ func _init() -> void:
 	_gerar_slime()
 	_gerar_olhos()
 	_gerar_bloco_chave()
-	print("arte gerada com sucesso (tiles.png, slime.png 20 poses x 9 pesos, olhos.png, bloco_chave.png)")
+	print(
+		"arte gerada com sucesso (tiles.png, slime.png 20 poses x 9 pesos, olhos.png, bloco_chave.png)"
+	)
 	quit()
 
 
 # --- 1. TILES (1 tile único 16x16: terreno sólido do Matagal) ----------------
+
 
 ## Tile da camada BlocosChave: a mesma pedra com fechadura que o BlocoChave desenha em jogo
 func _gerar_bloco_chave() -> void:
@@ -96,8 +110,11 @@ func _gerar_tiles() -> void:
 
 # --- 2. SLIME (9 estágios x 17 poses x 2 paletas) ----------------------------
 
+
 func _gerar_slime() -> void:
-	var imagem := Image.create(CELULA_SLIME * POSES, CELULA_SLIME * ESTAGIOS.size() * 2, false, Image.FORMAT_RGBA8)
+	var imagem := Image.create(
+		CELULA_SLIME * POSES, CELULA_SLIME * ESTAGIOS.size() * 2, false, Image.FORMAT_RGBA8
+	)
 	var paleta_rosa := [
 		Paleta.SLIME_CONTORNO,
 		Paleta.SLIME_SOMBRA,
@@ -129,7 +146,9 @@ func _pose_no_chao(pose: int) -> bool:
 	return pose <= 6 or pose >= 17
 
 
-func _pintar_pose(imagem: Image, origem_x: int, origem_y: int, largura: int, altura: int, pose: int, cores: Array) -> void:
+func _pintar_pose(
+	imagem: Image, origem_x: int, origem_y: int, largura: int, altura: int, pose: int, cores: Array
+) -> void:
 	# Estágio 0 (1x1 px): último pixel!
 	if largura == 1:
 		if pose == 16:
@@ -159,31 +178,138 @@ func _pintar_pose(imagem: Image, origem_x: int, origem_y: int, largura: int, alt
 	match pose:
 		# --- NO CHÃO (base encostada em PE_Y, peso real no solo) ---
 		0:  # IDLE_1: parada equilibrada
-			_pintar_chao(imagem, origem_x, origem_y, float(largura), float(altura), 0.0, 0.08, cores)
+			_pintar_chao(
+				imagem, origem_x, origem_y, float(largura), float(altura), 0.0, 0.08, cores
+			)
 		1:  # IDLE_2: respiração (sutilmente mais larga e baixa)
-			_pintar_chao(imagem, origem_x, origem_y, float(largura + maxi(1, delta_largura / 2)), float(maxi(3, altura - 1)), 0.0, 0.16, cores)
+			_pintar_chao(
+				imagem,
+				origem_x,
+				origem_y,
+				float(largura + maxi(1, delta_largura / 2)),
+				float(maxi(3, altura - 1)),
+				0.0,
+				0.16,
+				cores
+			)
 		2:  # CORRE_IMPULSO: inclina para frente empurrando o corpo
-			_pintar_chao(imagem, origem_x, origem_y, float(largura + delta_largura), float(maxi(3, altura - curto)), float(delta_largura) * 1.15, 0.20, cores)
+			_pintar_chao(
+				imagem,
+				origem_x,
+				origem_y,
+				float(largura + delta_largura),
+				float(maxi(3, altura - curto)),
+				float(delta_largura) * 1.15,
+				0.20,
+				cores
+			)
 		3:  # CORRE_ARCO: contrai e sobe levemente no meio da passada
-			_pintar_chao(imagem, origem_x, origem_y, float(maxi(4, largura - delta_largura)), float(altura + curto), float(delta_largura) * 0.35, 0.02, cores)
+			_pintar_chao(
+				imagem,
+				origem_x,
+				origem_y,
+				float(maxi(4, largura - delta_largura)),
+				float(altura + curto),
+				float(delta_largura) * 0.35,
+				0.02,
+				cores
+			)
 		4:  # CORRE_ESTICA: corrida veloz (rastro) bem baixa e alongada pra frente
-			_pintar_chao(imagem, origem_x, origem_y, float(largura + delta_largura + 2), float(maxi(3, altura - delta_altura)), float(delta_largura) * 1.6, 0.26, cores)
+			_pintar_chao(
+				imagem,
+				origem_x,
+				origem_y,
+				float(largura + delta_largura + 2),
+				float(maxi(3, altura - delta_altura)),
+				float(delta_largura) * 1.6,
+				0.26,
+				cores
+			)
 		5:  # POUSO: esmagada com peso real contra o chão
-			_pintar_chao(imagem, origem_x, origem_y, float(largura + delta_largura + 1), float(maxi(3, altura - delta_altura - 1)), 0.0, 0.24, cores, 0.32)
+			_pintar_chao(
+				imagem,
+				origem_x,
+				origem_y,
+				float(largura + delta_largura + 1),
+				float(maxi(3, altura - delta_altura - 1)),
+				0.0,
+				0.24,
+				cores,
+				0.32
+			)
 		6:  # FREIO: derrapando para trás contra o embalo
-			_pintar_chao(imagem, origem_x, origem_y, float(largura + delta_largura), float(maxi(3, altura - curto)), -float(delta_largura) * 1.4, 0.22, cores)
+			_pintar_chao(
+				imagem,
+				origem_x,
+				origem_y,
+				float(largura + delta_largura),
+				float(maxi(3, altura - curto)),
+				-float(delta_largura) * 1.4,
+				0.22,
+				cores
+			)
 
 		# --- NO AR (100% ORGÂNICA, CONTORNO COMPLETO 360°, SEM BASE RETA!) ---
 		7:  # PULO_SUBIDA: gota esticada pra cima (topo redondo, ponta suave embaixo)
-			_pintar_ar(imagem, origem_x, origem_y, centro_y_ar, raio_medio * 1.24, raio_medio * 0.80, -PI * 0.5, 0.26, cores)
+			_pintar_ar(
+				imagem,
+				origem_x,
+				origem_y,
+				centro_y_ar,
+				raio_medio * 1.24,
+				raio_medio * 0.80,
+				-PI * 0.5,
+				0.26,
+				cores
+			)
 		8:  # PULO_VELOZ: gota inclinada ~35° acompanhando pulo correndo / wall jump
-			_pintar_ar(imagem, origem_x, origem_y, centro_y_ar, raio_medio * 1.30, raio_medio * 0.78, -0.62, 0.32, cores)
+			_pintar_ar(
+				imagem,
+				origem_x,
+				origem_y,
+				centro_y_ar,
+				raio_medio * 1.30,
+				raio_medio * 0.78,
+				-0.62,
+				0.32,
+				cores
+			)
 		9:  # APICE_AR: esfera perfeitamente redonda flutuando no topo do pulo!
-			_pintar_ar(imagem, origem_x, origem_y, centro_y_ar, raio_medio * 0.98, raio_medio * 0.98, 0.0, 0.0, cores)
+			_pintar_ar(
+				imagem,
+				origem_x,
+				origem_y,
+				centro_y_ar,
+				raio_medio * 0.98,
+				raio_medio * 0.98,
+				0.0,
+				0.0,
+				cores
+			)
 		10:  # CAINDO: gota com barriga pesada redonda embaixo e topo afinado
-			_pintar_ar(imagem, origem_x, origem_y, centro_y_ar, raio_medio * 1.18, raio_medio * 0.86, PI * 0.5, 0.26, cores)
+			_pintar_ar(
+				imagem,
+				origem_x,
+				origem_y,
+				centro_y_ar,
+				raio_medio * 1.18,
+				raio_medio * 0.86,
+				PI * 0.5,
+				0.26,
+				cores
+			)
 		11:  # CAINDO_VELOZ: queda rápida inclinada pra frente/baixo
-			_pintar_ar(imagem, origem_x, origem_y, centro_y_ar, raio_medio * 1.30, raio_medio * 0.78, 1.12, 0.34, cores)
+			_pintar_ar(
+				imagem,
+				origem_x,
+				origem_y,
+				centro_y_ar,
+				raio_medio * 1.30,
+				raio_medio * 0.78,
+				1.12,
+				0.34,
+				cores
+			)
 
 		# --- PAREDE & DASH ---
 		12:  # PAREDE: colada na parede à direita, escorrendo com gravidade
@@ -191,22 +317,83 @@ func _pintar_pose(imagem: Image, origem_x: int, origem_y: int, largura: int, alt
 			var altura_parede := maxi(4, roundi(altura * 1.22))
 			_pintar_parede(imagem, origem_x, origem_y, largura_parede, altura_parede, cores)
 		13:  # DASH_H: cometa horizontal veloz
-			_pintar_ar(imagem, origem_x, origem_y, centro_y_ar, raio_medio * 1.44, raio_medio * 0.68, 0.0, 0.42, cores)
+			_pintar_ar(
+				imagem,
+				origem_x,
+				origem_y,
+				centro_y_ar,
+				raio_medio * 1.44,
+				raio_medio * 0.68,
+				0.0,
+				0.42,
+				cores
+			)
 		14:  # DASH_DIAG_CIMA: cometa diagonal -45°
-			_pintar_ar(imagem, origem_x, origem_y, centro_y_ar, raio_medio * 1.42, raio_medio * 0.70, -PI * 0.25, 0.42, cores)
+			_pintar_ar(
+				imagem,
+				origem_x,
+				origem_y,
+				centro_y_ar,
+				raio_medio * 1.42,
+				raio_medio * 0.70,
+				-PI * 0.25,
+				0.42,
+				cores
+			)
 		15:  # DASH_DIAG_BAIXO: cometa diagonal +45°
-			_pintar_ar(imagem, origem_x, origem_y, centro_y_ar, raio_medio * 1.42, raio_medio * 0.70, PI * 0.25, 0.42, cores)
+			_pintar_ar(
+				imagem,
+				origem_x,
+				origem_y,
+				centro_y_ar,
+				raio_medio * 1.42,
+				raio_medio * 0.70,
+				PI * 0.25,
+				0.42,
+				cores
+			)
 
 		# --- AMORTECIMENTO DE POUSO (transição orgânica da queda até o repouso) ---
 		17:  # POUSO_CONTATO: base recém-encostada começa a alargar enquanto o topo ainda desce
-			_pintar_chao(imagem, origem_x, origem_y, minf(19.0, float(largura) + 1.0), float(maxi(3, altura - 1)), 0.0, 0.22, cores, 0.22)
+			_pintar_chao(
+				imagem,
+				origem_x,
+				origem_y,
+				minf(19.0, float(largura) + 1.0),
+				float(maxi(3, altura - 1)),
+				0.0,
+				0.22,
+				cores,
+				0.22
+			)
 		18:  # POUSO_PESADO: esmagamento máximo de queda alta, panqueca larga assentada no chão
-			_pintar_chao(imagem, origem_x, origem_y, minf(22.0, float(largura + delta_largura + 3)), float(maxi(3, altura - delta_altura - 3)), 0.0, 0.16, cores, 0.62)
+			_pintar_chao(
+				imagem,
+				origem_x,
+				origem_y,
+				minf(22.0, float(largura + delta_largura + 3)),
+				float(maxi(3, altura - delta_altura - 3)),
+				0.0,
+				0.16,
+				cores,
+				0.62
+			)
 		19:  # POUSO_REBOTE: quique elástico pra cima antes de assentar no chão
-			_pintar_chao(imagem, origem_x, origem_y, float(maxi(3, largura - maxi(1, delta_largura))), float(altura + maxi(1, delta_altura)), 0.0, 0.04, cores)
+			_pintar_chao(
+				imagem,
+				origem_x,
+				origem_y,
+				float(maxi(3, largura - maxi(1, delta_largura))),
+				float(altura + maxi(1, delta_altura)),
+				0.0,
+				0.04,
+				cores
+			)
 
 
-func _pintar_micro_2px(imagem: Image, origem_x: int, origem_y: int, pose: int, cores: Array) -> void:
+func _pintar_micro_2px(
+	imagem: Image, origem_x: int, origem_y: int, pose: int, cores: Array
+) -> void:
 	if pose == 16:
 		_pintar_portal_esfera(imagem, origem_x, origem_y, 3.0)
 		return
@@ -280,10 +467,16 @@ func _pintar_chao(
 			# Base encostada no chão sem contorno preto para fundir com o solo/rastro
 			cor = cores[1]
 		else:
-			var fracao_altura := clampf((float(PE_Y + 1) - (float(y) + 0.5)) / maxf(1.0, altura), 0.0, 1.0)
-			var normal_x := (float(x) + 0.5 - centro_x - inclinacao * fracao_altura) / maxf(1.0, raio_x)
+			var fracao_altura := clampf(
+				(float(PE_Y + 1) - (float(y) + 0.5)) / maxf(1.0, altura), 0.0, 1.0
+			)
+			var normal_x := (
+				(float(x) + 0.5 - centro_x - inclinacao * fracao_altura) / maxf(1.0, raio_x)
+			)
 			var normal_y := (float(y) + 0.5 - centro_y) / maxf(1.0, raio_y)
-			var normal_z := sqrt(maxf(0.0, 1.0 - clampf(normal_x * normal_x + normal_y * normal_y, 0.0, 1.0)))
+			var normal_z := sqrt(
+				maxf(0.0, 1.0 - clampf(normal_x * normal_x + normal_y * normal_y, 0.0, 1.0))
+			)
 			var iluminacao := normal_x * luz_x + normal_y * luz_y + normal_z * luz_z
 			if iluminacao > 0.70:
 				cor = cores[3]
@@ -295,7 +488,17 @@ func _pintar_chao(
 				cor = cores[2]
 		_pintar_pixel_seguro(imagem, origem_x + x, origem_y + y, cor)
 
-	_pintar_brilho(imagem, origem_x, origem_y, centro_x - raio_x * 0.42 + inclinacao * 0.75, float(topo) + altura * 0.23, largura, altura, cores[4], mascara)
+	_pintar_brilho(
+		imagem,
+		origem_x,
+		origem_y,
+		centro_x - raio_x * 0.42 + inclinacao * 0.75,
+		float(topo) + altura * 0.23,
+		largura,
+		altura,
+		cores[4],
+		mascara
+	)
 
 
 func _pintar_ar(
@@ -327,7 +530,10 @@ func _pintar_ar(
 			if frente_normalizada < 0.0 and afinamento > 0.0:
 				fator_cauda = maxf(0.28, 1.0 - afinamento * clampf(-frente_normalizada, 0.0, 1.0))
 			var lateral_normalizada := eixo_lateral / maxf(1.0, raio_y * fator_cauda)
-			if frente_normalizada * frente_normalizada + lateral_normalizada * lateral_normalizada <= 0.96:
+			if (
+				frente_normalizada * frente_normalizada + lateral_normalizada * lateral_normalizada
+				<= 0.96
+			):
 				mascara[Vector2i(x, y)] = true
 
 	var luz_x := -0.45
@@ -349,7 +555,9 @@ func _pintar_ar(
 		else:
 			var normal_x := clampf(((float(x) + 0.5) - centro_x) / raio_referencia, -1.0, 1.0)
 			var normal_y := clampf(((float(y) + 0.5) - centro_y) / raio_referencia, -1.0, 1.0)
-			var normal_z := sqrt(maxf(0.0, 1.0 - clampf(normal_x * normal_x + normal_y * normal_y, 0.0, 1.0)))
+			var normal_z := sqrt(
+				maxf(0.0, 1.0 - clampf(normal_x * normal_x + normal_y * normal_y, 0.0, 1.0))
+			)
 			var iluminacao := normal_x * luz_x + normal_y * luz_y + normal_z * luz_z
 			if iluminacao > 0.68:
 				cor = cores[3]
@@ -363,7 +571,17 @@ func _pintar_ar(
 
 	var brilho_x := centro_x - raio_referencia * 0.32
 	var brilho_y := centro_y - raio_referencia * 0.32
-	_pintar_brilho(imagem, origem_x, origem_y, brilho_x, brilho_y, raio_x * 2.0, raio_y * 2.0, cores[4], mascara)
+	_pintar_brilho(
+		imagem,
+		origem_x,
+		origem_y,
+		brilho_x,
+		brilho_y,
+		raio_x * 2.0,
+		raio_y * 2.0,
+		cores[4],
+		mascara
+	)
 
 
 func _pintar_portal_esfera(imagem: Image, origem_x: int, origem_y: int, raio: float) -> void:
@@ -387,7 +605,10 @@ func _pintar_portal_esfera(imagem: Image, origem_x: int, origem_y: int, raio: fl
 			and mascara.has(Vector2i(x, y - 1))
 			and mascara.has(Vector2i(x, y + 1))
 		)
-		var distancia := Vector2((float(x) + 0.5) - centro_x, (float(y) + 0.5) - centro_y).length() / maxf(1.0, raio)
+		var distancia := (
+			Vector2((float(x) + 0.5) - centro_x, (float(y) + 0.5) - centro_y).length()
+			/ maxf(1.0, raio)
+		)
 		var cor: Color
 		if borda:
 			cor = Paleta.SLIME_LUZ
@@ -424,7 +645,11 @@ func _pintar_brilho(
 			Vector2i(brilho_x - 1, brilho_y + 3),
 		]
 	elif largura >= 8.0:
-		pontos = [Vector2i(brilho_x, brilho_y), Vector2i(brilho_x + 1, brilho_y), Vector2i(brilho_x, brilho_y + 1)]
+		pontos = [
+			Vector2i(brilho_x, brilho_y),
+			Vector2i(brilho_x + 1, brilho_y),
+			Vector2i(brilho_x, brilho_y + 1)
+		]
 	else:
 		pontos = [Vector2i(brilho_x + 1, brilho_y)]
 	for ponto_brilho: Vector2i in pontos:
@@ -439,7 +664,14 @@ func _pintar_brilho(
 			_pintar_pixel_seguro(imagem, origem_x + ponto_brilho.x, origem_y + ponto_brilho.y, cor)
 
 
-func _pintar_parede(imagem: Image, origem_x: int, origem_y: int, largura_parede: int, altura_parede: int, cores: Array) -> void:
+func _pintar_parede(
+	imagem: Image,
+	origem_x: int,
+	origem_y: int,
+	largura_parede: int,
+	altura_parede: int,
+	cores: Array
+) -> void:
 	# Encostada na parede à direita (x_dir = CX + 5 = 19, coincidindo com TAM.x/2 = 6)
 	var x_parede := CENTRO_X + 5
 	var centro_y := float(PE_Y - altura_parede / 2)
@@ -478,8 +710,18 @@ func _pintar_parede(imagem: Image, origem_x: int, origem_y: int, largura_parede:
 		_pintar_pixel_seguro(imagem, origem_x + x, origem_y + y, cor)
 
 	if altura_parede >= 6:
-		_pintar_pixel_seguro(imagem, origem_x + x_parede - maxi(2, largura_parede - 2), origem_y + roundi(centro_y - raio_y * 0.35), cores[4])
-		_pintar_pixel_seguro(imagem, origem_x + x_parede - maxi(2, largura_parede - 2), origem_y + roundi(centro_y - raio_y * 0.35) + 1, cores[4])
+		_pintar_pixel_seguro(
+			imagem,
+			origem_x + x_parede - maxi(2, largura_parede - 2),
+			origem_y + roundi(centro_y - raio_y * 0.35),
+			cores[4]
+		)
+		_pintar_pixel_seguro(
+			imagem,
+			origem_x + x_parede - maxi(2, largura_parede - 2),
+			origem_y + roundi(centro_y - raio_y * 0.35) + 1,
+			cores[4]
+		)
 
 
 func _pintar_pixel_seguro(imagem: Image, x: int, y: int, cor: Color) -> void:
@@ -489,10 +731,13 @@ func _pintar_pixel_seguro(imagem: Image, x: int, y: int, cor: Color) -> void:
 
 # --- 3. OLHOS (6 poses em células 16x10) -------------------------------------
 
+
 func _gerar_olhos() -> void:
 	var largura_celula := 16
 	var altura_celula := 10
-	var imagem := Image.create(largura_celula * OLHOS_GRADE.size(), altura_celula, false, Image.FORMAT_RGBA8)
+	var imagem := Image.create(
+		largura_celula * OLHOS_GRADE.size(), altura_celula, false, Image.FORMAT_RGBA8
+	)
 	for indice in OLHOS_GRADE.size():
 		var linhas: Array = OLHOS_GRADE[indice]
 		var altura := linhas.size()

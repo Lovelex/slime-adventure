@@ -8,7 +8,8 @@ const ALTURA := 7
 const ESPACO_X := 1
 const ESPACO_Y := 3
 
-# Cada glifo usa até 9 linhas (linhas 0..1 para acentos acima de 7px, 2..8 corpo 5x7, ou 7 linhas padrão)
+# Cada glifo usa até 9 linhas (linhas 0..1 para acentos
+# acima de 7px, 2..8 corpo 5x7, ou 7 linhas padrão)
 const GLIFOS := {
 	"A": [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
 	"B": ["####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."],
@@ -64,7 +65,7 @@ const GLIFOS := {
 	"%": ["##..#", "##.#.", "..#..", "..#..", ".#.##", "#..##", "....."],
 	"_": [".....", ".....", ".....", ".....", ".....", ".....", "#####"],
 	"'": ["..#..", "..#..", ".....", ".....", ".....", ".....", "....."],
-	"\"": [".#.#.", ".#.#.", ".....", ".....", ".....", ".....", "....."],
+	'"': [".#.#.", ".#.#.", ".....", ".....", ".....", ".....", "....."],
 	" ": [".....", ".....", ".....", ".....", ".....", ".....", "....."],
 }
 
@@ -115,14 +116,26 @@ static func desenhar(
 		var y_inicio := roundf(posicao.y + indice_linha * passo_y)
 		if sombra.a > 0.0:
 			if contorno_total:
-				for deslocamento: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 1)]:
-					_desenhar_linha(item, linha, Vector2(x_inicio, y_inicio) + deslocamento * float(escala), sombra, escala)
+				for deslocamento: Vector2 in [
+					Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 1)
+				]:
+					_desenhar_linha(
+						item,
+						linha,
+						Vector2(x_inicio, y_inicio) + deslocamento * float(escala),
+						sombra,
+						escala
+					)
 			else:
-				_desenhar_linha(item, linha, Vector2(x_inicio + escala, y_inicio + escala), sombra, escala)
+				_desenhar_linha(
+					item, linha, Vector2(x_inicio + escala, y_inicio + escala), sombra, escala
+				)
 		_desenhar_linha(item, linha, Vector2(x_inicio, y_inicio), cor, escala)
 
 
-static func _desenhar_linha(item: CanvasItem, linha: String, posicao: Vector2, cor: Color, escala: int) -> void:
+static func _desenhar_linha(
+	item: CanvasItem, linha: String, posicao: Vector2, cor: Color, escala: int
+) -> void:
 	var tamanho_pixel := float(escala)
 	var x_cursor := roundf(posicao.x)
 	var y_base := roundf(posicao.y)
@@ -141,15 +154,39 @@ static func _desenhar_linha(item: CanvasItem, linha: String, posicao: Vector2, c
 			var texto_linha_acento: String = topo[linha_acento]
 			for coluna_acento in LARGURA:
 				if texto_linha_acento[coluna_acento] == "#":
-					item.draw_rect(Rect2(x_cursor + coluna_acento * tamanho_pixel, y_base + (linha_acento - 3) * tamanho_pixel, tamanho_pixel, tamanho_pixel), cor)
+					item.draw_rect(
+						Rect2(
+							x_cursor + coluna_acento * tamanho_pixel,
+							y_base + (linha_acento - 3) * tamanho_pixel,
+							tamanho_pixel,
+							tamanho_pixel
+						),
+						cor
+					)
 		for linha_glifo in ALTURA:
 			var texto_linha_glifo: String = grade[linha_glifo]
 			for coluna_glifo in LARGURA:
 				if texto_linha_glifo[coluna_glifo] == "#":
-					item.draw_rect(Rect2(x_cursor + coluna_glifo * tamanho_pixel, y_base + linha_glifo * tamanho_pixel, tamanho_pixel, tamanho_pixel), cor)
+					item.draw_rect(
+						Rect2(
+							x_cursor + coluna_glifo * tamanho_pixel,
+							y_base + linha_glifo * tamanho_pixel,
+							tamanho_pixel,
+							tamanho_pixel
+						),
+						cor
+					)
 		for linha_cauda in cauda.size():
 			var texto_linha_cauda: String = cauda[linha_cauda]
 			for coluna_cauda in LARGURA:
 				if texto_linha_cauda[coluna_cauda] == "#":
-					item.draw_rect(Rect2(x_cursor + coluna_cauda * tamanho_pixel, y_base + (ALTURA + linha_cauda) * tamanho_pixel, tamanho_pixel, tamanho_pixel), cor)
+					item.draw_rect(
+						Rect2(
+							x_cursor + coluna_cauda * tamanho_pixel,
+							y_base + (ALTURA + linha_cauda) * tamanho_pixel,
+							tamanho_pixel,
+							tamanho_pixel
+						),
+						cor
+					)
 		x_cursor += (LARGURA + ESPACO_X) * escala

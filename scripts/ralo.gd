@@ -1,9 +1,10 @@
 extends Area2D
 ## Ralo de fuga (bueiro no chão): o visual do fim de fase. Vive como filho só visual do nó Bandeira
-## (bandeira.gd, visual_ralo = true por padrão), que continua detectando a chegada. Mesma interface dela: Area2D na camada da slime, origem (0, 0) no chão (topo do tile), e a cor da
-## medalha que ainda dá para pegar (ouro -> prata -> bronze) na lâmpada e na luz que sobe da grade.
-## Para chamar atenção sem texto: poste alto com lâmpada piscando (a altura que a bandeira tinha),
-## luz aditiva saindo da grade e poeira/gotas sendo sugadas o tempo todo.
+## (bandeira.gd, visual_ralo = true por padrão), que continua detectando a chegada. Mesma
+## interface dela: Area2D na camada da slime, origem (0, 0) no chão (topo do tile), e a cor
+## da medalha que ainda dá para pegar (ouro -> prata -> bronze) na lâmpada e na luz que sobe
+## da grade. Para chamar atenção sem texto: poste alto com lâmpada piscando (a altura que a
+## bandeira tinha), luz aditiva saindo da grade e poeira/gotas sendo sugadas o tempo todo.
 
 const FERRO_CONTORNO := Color("120c1c")
 const FERRO_ESCURO := Color("2e2840")
@@ -115,7 +116,9 @@ func _desenhar_luz() -> void:
 			var distancia := Vector2(x, y).length()
 			if distancia <= raio_halo:
 				var forca_halo := (0.18 + 0.22 * pulso) * pow(1.0 - distancia / raio_halo, 1.3)
-				_luz.draw_rect(Rect2(centro + Vector2(x, y), Vector2.ONE), Color(luz * forca_halo, 1.0))
+				_luz.draw_rect(
+					Rect2(centro + Vector2(x, y), Vector2.ONE), Color(luz * forca_halo, 1.0)
+				)
 
 
 ## Poeira e gotas espiralando para dentro da grade, acelerando no fim
@@ -128,12 +131,15 @@ func _desenhar_particulas(luz: Color) -> void:
 		var ponto := (CENTRO_SUCCAO + Vector2(cos(angulo), sin(angulo) * 0.8) * raio).round()
 		var opacidade := minf(1.0, progresso * 4.0)
 		if particula["gota"]:
-			draw_rect(Rect2(ponto, Vector2(1, 2)), Color(Paleta.LABORATORIO_POCAO_VERDE_LUZ, opacidade))
+			draw_rect(
+				Rect2(ponto, Vector2(1, 2)), Color(Paleta.LABORATORIO_POCAO_VERDE_LUZ, opacidade)
+			)
 		else:
 			draw_rect(Rect2(ponto, Vector2.ONE), Color(luz.lerp(Color.WHITE, 0.5), opacidade))
 
 
-## Poste de ferro alto ao lado da grade, com lâmpada de laboratório (gaiola + bulbo na cor da medalha)
+## Poste de ferro alto ao lado da grade, com lâmpada
+## de laboratório (gaiola + bulbo na cor da medalha)
 func _desenhar_poste(luz: Color) -> void:
 	var pulso := _pulso()
 	# Base chumbada no chão

@@ -1,14 +1,16 @@
 class_name CameraFase
 extends Camera2D
 ## Câmera de toda fase (Fase cria e chama atualizar() a cada quadro):
-## - Enquadramentos (zonas de câmera): retângulos ReferenceRect filhos da fase. A câmera fica presa no
-##   enquadramento onde a slime está e desliza para o próximo quando ela troca de zona. Sair de todos
-##   eles pelos lados ou por baixo é queda. Sem nenhum, vale um enquadramento automático em volta do terreno.
-## - Look-ahead suave para onde a slime olha (e para onde atravessa o portal), zoom que afasta correndo.
+## - Enquadramentos (zonas de câmera): retângulos ReferenceRect filhos da fase. A
+##   câmera fica presa no enquadramento onde a slime está e desliza para o próximo
+##   quando ela troca de zona. Sair de todos eles pelos lados ou por baixo é
+##   queda. Sem nenhum, vale um enquadramento automático em volta do terreno.
+## - Look-ahead suave para onde a slime olha (e para
+##   onde atravessa o portal), zoom que afasta correndo.
 ## - Olhar o mapa (Q / R3 + direções, ou analógico direito): a câmera pode ir por todos os
 ##   enquadramentos da fase; soltando, volta suave para a slime.
-## - Apresentação ao entrar na fase pela primeira vez: vai suave até a bandeira com zoom gentil e volta
-##   mais rápido para a slime. Pulável com o botão de Pulo; nunca repete ao reiniciar.
+## - Apresentação ao entrar na fase pela primeira vez: vai suave até a bandeira com zoom gentil
+##   e volta mais rápido para a slime. Pulável com o botão de Pulo; nunca repete ao reiniciar.
 ## - Tremor curto (pixel a pixel) para impactos.
 
 const VELOCIDADE_OLHAR := 240.0  ## px/s que a câmera anda olhando o mapa
@@ -33,10 +35,11 @@ var deslocamento_olhar := Vector2.ZERO
 
 var enquadramentos: Array[Rect2] = []
 var enquadramento_atual := Rect2()
+var tempo_apresentacao := 0.0
+
 var _limites := Rect2()  # limites em uso agora (deslizam até os do enquadramento atual)
 
 var _em_apresentacao := false
-var tempo_apresentacao := 0.0
 var _apresentacao_origem := Vector2.ZERO
 var _apresentacao_alvo := Vector2.ZERO
 var _apresentacao_zoom_viagem := ZOOM_APRESENTACAO_VIAGEM
@@ -97,18 +100,21 @@ func centralizar_na_slime(slime: Slime) -> void:
 
 
 # --- Olhar o mapa -------------------------------------------------------------
-
-## Move (ou devolve) a câmera do Olhar o mapa. Retorna se a câmera está longe da slime por causa dele.
+## Move (ou devolve) a câmera do Olhar o mapa. Retorna
+## se a câmera está longe da slime por causa dele.
 func _atualizar_olhar(centro_normal: Vector2, delta: float) -> bool:
 	var jogo := get_node_or_null("/root/Jogo")
 	var vetor: Vector2 = jogo.vetor_olhar() if jogo else Vector2.ZERO
 	if vetor != Vector2.ZERO:
 		deslocamento_olhar += vetor * VELOCIDADE_OLHAR * delta
-		# Não deixa o deslocamento passar do mapa: o centro da tela fica dentro da área de todas as zonas
+		# Não deixa o deslocamento passar do mapa: o centro
+		# da tela fica dentro da área de todas as zonas
 		var base := _limitar_ao_mapa(centro_normal)
 		deslocamento_olhar = _limitar_ao_mapa(base + deslocamento_olhar) - base
 	elif not Input.is_action_pressed("olhar"):
-		deslocamento_olhar = deslocamento_olhar.lerp(Vector2.ZERO, minf(1.0, delta * SUAVIDADE_VOLTA_OLHAR))
+		deslocamento_olhar = deslocamento_olhar.lerp(
+			Vector2.ZERO, minf(1.0, delta * SUAVIDADE_VOLTA_OLHAR)
+		)
 		if deslocamento_olhar.length() < 0.5:
 			deslocamento_olhar = Vector2.ZERO
 	return deslocamento_olhar != Vector2.ZERO
@@ -117,7 +123,9 @@ func _atualizar_olhar(centro_normal: Vector2, delta: float) -> bool:
 ## Centro de tela mais perto de `centro` que não mostra nada fora de `area`
 func _limitar_a_area(centro: Vector2, area: Rect2) -> Vector2:
 	var meia_tela := Vector2(Fase.TELA) / zoom * 0.5
-	return centro.clamp(area.position + meia_tela, (area.end - meia_tela).max(area.position + meia_tela))
+	return centro.clamp(
+		area.position + meia_tela, (area.end - meia_tela).max(area.position + meia_tela)
+	)
 
 
 ## Centro de tela mais perto de `centro` que não mostra nada fora da área de todos os enquadramentos
@@ -126,7 +134,6 @@ func _limitar_ao_mapa(centro: Vector2) -> Vector2:
 
 
 # --- Enquadramentos -------------------------------------------------------------
-
 func montar_enquadramentos() -> void:
 	enquadramentos.clear()
 	for filho in fase.get_children():
@@ -140,7 +147,9 @@ func montar_enquadramentos() -> void:
 		var baixo := retangulo_terreno.end.y * Fase.TILE
 		var topo := mini((retangulo_terreno.position.y - 6) * Fase.TILE, baixo - Fase.TELA.y)
 		# Já do tamanho da tela: fase estreita fica centralizada e dá para sair pelo céu dos lados
-		enquadramentos.append(limites_da_camera(Rect2(esquerda, topo, direita - esquerda, baixo - topo)))
+		enquadramentos.append(
+			limites_da_camera(Rect2(esquerda, topo, direita - esquerda, baixo - topo))
+		)
 	enquadramento_atual = enquadramentos[0]
 	_limites = limites_da_camera(enquadramento_atual)
 	_aplicar_limites()
@@ -153,8 +162,9 @@ func area_de_todos_enquadramentos() -> Rect2:
 	return area
 
 
-## Limites que a câmera usa para um enquadramento: nunca menor que uma tela. Mais estreito que a tela
-## fica centralizado (sobra céu igual dos dois lados); mais baixo que a tela fica apoiado embaixo.
+## Limites que a câmera usa para um enquadramento: nunca menor que
+## uma tela. Mais estreito que a tela fica centralizado (sobra céu
+## igual dos dois lados); mais baixo que a tela fica apoiado embaixo.
 static func limites_da_camera(enquadramento: Rect2) -> Rect2:
 	var limites := enquadramento
 	if limites.size.x < Fase.TELA.x:
@@ -181,11 +191,12 @@ func _atualizar_enquadramento(posicao: Vector2, delta: float, olhando_mapa := fa
 	if encontrado != null:
 		enquadramento_atual = encontrado
 	# Olhando o mapa, a câmera solta da zona atual e pode ver a fase inteira
-	var alvo := limites_da_camera(area_de_todos_enquadramentos() if olhando_mapa else enquadramento_atual)
+	var alvo := limites_da_camera(
+		area_de_todos_enquadramentos() if olhando_mapa else enquadramento_atual
+	)
 	var peso := minf(1.0, delta * VELOCIDADE_TROCA_ENQUADRAMENTO)
 	_limites = Rect2(
-		_limites.position.lerp(alvo.position, peso),
-		_limites.size.lerp(alvo.size, peso)
+		_limites.position.lerp(alvo.position, peso), _limites.size.lerp(alvo.size, peso)
 	)
 	_aplicar_limites()
 
@@ -207,7 +218,6 @@ func _aplicar_limites() -> void:
 
 
 # --- Apresentação ao entrar na fase -------------------------------------------
-
 func em_apresentacao() -> bool:
 	return _em_apresentacao
 
@@ -219,12 +229,22 @@ func iniciar_apresentacao(bandeira: Node2D) -> void:
 	var area_total := limites_da_camera(area_de_todos_enquadramentos())
 	var area_origem := limites_da_camera(enquadramento_atual)
 	var zona_bandeira: Variant = enquadramento_em(bandeira.global_position)
-	var area_destino := limites_da_camera(zona_bandeira if zona_bandeira != null else area_de_todos_enquadramentos())
-	var zoom_minimo_seguro := maxf(ZOOM_APRESENTACAO_VIAGEM, maxf(float(Fase.TELA.x) / maxf(1.0, area_total.size.x), float(Fase.TELA.y) / maxf(1.0, area_total.size.y)))
+	var area_destino := limites_da_camera(
+		zona_bandeira if zona_bandeira != null else area_de_todos_enquadramentos()
+	)
+	var zoom_minimo_seguro := maxf(
+		ZOOM_APRESENTACAO_VIAGEM,
+		maxf(
+			float(Fase.TELA.x) / maxf(1.0, area_total.size.x),
+			float(Fase.TELA.y) / maxf(1.0, area_total.size.y)
+		)
+	)
 	_apresentacao_zoom_viagem = minf(ZOOM_NORMAL, zoom_minimo_seguro)
 	zoom = Vector2(ZOOM_NORMAL, ZOOM_NORMAL)
 	_apresentacao_origem = _limitar_a_area(slime.global_position + look_ahead, area_origem)
-	_apresentacao_alvo = _limitar_a_area(bandeira.global_position + Vector2(0.0, -16.0), area_destino)
+	_apresentacao_alvo = _limitar_a_area(
+		bandeira.global_position + Vector2(0.0, -16.0), area_destino
+	)
 	_em_apresentacao = true
 	tempo_apresentacao = 0.0
 	_limites = area_total
@@ -277,12 +297,16 @@ func _atualizar_apresentacao(delta: float) -> void:
 		var afastamento := sin(progresso * PI) * (ZOOM_NORMAL - _apresentacao_zoom_viagem)
 		zoom_alvo = lerpf(ZOOM_NORMAL, ZOOM_APRESENTACAO_BANDEIRA, suave) - afastamento
 	elif tempo_apresentacao < fim_foco:
-		var progresso_foco := clampf((tempo_apresentacao - fim_ida) / APRESENTACAO_FOCO_BANDEIRA, 0.0, 1.0)
+		var progresso_foco := clampf(
+			(tempo_apresentacao - fim_ida) / APRESENTACAO_FOCO_BANDEIRA, 0.0, 1.0
+		)
 		var suave_foco := progresso_foco * progresso_foco * (3.0 - 2.0 * progresso_foco)
 		posicao = _apresentacao_alvo
 		zoom_alvo = lerpf(ZOOM_APRESENTACAO_BANDEIRA, ZOOM_APRESENTACAO_BANDEIRA + 0.03, suave_foco)
 	else:
-		var progresso_volta := clampf((tempo_apresentacao - fim_foco) / APRESENTACAO_VOLTA, 0.0, 1.0)
+		var progresso_volta := clampf(
+			(tempo_apresentacao - fim_foco) / APRESENTACAO_VOLTA, 0.0, 1.0
+		)
 		var suave_volta := progresso_volta * progresso_volta * (3.0 - 2.0 * progresso_volta)
 		var desacelerado := 1.0 - pow(1.0 - progresso_volta, 3.0)
 		var curva_volta := lerpf(suave_volta, desacelerado, 0.45)

@@ -3,7 +3,8 @@ extends Area2D
 ## ainda consegue (ouro -> prata -> bronze) conforme o tempo da run passa (volta a ouro a cada run).
 ## A origem (0, 0) é o pé do mastro: basta encostar no chão da célula no editor.
 
-## No jogo, troca o desenho da bandeira pelo Ralo (scripts/ralo.gd), o fim de fase padrão; a chegada é a mesma
+## No jogo, troca o desenho da bandeira pelo Ralo
+## (scripts/ralo.gd), o fim de fase padrão; a chegada é a mesma
 @export var visual_ralo := true
 
 var _tempo := 0.0
@@ -16,7 +17,8 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	# A área de chegada (nó Chegada da cena) vem do tamanho da grade do Ralo; a bandeira é mais estreita
+	# A área de chegada (nó Chegada da cena) vem do
+	# tamanho da grade do Ralo; a bandeira é mais estreita
 	var forma := $Chegada as CollisionShape2D
 	if not visual_ralo:
 		(forma.shape as RectangleShape2D).size = Vector2(14, 28)

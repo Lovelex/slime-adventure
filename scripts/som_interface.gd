@@ -27,16 +27,20 @@ func _ready() -> void:
 	_som_mover = _criar_tom_deslizante(520.0, 640.0, 0.036, 0.16)
 	_som_ajuste = _criar_tom_deslizante(660.0, 740.0, 0.030, 0.16)
 	_som_voltar = _criar_tom_deslizante(440.0, 290.0, 0.068, 0.18)
-	_som_confirmar = _criar_sequencia([
-		[587.33, 0.045, 0.18],
-		[880.0, 0.075, 0.18],
-	])
-	_som_conquista = _criar_sequencia([
-		[523.25, 0.055, 0.18],
-		[659.25, 0.055, 0.18],
-		[783.99, 0.060, 0.19],
-		[1046.50, 0.130, 0.20],
-	])
+	_som_confirmar = _criar_sequencia(
+		[
+			[587.33, 0.045, 0.18],
+			[880.0, 0.075, 0.18],
+		]
+	)
+	_som_conquista = _criar_sequencia(
+		[
+			[523.25, 0.055, 0.18],
+			[659.25, 0.055, 0.18],
+			[783.99, 0.060, 0.19],
+			[1046.50, 0.130, 0.20],
+		]
+	)
 
 
 func tocar_mover() -> void:
@@ -67,7 +71,9 @@ func _disparar(reprodutor: AudioStreamPlayer, fluxo: AudioStreamWAV) -> void:
 
 
 ## Onda triangular suave com rampa de ataque e decaimento para evitar estalos
-func _criar_tom_deslizante(frequencia_inicial: float, frequencia_final: float, duracao: float, ganho: float) -> AudioStreamWAV:
+func _criar_tom_deslizante(
+	frequencia_inicial: float, frequencia_final: float, duracao: float, ganho: float
+) -> AudioStreamWAV:
 	var total_amostras := maxi(1, int(duracao * float(TAXA_AMOSTRAGEM)))
 	var dados := PackedByteArray()
 	dados.resize(total_amostras * 2)

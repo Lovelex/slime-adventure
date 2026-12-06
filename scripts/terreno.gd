@@ -32,7 +32,8 @@ const MARGEM_EXTERIOR := 24
 # Este nó filho é a "folha transparente" onde desenhamos a decoração por cima dos tiles.
 var _decoracao: Node2D
 # Outras camadas de terreno da fase (ex.: ParedeFalsa) que contam como vizinhas no autotile: assim a
-# parede falsa emenda com a terra de verdade sem borda nem grama no meio. Recalculada a cada desenho.
+# parede falsa emenda com a terra de verdade sem borda
+# nem grama no meio. Recalculada a cada desenho.
 var _camadas_vizinhas: Array[Terreno] = []
 # Retângulo pintado no momento do desenho (o exterior é tudo que fica fora dele)
 var _retangulo_usado := Rect2i()
@@ -75,8 +76,9 @@ func redesenhar() -> void:
 
 
 ## Se esta camada desenha o exterior como pedra maciça: tudo fora do retângulo pintado vira parede,
-## menos o prolongamento de uma célula vazia na borda (um buraco no chão continua sendo poço para baixo,
-## uma abertura no teto continua céu). Assim a fase não precisa de um anel de blocos em volta.
+## menos o prolongamento de uma célula vazia na borda (um buraco no
+## chão continua sendo poço para baixo, uma abertura no teto continua
+## céu). Assim a fase não precisa de um anel de blocos em volta.
 func preenche_exterior() -> bool:
 	return true
 
@@ -146,7 +148,9 @@ func _desenhar_exterior(tamanho: float) -> void:
 		for x in range(area.position.x, area.end.x):
 			var celula := Vector2i(x, y)
 			if _exterior_solido(celula):
-				_decoracao.draw_rect(Rect2(Vector2(celula) * tamanho, Vector2(tamanho, tamanho)), Paleta.TERRA_MEIO)
+				_decoracao.draw_rect(
+					Rect2(Vector2(celula) * tamanho, Vector2(tamanho, tamanho)), Paleta.TERRA_MEIO
+				)
 				_desenhar_solido(celula, tamanho)
 
 
@@ -170,32 +174,54 @@ func _desenhar_solido(celula: Vector2i, tamanho: float) -> void:
 
 	# Base exposta: faixa de sombra funda + linha de contorno no último pixel.
 	if baixo_livre:
-		_decoracao.draw_rect(Rect2(origem + Vector2(0, tamanho - 3), Vector2(tamanho, 2)), Paleta.TERRA_FUNDA)
-		_decoracao.draw_rect(Rect2(origem + Vector2(0, tamanho - 1), Vector2(tamanho, 1)), Paleta.TERRA_CONTORNO)
+		_decoracao.draw_rect(
+			Rect2(origem + Vector2(0, tamanho - 3), Vector2(tamanho, 2)), Paleta.TERRA_FUNDA
+		)
+		_decoracao.draw_rect(
+			Rect2(origem + Vector2(0, tamanho - 1), Vector2(tamanho, 1)), Paleta.TERRA_CONTORNO
+		)
 	# Lado esquerdo exposto: borda de pedra levemente iluminada + contorno.
 	if esquerda_livre:
 		_decoracao.draw_rect(Rect2(origem + Vector2(1, 0), Vector2(1, tamanho)), Paleta.TERRA_LUZ)
 		_decoracao.draw_rect(Rect2(origem, Vector2(1, tamanho)), Paleta.TERRA_CONTORNO)
 		if semente % 4 == 0:
 			var y_rachadura := 6.0 + float(semente % 6)
-			_decoracao.draw_rect(Rect2(origem + Vector2(2, y_rachadura), Vector2(2, 1)), Paleta.TERRA_CONTORNO)
-			_decoracao.draw_rect(Rect2(origem + Vector2(3, y_rachadura + 1), Vector2(2, 1)), Paleta.TERRA_ESCURA)
+			_decoracao.draw_rect(
+				Rect2(origem + Vector2(2, y_rachadura), Vector2(2, 1)), Paleta.TERRA_CONTORNO
+			)
+			_decoracao.draw_rect(
+				Rect2(origem + Vector2(3, y_rachadura + 1), Vector2(2, 1)), Paleta.TERRA_ESCURA
+			)
 	# Lado direito exposto: lado da sombra, borda escura + contorno.
 	if direita_livre:
-		_decoracao.draw_rect(Rect2(origem + Vector2(tamanho - 2, 0), Vector2(1, tamanho)), Paleta.TERRA_ESCURA)
-		_decoracao.draw_rect(Rect2(origem + Vector2(tamanho - 1, 0), Vector2(1, tamanho)), Paleta.TERRA_CONTORNO)
+		_decoracao.draw_rect(
+			Rect2(origem + Vector2(tamanho - 2, 0), Vector2(1, tamanho)), Paleta.TERRA_ESCURA
+		)
+		_decoracao.draw_rect(
+			Rect2(origem + Vector2(tamanho - 1, 0), Vector2(1, tamanho)), Paleta.TERRA_CONTORNO
+		)
 		if semente % 4 == 2:
 			var y_rachadura_dir := 6.0 + float(semente % 6)
-			_decoracao.draw_rect(Rect2(origem + Vector2(tamanho - 4, y_rachadura_dir), Vector2(2, 1)), Paleta.TERRA_CONTORNO)
-			_decoracao.draw_rect(Rect2(origem + Vector2(tamanho - 5, y_rachadura_dir + 1), Vector2(2, 1)), Paleta.TERRA_ESCURA)
+			_decoracao.draw_rect(
+				Rect2(origem + Vector2(tamanho - 4, y_rachadura_dir), Vector2(2, 1)),
+				Paleta.TERRA_CONTORNO
+			)
+			_decoracao.draw_rect(
+				Rect2(origem + Vector2(tamanho - 5, y_rachadura_dir + 1), Vector2(2, 1)),
+				Paleta.TERRA_ESCURA
+			)
 
 	# Pedra interior: textura bem discreta em poucos tiles para dar alvenaria sem poluir
 	if not cima_livre and not baixo_livre and not esquerda_livre and not direita_livre:
 		if semente % 9 == 0:
 			var x_pedra := 3.0 + float(semente % 7)
 			var y_pedra := 4.0 + float((semente / 7) % 7)
-			_decoracao.draw_rect(Rect2(origem + Vector2(x_pedra, y_pedra), Vector2(4, 1)), Paleta.TERRA_ESCURA)
-			_decoracao.draw_rect(Rect2(origem + Vector2(x_pedra + 1, y_pedra + 1), Vector2(3, 1)), Paleta.TERRA_FUNDA)
+			_decoracao.draw_rect(
+				Rect2(origem + Vector2(x_pedra, y_pedra), Vector2(4, 1)), Paleta.TERRA_ESCURA
+			)
+			_decoracao.draw_rect(
+				Rect2(origem + Vector2(x_pedra + 1, y_pedra + 1), Vector2(3, 1)), Paleta.TERRA_FUNDA
+			)
 
 	# Topo exposto: laje de pedra alquímica chanfrada com blocos irregulares e sombra projetada.
 	if cima_livre:
@@ -215,36 +241,72 @@ func _desenhar_solido(celula: Vector2i, tamanho: float) -> void:
 			var eh_junta := juntas.has(coluna)
 			if eh_junta:
 				# Fresta vertical entre duas pedras da laje
-				_decoracao.draw_rect(Rect2(origem.x + coluna, origem.y + 1, 1, profundidade), Paleta.PEDRA_TOPO_CONTORNO)
-				_decoracao.draw_rect(Rect2(origem.x + coluna, origem.y + 1 + profundidade, 1, 1), Paleta.PEDRA_TOPO_FUNDA)
+				_decoracao.draw_rect(
+					Rect2(origem.x + coluna, origem.y + 1, 1, profundidade),
+					Paleta.PEDRA_TOPO_CONTORNO
+				)
+				_decoracao.draw_rect(
+					Rect2(origem.x + coluna, origem.y + 1 + profundidade, 1, 1),
+					Paleta.PEDRA_TOPO_FUNDA
+				)
 				continue
 			# Chanfro iluminado no topo, miolo lilás-ardósia, sombra inferior e contorno da laje
 			var luz_extra := 1 if (coluna + indice_variacao) % 4 == 0 else 0
-			_decoracao.draw_rect(Rect2(origem.x + coluna, origem.y + 1, 1, 1 + luz_extra), Paleta.PEDRA_TOPO_LUZ)
+			_decoracao.draw_rect(
+				Rect2(origem.x + coluna, origem.y + 1, 1, 1 + luz_extra), Paleta.PEDRA_TOPO_LUZ
+			)
 			var altura_meio := maxi(1, profundidade - 2 - luz_extra)
-			_decoracao.draw_rect(Rect2(origem.x + coluna, origem.y + 2 + luz_extra, 1, altura_meio), Paleta.PEDRA_TOPO_MEIO)
-			_decoracao.draw_rect(Rect2(origem.x + coluna, origem.y + profundidade, 1, 1), Paleta.PEDRA_TOPO_SOMBRA)
-			_decoracao.draw_rect(Rect2(origem.x + coluna, origem.y + profundidade + 1, 1, 1), Paleta.PEDRA_TOPO_CONTORNO)
-			_decoracao.draw_rect(Rect2(origem.x + coluna, origem.y + profundidade + 2, 1, 1), Paleta.PEDRA_TOPO_FUNDA)
+			_decoracao.draw_rect(
+				Rect2(origem.x + coluna, origem.y + 2 + luz_extra, 1, altura_meio),
+				Paleta.PEDRA_TOPO_MEIO
+			)
+			_decoracao.draw_rect(
+				Rect2(origem.x + coluna, origem.y + profundidade, 1, 1), Paleta.PEDRA_TOPO_SOMBRA
+			)
+			_decoracao.draw_rect(
+				Rect2(origem.x + coluna, origem.y + profundidade + 1, 1, 1),
+				Paleta.PEDRA_TOPO_CONTORNO
+			)
+			_decoracao.draw_rect(
+				Rect2(origem.x + coluna, origem.y + profundidade + 2, 1, 1), Paleta.PEDRA_TOPO_FUNDA
+			)
 		# Contorno lateral da laje + rachadura característica na quina (igual à referência)
 		if esquerda_livre:
 			_decoracao.draw_rect(Rect2(origem, Vector2(1, 7)), Paleta.PEDRA_TOPO_CONTORNO)
-			_decoracao.draw_rect(Rect2(origem + Vector2(2, 8), Vector2(2, 1)), Paleta.TERRA_CONTORNO)
-			_decoracao.draw_rect(Rect2(origem + Vector2(4, 9), Vector2(1, 2)), Paleta.TERRA_CONTORNO)
+			_decoracao.draw_rect(
+				Rect2(origem + Vector2(2, 8), Vector2(2, 1)), Paleta.TERRA_CONTORNO
+			)
+			_decoracao.draw_rect(
+				Rect2(origem + Vector2(4, 9), Vector2(1, 2)), Paleta.TERRA_CONTORNO
+			)
 			_decoracao.draw_rect(Rect2(origem + Vector2(3, 11), Vector2(2, 1)), Paleta.TERRA_ESCURA)
 		if direita_livre:
-			_decoracao.draw_rect(Rect2(origem + Vector2(tamanho - 1, 0), Vector2(1, 7)), Paleta.PEDRA_TOPO_CONTORNO)
-			_decoracao.draw_rect(Rect2(origem + Vector2(tamanho - 4, 8), Vector2(2, 1)), Paleta.TERRA_CONTORNO)
-			_decoracao.draw_rect(Rect2(origem + Vector2(tamanho - 5, 9), Vector2(1, 2)), Paleta.TERRA_CONTORNO)
-			_decoracao.draw_rect(Rect2(origem + Vector2(tamanho - 5, 11), Vector2(2, 1)), Paleta.TERRA_ESCURA)
+			_decoracao.draw_rect(
+				Rect2(origem + Vector2(tamanho - 1, 0), Vector2(1, 7)), Paleta.PEDRA_TOPO_CONTORNO
+			)
+			_decoracao.draw_rect(
+				Rect2(origem + Vector2(tamanho - 4, 8), Vector2(2, 1)), Paleta.TERRA_CONTORNO
+			)
+			_decoracao.draw_rect(
+				Rect2(origem + Vector2(tamanho - 5, 9), Vector2(1, 2)), Paleta.TERRA_CONTORNO
+			)
+			_decoracao.draw_rect(
+				Rect2(origem + Vector2(tamanho - 5, 11), Vector2(2, 1)), Paleta.TERRA_ESCURA
+			)
 
 	# Cantos internos (quinas côncavas, em forma de "L"): os dois lados têm vizinho,
 	# mas a diagonal está vazia. Um único pixel de contorno fecha o canto.
 	if not cima_livre and not esquerda_livre and not _tem_tile(celula + Vector2i(-1, -1)):
 		_decoracao.draw_rect(Rect2(origem, Vector2(1, 1)), Paleta.TERRA_CONTORNO)
 	if not cima_livre and not direita_livre and not _tem_tile(celula + Vector2i(1, -1)):
-		_decoracao.draw_rect(Rect2(origem + Vector2(tamanho - 1, 0), Vector2(1, 1)), Paleta.TERRA_CONTORNO)
+		_decoracao.draw_rect(
+			Rect2(origem + Vector2(tamanho - 1, 0), Vector2(1, 1)), Paleta.TERRA_CONTORNO
+		)
 	if not baixo_livre and not esquerda_livre and not _tem_tile(celula + Vector2i(-1, 1)):
-		_decoracao.draw_rect(Rect2(origem + Vector2(0, tamanho - 1), Vector2(1, 1)), Paleta.TERRA_CONTORNO)
+		_decoracao.draw_rect(
+			Rect2(origem + Vector2(0, tamanho - 1), Vector2(1, 1)), Paleta.TERRA_CONTORNO
+		)
 	if not baixo_livre and not direita_livre and not _tem_tile(celula + Vector2i(1, 1)):
-		_decoracao.draw_rect(Rect2(origem + Vector2(tamanho - 1, tamanho - 1), Vector2(1, 1)), Paleta.TERRA_CONTORNO)
+		_decoracao.draw_rect(
+			Rect2(origem + Vector2(tamanho - 1, tamanho - 1), Vector2(1, 1)), Paleta.TERRA_CONTORNO
+		)

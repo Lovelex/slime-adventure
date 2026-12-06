@@ -5,8 +5,8 @@ extends Area2D
 ## Para usar: arraste res://cenas/chave.tscn para dentro da fase e coloque Blocos de Chave
 ## (res://cenas/bloco_chave.tscn) fechando o caminho.
 ## Ao encostar, ela voa em arco luminoso até a fechadura do bloco trancado mais perto,
-## encaixa, gira com clarão dourado e destranca todos os blocos em onda radial antes da slime chegar lá.
-## Se a run acabar, a chave volta voando para o lugar e os blocos trancam de novo.
+## encaixa, gira com clarão dourado e destranca todos os blocos em onda radial antes da slime
+## chegar lá. Se a run acabar, a chave volta voando para o lugar e os blocos trancam de novo.
 
 signal tocado(corpo: Node)
 signal destrancou(bloco: Node2D)
@@ -26,7 +26,8 @@ const DESENHO := [
 	"..KKKK..KKK.KKKK",
 ]
 const VELOCIDADE_VOLTA := 320.0
-const VELOCIDADE_ATE_FECHADURA := 560.0  ## px/s médios do voo em arco até a fechadura (vence até o pulo pós-portal)
+## px/s médios do voo em arco até a fechadura (vence até o pulo pós-portal)
+const VELOCIDADE_ATE_FECHADURA := 560.0
 const DURACAO_VOO_MINIMA := 0.18
 const DURACAO_VOO_MAXIMA := 0.34
 const DURACAO_GIRO := 0.20  ## encaixe + giro suave com sobressalto + clique dourado na fechadura
@@ -104,21 +105,32 @@ func ir_para_fechadura(bloco: Node2D, centro_fechadura: Vector2) -> void:
 	_angulo_voo = 0.0
 	_rastro_voo.clear()
 	_rastro_voo.append(global_position)
-	var duracao := clampf(distancia / VELOCIDADE_ATE_FECHADURA, DURACAO_VOO_MINIMA, DURACAO_VOO_MAXIMA)
+	var duracao := clampf(
+		distancia / VELOCIDADE_ATE_FECHADURA, DURACAO_VOO_MINIMA, DURACAO_VOO_MAXIMA
+	)
 	_voo = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	_voo.tween_method(_atualizar_voo, 0.0, 1.0, duracao)
-	_voo.tween_callback(func() -> void:
-		global_position = centro_fechadura
-		_angulo_voo = 0.0
-		estado = Estado.GIRANDO
-		_tempo_giro = 0.0)
+	_voo.tween_callback(
+		func() -> void:
+			global_position = centro_fechadura
+			_angulo_voo = 0.0
+			estado = Estado.GIRANDO
+			_tempo_giro = 0.0
+	)
 
 
 func _atualizar_voo(progresso: float) -> void:
 	var inverso := 1.0 - progresso
-	global_position = inverso * inverso * _origem_voo + 2.0 * inverso * progresso * _controle_voo + progresso * progresso * _destino_voo
+	global_position = (
+		inverso * inverso * _origem_voo
+		+ 2.0 * inverso * progresso * _controle_voo
+		+ progresso * progresso * _destino_voo
+	)
 	# Inclinação suave acompanhando a tangente do arco, nivelando na chegada à fechadura
-	var tangente := 2.0 * inverso * (_controle_voo - _origem_voo) + 2.0 * progresso * (_destino_voo - _controle_voo)
+	var tangente := (
+		2.0 * inverso * (_controle_voo - _origem_voo)
+		+ 2.0 * progresso * (_destino_voo - _controle_voo)
+	)
 	if tangente.length_squared() > 1.0:
 		var inclinacao := clampf(atan2(tangente.y, maxf(absf(tangente.x), 24.0)), -0.45, 0.45)
 		var fator_nivelamento := clampf((1.0 - progresso) / 0.25, 0.0, 1.0)
@@ -183,7 +195,8 @@ func _draw() -> void:
 			escala = Vector2(lerpf(1.08, 0.94, etapa), lerpf(0.94, 1.06, etapa))
 			intensidade_clarao = etapa * 0.25
 		elif progresso < 0.80:
-			# Tempo 2: giro mecânico suave de 0° a 90° com sobressalto (overshoot) e brilho crescente
+			# Tempo 2: giro mecânico suave de 0° a 90° com
+			# sobressalto (overshoot) e brilho crescente
 			var etapa := (progresso - 0.25) / 0.55
 			var sobressalto := 1.0 + 2.1 * pow(etapa - 1.0, 3.0) + 1.1 * pow(etapa - 1.0, 2.0)
 			angulo = sobressalto * (PI * 0.5) * direcao_entrada
@@ -219,7 +232,12 @@ func _desenhar_corpo_chave(intensidade_clarao: float) -> void:
 			elif simbolo == "L":
 				cor = Paleta.PORTAL_NUCLEO
 			# Reflexo metálico correndo em diagonal pela chave parada
-			if estado == Estado.NO_LUGAR and simbolo != "K" and brilho_corrente >= 0 and brilho_corrente < 18:
+			if (
+				estado == Estado.NO_LUGAR
+				and simbolo != "K"
+				and brilho_corrente >= 0
+				and brilho_corrente < 18
+			):
 				if coluna + linha == brilho_corrente:
 					cor = Paleta.PORTAL_NUCLEO
 			# Clarão crescente no giro final na fechadura
@@ -243,13 +261,23 @@ func _desenhar_rastro_voo() -> void:
 		var peso := 1.0 - float(indice) / float(maxi(total, 1))
 		var deslocamento := (_rastro_voo[indice] - global_position).round()
 		var tamanho := 2 if peso > 0.55 else 1
-		var cor_base := Paleta.PORTAL_NUCLEO if peso > 0.65 else (Paleta.OURO_LUZ if peso > 0.25 else Paleta.OURO_ESCURO)
+		var cor_base := (
+			Paleta.PORTAL_NUCLEO
+			if peso > 0.65
+			else (Paleta.OURO_LUZ if peso > 0.25 else Paleta.OURO_ESCURO)
+		)
 		var ajuste_centro := Vector2(1.0, 1.0) if tamanho == 2 else Vector2.ZERO
-		draw_rect(Rect2(deslocamento - ajuste_centro, Vector2(tamanho, tamanho)), Color(cor_base, peso * 0.9))
+		draw_rect(
+			Rect2(deslocamento - ajuste_centro, Vector2(tamanho, tamanho)),
+			Color(cor_base, peso * 0.9)
+		)
 		# Pequenas faíscas alternadas ladeando o rastro
 		if indice % 3 == 1 and peso > 0.3:
 			var desvio_y := -2.0 if indice % 2 == 0 else 2.0
-			draw_rect(Rect2(deslocamento + Vector2(0.0, desvio_y), Vector2.ONE), Color(Paleta.PORTAL_NUCLEO, peso * 0.7))
+			draw_rect(
+				Rect2(deslocamento + Vector2(0.0, desvio_y), Vector2.ONE),
+				Color(Paleta.PORTAL_NUCLEO, peso * 0.7)
+			)
 
 
 ## Efeito visual enquanto a chave encaixa, gira e dá o clique final dentro da fechadura
@@ -261,7 +289,9 @@ func _desenhar_efeito_destrancar(centro: Vector2) -> void:
 	for y in range(-10, 11):
 		for x in range(-10, 11):
 			if Vector2(x, y).length() <= raio_disco:
-				draw_rect(Rect2(centro + Vector2(x, y), Vector2.ONE), Color(Paleta.OURO_LUZ, alfa_disco))
+				draw_rect(
+					Rect2(centro + Vector2(x, y), Vector2.ONE), Color(Paleta.OURO_LUZ, alfa_disco)
+				)
 	# Anel de faíscas girando junto com o movimento da chave
 	var raio_anel := lerpf(5.0, 11.0, progresso)
 	var alfa_anel := clampf(1.15 - progresso, 0.0, 1.0) * 0.95
@@ -293,7 +323,9 @@ func _desenhar_aura(centro: Vector2) -> void:
 				# Tracejado de 12 traços iguais que andam com o tempo (parece girar)
 				var setor := int((atan2(y, x) + PI) / TAU * 24.0)
 				if (setor + passo_giro) % 2 == 0:
-					draw_rect(Rect2(centro + Vector2(x, y), Vector2.ONE), Color(Paleta.OURO_LUZ, 0.85))
+					draw_rect(
+						Rect2(centro + Vector2(x, y), Vector2.ONE), Color(Paleta.OURO_LUZ, 0.85)
+					)
 	for indice in 3:
 		var angulo := _tempo * 1.6 + float(indice) * TAU / 3.0
 		var ponto := (Vector2(cos(angulo), sin(angulo)) * float(raio)).round()

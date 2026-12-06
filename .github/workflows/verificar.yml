@@ -1,5 +1,6 @@
-# A cada push e pull request: importa o projeto num Godot headless, reprova se algum script gerar
-# aviso do GDScript ou se faltar forma de colisão num nó, e roda tools/teste.gd.
+# A cada push e pull request: gdlint + gdformat --check, importa o projeto num Godot headless,
+# reprova se algum script gerar aviso do GDScript ou se faltar forma de colisão num nó, e roda
+# tools/teste.gd.
 # Para rodar o mesmo localmente: tools/verificar.sh
 name: Verificar
 
@@ -18,6 +19,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar gdtoolkit (gdlint e gdformat)
+        run: pip install "gdtoolkit==4.5.0"
+
       - name: Cache do Godot
         id: cache-godot
         uses: actions/cache@v4
@@ -34,5 +42,5 @@ jobs:
           mv ~/godot/Godot_v${GODOT_VERSAO}-stable_linux.x86_64 ~/godot/godot
           chmod +x ~/godot/godot
 
-      - name: Avisos e testes
-        run: GODOT="$HOME/godot/godot" tools/verificar.sh
+      - name: Lint, avisos e testes
+        run: GODOT="$HOME/godot/godot" LINT_OBRIGATORIO=1 tools/verificar.sh

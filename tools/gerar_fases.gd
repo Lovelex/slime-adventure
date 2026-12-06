@@ -7,13 +7,15 @@ extends SceneTree
 const TILE := 16
 
 const FASES := {
-	"01_rastro": {
+	"01_rastro":
+	{
 		"medalhas": [3.3, 7.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
 		"nome": "RASTRO NO MATAGAL",
 		"largura": 38,
 		"inicio": Vector2i(2, 11),
 		"bandeira": Vector2i(34, 8),
-		"mapa": [
+		"mapa":
+		[
 			"......................................",
 			"......................................",
 			"......................................",
@@ -33,14 +35,16 @@ const FASES := {
 			"################....########....######",
 		],
 	},
-	"03_portal": {
+	"03_portal":
+	{
 		"medalhas": [4.0, 8.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
 		"bonus_pixel": 2.4,  # Pixel Perfeito = ouro + bônus = 6.4 s
 		"nome": "PORTAL DE GOSMA",
 		"largura": 38,
 		"inicio": Vector2i(2, 9),
 		"bandeira": Vector2i(33, 7),
-		"mapa": [
+		"mapa":
+		[
 			"......................................",
 			"......................................",
 			"......................................",
@@ -60,14 +64,16 @@ const FASES := {
 			"###############....#####....##########",
 		],
 	},
-	"04_parede": {
+	"04_parede":
+	{
 		"medalhas": [6.5, 9.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
 		"bonus_pixel": 1.5,  # Pixel Perfeito = ouro + bônus = 8 s
 		"nome": "VALE DAS PAREDES",
 		"largura": 30,
 		"inicio": Vector2i(2, 14),
 		"bandeira": Vector2i(25, 4),
-		"mapa": [
+		"mapa":
+		[
 			"..............................",
 			"..............................",
 			"..............................",
@@ -88,13 +94,15 @@ const FASES := {
 			"#############.....############",
 		],
 	},
-	"02_escada": {
+	"02_escada":
+	{
 		"medalhas": [2.5, 4.0],  # ouro, prata (segundos; acima da prata é bronze, não passa)
 		"nome": "ESCADA DE GOSMA",
 		"largura": 36,
 		"inicio": Vector2i(2, 13),
 		"bandeira": Vector2i(33, 7),
-		"mapa": [
+		"mapa":
+		[
 			"....................................",
 			"....................................",
 			"....................................",
@@ -152,7 +160,14 @@ func _tileset() -> TileSet:
 	fonte.texture_region_size = Vector2i(TILE, TILE)
 	novo_tileset.add_source(fonte, 0)
 	var meio_tile := TILE * 0.5
-	var quadrado := PackedVector2Array([Vector2(-meio_tile, -meio_tile), Vector2(meio_tile, -meio_tile), Vector2(meio_tile, meio_tile), Vector2(-meio_tile, meio_tile)])
+	var quadrado := PackedVector2Array(
+		[
+			Vector2(-meio_tile, -meio_tile),
+			Vector2(meio_tile, -meio_tile),
+			Vector2(meio_tile, meio_tile),
+			Vector2(-meio_tile, meio_tile)
+		]
+	)
 	var coordenada_atlas := Vector2i(0, 0)
 	fonte.create_tile(coordenada_atlas)
 	var dado := fonte.get_tile_data(coordenada_atlas, 0)

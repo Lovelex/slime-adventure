@@ -82,7 +82,10 @@ func tratar_evento_bruto(evento: InputEvent, jogo: Node) -> bool:
 		return true
 
 	if evento is InputEventJoypadMotion:
-		if (evento.axis == JOY_AXIS_TRIGGER_LEFT or evento.axis == JOY_AXIS_TRIGGER_RIGHT) and evento.axis_value > 0.65:
+		if (
+			(evento.axis == JOY_AXIS_TRIGGER_LEFT or evento.axis == JOY_AXIS_TRIGGER_RIGHT)
+			and evento.axis_value > 0.65
+		):
 			var nome_acao_eixo: String = jogo.ACOES_REMAPEAVEIS[_selecao][0]
 			jogo.definir_controle_acao(nome_acao_eixo, "eixo", evento.axis)
 			_encerrar_captura(jogo)
@@ -209,7 +212,11 @@ func tratar_mouse(evento: InputEvent, jogo: Node) -> bool:
 			_selecao = indice_alvo
 			_tocar(jogo, "mover")
 			return true
-	elif evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT:
+	elif (
+		evento is InputEventMouseButton
+		and evento.pressed
+		and evento.button_index == MOUSE_BUTTON_LEFT
+	):
 		var indice_clicado := _indice_sob_mouse(evento.position, jogo)
 		if indice_clicado < 0:
 			return false
@@ -218,7 +225,9 @@ func tratar_mouse(evento: InputEvent, jogo: Node) -> bool:
 			# Clique direto na barra de volume ajusta o nível
 			var x_barra := RETANGULO_PRINCIPAL.position.x + 178.0
 			if evento.position.x >= x_barra - 4.0 and evento.position.x <= x_barra + 64.0:
-				var passos := clampi(int(ceilf((evento.position.x - x_barra) / 6.0)), 0, jogo.VOLUME_PASSOS_MAXIMO)
+				var passos := clampi(
+					int(ceilf((evento.position.x - x_barra) / 6.0)), 0, jogo.VOLUME_PASSOS_MAXIMO
+				)
 				jogo.definir_volume_passos(passos)
 				_tocar(jogo, "ajuste")
 				return true
@@ -255,7 +264,12 @@ func _retangulo_linha_controles(indice: int, quantidade_acoes: int) -> Rect2:
 	if indice < quantidade_acoes:
 		return Rect2(caixa.position.x + 12.0, y_base + indice * 21.0, caixa.size.x - 24.0, 19.0)
 	var indice_rodape := indice - quantidade_acoes
-	return Rect2(caixa.position.x + 12.0, y_base + quantidade_acoes * 21.0 + 10.0 + indice_rodape * 21.0, caixa.size.x - 24.0, 19.0)
+	return Rect2(
+		caixa.position.x + 12.0,
+		y_base + quantidade_acoes * 21.0 + 10.0 + indice_rodape * 21.0,
+		caixa.size.x - 24.0,
+		19.0
+	)
 
 
 func desenhar(item: CanvasItem, jogo: Node) -> void:
@@ -270,16 +284,37 @@ func desenhar(item: CanvasItem, jogo: Node) -> void:
 
 func _desenhar_principal(item: CanvasItem, jogo: Node) -> void:
 	var caixa := RETANGULO_PRINCIPAL
-	EstiloInterface.desenhar_painel(item, caixa, Paleta.INTERFACE_FUNDO, Paleta.INTERFACE_BORDA, Paleta.SLIME_COR, true)
+	EstiloInterface.desenhar_painel(
+		item, caixa, Paleta.INTERFACE_FUNDO, Paleta.INTERFACE_BORDA, Paleta.SLIME_COR, true
+	)
 
 	# Cabeçalho
-	EstiloInterface.desenhar_icone(item, "ajustes", Vector2(caixa.position.x + 14.0, caixa.position.y + 13.0), Paleta.SLIME_LUZ, Paleta.INTERFACE_SOMBRA)
-	FontePixel.desenhar(item, item.tr("OPÇÕES"), Vector2(caixa.position.x + 26.0, caixa.position.y + 13.0), Paleta.INTERFACE_TEXTO, 1, HORIZONTAL_ALIGNMENT_LEFT, 0.0, Paleta.INTERFACE_SOMBRA)
-	EstiloInterface.desenhar_divisor(item, caixa.position.x + 12.0, caixa.position.y + 29.0, caixa.size.x - 24.0)
+	EstiloInterface.desenhar_icone(
+		item,
+		"ajustes",
+		Vector2(caixa.position.x + 14.0, caixa.position.y + 13.0),
+		Paleta.SLIME_LUZ,
+		Paleta.INTERFACE_SOMBRA
+	)
+	FontePixel.desenhar(
+		item,
+		item.tr("OPÇÕES"),
+		Vector2(caixa.position.x + 26.0, caixa.position.y + 13.0),
+		Paleta.INTERFACE_TEXTO,
+		1,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		0.0,
+		Paleta.INTERFACE_SOMBRA
+	)
+	EstiloInterface.desenhar_divisor(
+		item, caixa.position.x + 12.0, caixa.position.y + 29.0, caixa.size.x - 24.0
+	)
 
 	var volume: int = jogo.obter_volume_passos()
 	var tela_cheia: bool = jogo.esta_tela_cheia()
-	var nome_idioma := "ENGLISH" if TranslationServer.get_locale().begins_with("en") else "PORTUGUÊS"
+	var nome_idioma := (
+		"ENGLISH" if TranslationServer.get_locale().begins_with("en") else "PORTUGUÊS"
+	)
 
 	var linhas := [
 		["mudo" if volume <= 0 else "som", item.tr("VOLUME")],
@@ -293,21 +328,43 @@ func _desenhar_principal(item: CanvasItem, jogo: Node) -> void:
 		var selecionada := indice == _selecao
 		var retangulo := _retangulo_linha_principal(indice)
 		if indice == 4:
-			EstiloInterface.desenhar_divisor(item, caixa.position.x + 16.0, retangulo.position.y - 5.0, caixa.size.x - 32.0)
+			EstiloInterface.desenhar_divisor(
+				item, caixa.position.x + 16.0, retangulo.position.y - 5.0, caixa.size.x - 32.0
+			)
 		EstiloInterface.desenhar_linha_opcao(item, retangulo, selecionada)
 
 		var cor_texto := Paleta.INTERFACE_TEXTO if selecionada else Paleta.INTERFACE_TEXTO_SUAVE
 		var cor_icone := Paleta.SLIME_LUZ if selecionada else Paleta.INTERFACE_TEXTO_APAGADO
 		var y_texto := retangulo.position.y + 8.0
-		EstiloInterface.desenhar_icone(item, linhas[indice][0], Vector2(retangulo.position.x + 8.0, y_texto), cor_icone, Paleta.INTERFACE_SOMBRA)
-		FontePixel.desenhar(item, linhas[indice][1], Vector2(retangulo.position.x + 20.0, y_texto), cor_texto)
+		EstiloInterface.desenhar_icone(
+			item,
+			linhas[indice][0],
+			Vector2(retangulo.position.x + 8.0, y_texto),
+			cor_icone,
+			Paleta.INTERFACE_SOMBRA
+		)
+		FontePixel.desenhar(
+			item, linhas[indice][1], Vector2(retangulo.position.x + 20.0, y_texto), cor_texto
+		)
 
 		match indice:
 			0:
-				EstiloInterface.desenhar_barra_volume(item, Vector2(caixa.position.x + 178.0, retangulo.position.y + 7.0), volume, jogo.VOLUME_PASSOS_MAXIMO, selecionada)
+				EstiloInterface.desenhar_barra_volume(
+					item,
+					Vector2(caixa.position.x + 178.0, retangulo.position.y + 7.0),
+					volume,
+					jogo.VOLUME_PASSOS_MAXIMO,
+					selecionada
+				)
 			1:
 				var texto_estado := item.tr("LIGADO") if tela_cheia else item.tr("DESLIGADO")
-				EstiloInterface.desenhar_interruptor(item, Vector2(caixa.position.x + 188.0, retangulo.position.y + 6.0), tela_cheia, texto_estado, selecionada)
+				EstiloInterface.desenhar_interruptor(
+					item,
+					Vector2(caixa.position.x + 188.0, retangulo.position.y + 6.0),
+					tela_cheia,
+					texto_estado,
+					selecionada
+				)
 			2:
 				var rotulo_idioma := "< " + nome_idioma + " >" if selecionada else nome_idioma
 				FontePixel.desenhar(
@@ -330,28 +387,82 @@ func _desenhar_principal(item: CanvasItem, jogo: Node) -> void:
 					134.0
 				)
 
-	EstiloInterface.desenhar_rodape(item, [
-		[EstiloInterface.rotulo_dica(item, "ajustar"), item.tr("AJUSTAR")],
-		[EstiloInterface.rotulo_dica(item, "confirmar"), item.tr("OK")],
-		[EstiloInterface.rotulo_dica(item, "voltar"), item.tr("VOLTAR")],
-	])
+	(
+		EstiloInterface
+		. desenhar_rodape(
+			item,
+			[
+				[EstiloInterface.rotulo_dica(item, "ajustar"), item.tr("AJUSTAR")],
+				[EstiloInterface.rotulo_dica(item, "confirmar"), item.tr("OK")],
+				[EstiloInterface.rotulo_dica(item, "voltar"), item.tr("VOLTAR")],
+			]
+		)
+	)
 
 
 func _desenhar_controles(item: CanvasItem, jogo: Node) -> void:
 	var caixa := RETANGULO_CONTROLES
-	EstiloInterface.desenhar_painel(item, caixa, Paleta.INTERFACE_FUNDO, Paleta.INTERFACE_BORDA, Paleta.SLIME_COR, true)
+	EstiloInterface.desenhar_painel(
+		item, caixa, Paleta.INTERFACE_FUNDO, Paleta.INTERFACE_BORDA, Paleta.SLIME_COR, true
+	)
 
 	# Cabeçalho
-	EstiloInterface.desenhar_icone(item, "controle", Vector2(caixa.position.x + 14.0, caixa.position.y + 13.0), Paleta.SLIME_LUZ, Paleta.INTERFACE_SOMBRA)
-	FontePixel.desenhar(item, item.tr("CONTROLES"), Vector2(caixa.position.x + 26.0, caixa.position.y + 13.0), Paleta.INTERFACE_TEXTO, 1, HORIZONTAL_ALIGNMENT_LEFT, 0.0, Paleta.INTERFACE_SOMBRA)
+	EstiloInterface.desenhar_icone(
+		item,
+		"controle",
+		Vector2(caixa.position.x + 14.0, caixa.position.y + 13.0),
+		Paleta.SLIME_LUZ,
+		Paleta.INTERFACE_SOMBRA
+	)
+	FontePixel.desenhar(
+		item,
+		item.tr("CONTROLES"),
+		Vector2(caixa.position.x + 26.0, caixa.position.y + 13.0),
+		Paleta.INTERFACE_TEXTO,
+		1,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		0.0,
+		Paleta.INTERFACE_SOMBRA
+	)
 	if _tempo_aviso_padrao > 0.0:
-		FontePixel.desenhar(item, item.tr("PADRÃO RESTAURADO!"), Vector2(caixa.position.x + 120.0, caixa.position.y + 13.0), Paleta.GRAMA_TOPO, 1, HORIZONTAL_ALIGNMENT_RIGHT, caixa.size.x - 134.0)
-	EstiloInterface.desenhar_divisor(item, caixa.position.x + 12.0, caixa.position.y + 28.0, caixa.size.x - 24.0)
+		FontePixel.desenhar(
+			item,
+			item.tr("PADRÃO RESTAURADO!"),
+			Vector2(caixa.position.x + 120.0, caixa.position.y + 13.0),
+			Paleta.GRAMA_TOPO,
+			1,
+			HORIZONTAL_ALIGNMENT_RIGHT,
+			caixa.size.x - 134.0
+		)
+	EstiloInterface.desenhar_divisor(
+		item, caixa.position.x + 12.0, caixa.position.y + 28.0, caixa.size.x - 24.0
+	)
 
 	# Títulos das colunas
-	FontePixel.desenhar(item, item.tr("AÇÃO"), Vector2(caixa.position.x + 20.0, caixa.position.y + 35.0), Paleta.INTERFACE_TEXTO_APAGADO)
-	FontePixel.desenhar(item, item.tr("TECLADO"), Vector2(caixa.position.x + 178.0, caixa.position.y + 35.0), Paleta.INTERFACE_TEXTO_APAGADO, 1, HORIZONTAL_ALIGNMENT_CENTER, 72.0)
-	FontePixel.desenhar(item, item.tr("CONTROLE"), Vector2(caixa.position.x + 258.0, caixa.position.y + 35.0), Paleta.INTERFACE_TEXTO_APAGADO, 1, HORIZONTAL_ALIGNMENT_CENTER, 72.0)
+	FontePixel.desenhar(
+		item,
+		item.tr("AÇÃO"),
+		Vector2(caixa.position.x + 20.0, caixa.position.y + 35.0),
+		Paleta.INTERFACE_TEXTO_APAGADO
+	)
+	FontePixel.desenhar(
+		item,
+		item.tr("TECLADO"),
+		Vector2(caixa.position.x + 178.0, caixa.position.y + 35.0),
+		Paleta.INTERFACE_TEXTO_APAGADO,
+		1,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		72.0
+	)
+	FontePixel.desenhar(
+		item,
+		item.tr("CONTROLE"),
+		Vector2(caixa.position.x + 258.0, caixa.position.y + 35.0),
+		Paleta.INTERFACE_TEXTO_APAGADO,
+		1,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		72.0
+	)
 
 	var quantidade_acoes: int = jogo.ACOES_REMAPEAVEIS.size()
 	for indice in quantidade_acoes:
@@ -364,7 +475,12 @@ func _desenhar_controles(item: CanvasItem, jogo: Node) -> void:
 		EstiloInterface.desenhar_linha_opcao(item, retangulo, selecionada, capturando_esta)
 
 		var y_texto := retangulo.position.y + 6.0
-		FontePixel.desenhar(item, rotulo_acao, Vector2(retangulo.position.x + 8.0, y_texto), Paleta.INTERFACE_TEXTO if selecionada else Paleta.INTERFACE_TEXTO_SUAVE)
+		FontePixel.desenhar(
+			item,
+			rotulo_acao,
+			Vector2(retangulo.position.x + 8.0, y_texto),
+			Paleta.INTERFACE_TEXTO if selecionada else Paleta.INTERFACE_TEXTO_SUAVE
+		)
 
 		if capturando_esta:
 			var pisca := int(_tempo * 6.0) % 2 == 0
@@ -381,24 +497,64 @@ func _desenhar_controles(item: CanvasItem, jogo: Node) -> void:
 			var texto_tecla: String = jogo.rotulo_tecla_acao(nome_acao)
 			var texto_controle: String = jogo.rotulo_controle_acao(nome_acao)
 			var largura_tecla := maxf(34.0, float(FontePixel.largura_linha(texto_tecla)) + 8.0)
-			var largura_controle := maxf(34.0, float(FontePixel.largura_linha(texto_controle)) + 8.0)
-			EstiloInterface.desenhar_tecla(item, texto_tecla, Vector2(caixa.position.x + 214.0 - largura_tecla * 0.5, retangulo.position.y + 3.0), 34.0, selecionada, false)
-			EstiloInterface.desenhar_tecla(item, texto_controle, Vector2(caixa.position.x + 294.0 - largura_controle * 0.5, retangulo.position.y + 3.0), 34.0, selecionada, true)
+			var largura_controle := maxf(
+				34.0, float(FontePixel.largura_linha(texto_controle)) + 8.0
+			)
+			EstiloInterface.desenhar_tecla(
+				item,
+				texto_tecla,
+				Vector2(caixa.position.x + 214.0 - largura_tecla * 0.5, retangulo.position.y + 3.0),
+				34.0,
+				selecionada,
+				false
+			)
+			EstiloInterface.desenhar_tecla(
+				item,
+				texto_controle,
+				Vector2(
+					caixa.position.x + 294.0 - largura_controle * 0.5, retangulo.position.y + 3.0
+				),
+				34.0,
+				selecionada,
+				true
+			)
 
 	# Divisor + Restaurar padrão + Voltar
 	var linha_restaurar := _retangulo_linha_controles(quantidade_acoes, quantidade_acoes)
-	EstiloInterface.desenhar_divisor(item, caixa.position.x + 16.0, linha_restaurar.position.y - 5.0, caixa.size.x - 32.0)
+	EstiloInterface.desenhar_divisor(
+		item, caixa.position.x + 16.0, linha_restaurar.position.y - 5.0, caixa.size.x - 32.0
+	)
 
 	var restaurar_selecionado := _selecao == quantidade_acoes
 	EstiloInterface.desenhar_linha_opcao(item, linha_restaurar, restaurar_selecionado)
-	EstiloInterface.desenhar_icone(item, "restaurar", Vector2(linha_restaurar.position.x + 8.0, linha_restaurar.position.y + 6.0), Paleta.OURO_LUZ if restaurar_selecionado else Paleta.INTERFACE_TEXTO_APAGADO)
-	FontePixel.desenhar(item, item.tr("RESTAURAR PADRÃO"), Vector2(linha_restaurar.position.x + 20.0, linha_restaurar.position.y + 6.0), Paleta.INTERFACE_TEXTO if restaurar_selecionado else Paleta.INTERFACE_TEXTO_SUAVE)
+	EstiloInterface.desenhar_icone(
+		item,
+		"restaurar",
+		Vector2(linha_restaurar.position.x + 8.0, linha_restaurar.position.y + 6.0),
+		Paleta.OURO_LUZ if restaurar_selecionado else Paleta.INTERFACE_TEXTO_APAGADO
+	)
+	FontePixel.desenhar(
+		item,
+		item.tr("RESTAURAR PADRÃO"),
+		Vector2(linha_restaurar.position.x + 20.0, linha_restaurar.position.y + 6.0),
+		Paleta.INTERFACE_TEXTO if restaurar_selecionado else Paleta.INTERFACE_TEXTO_SUAVE
+	)
 
 	var linha_voltar := _retangulo_linha_controles(quantidade_acoes + 1, quantidade_acoes)
 	var voltar_selecionado := _selecao == quantidade_acoes + 1
 	EstiloInterface.desenhar_linha_opcao(item, linha_voltar, voltar_selecionado)
-	EstiloInterface.desenhar_icone(item, "voltar", Vector2(linha_voltar.position.x + 8.0, linha_voltar.position.y + 6.0), Paleta.SLIME_LUZ if voltar_selecionado else Paleta.INTERFACE_TEXTO_APAGADO)
-	FontePixel.desenhar(item, item.tr("VOLTAR"), Vector2(linha_voltar.position.x + 20.0, linha_voltar.position.y + 6.0), Paleta.INTERFACE_TEXTO if voltar_selecionado else Paleta.INTERFACE_TEXTO_SUAVE)
+	EstiloInterface.desenhar_icone(
+		item,
+		"voltar",
+		Vector2(linha_voltar.position.x + 8.0, linha_voltar.position.y + 6.0),
+		Paleta.SLIME_LUZ if voltar_selecionado else Paleta.INTERFACE_TEXTO_APAGADO
+	)
+	FontePixel.desenhar(
+		item,
+		item.tr("VOLTAR"),
+		Vector2(linha_voltar.position.x + 20.0, linha_voltar.position.y + 6.0),
+		Paleta.INTERFACE_TEXTO if voltar_selecionado else Paleta.INTERFACE_TEXTO_SUAVE
+	)
 
 	# Nota discreta de movimento na base do painel
 	FontePixel.desenhar(
@@ -412,19 +568,31 @@ func _desenhar_controles(item: CanvasItem, jogo: Node) -> void:
 	)
 
 	if _esperando_entrada:
-		EstiloInterface.desenhar_rodape(item, [[EstiloInterface.rotulo_dica(item, "cancelar_captura"), item.tr("CANCELAR")]])
+		EstiloInterface.desenhar_rodape(
+			item, [[EstiloInterface.rotulo_dica(item, "cancelar_captura"), item.tr("CANCELAR")]]
+		)
 	else:
-		EstiloInterface.desenhar_rodape(item, [
-			[EstiloInterface.rotulo_dica(item, "confirmar"), item.tr("TROCAR")],
-			[EstiloInterface.rotulo_dica(item, "voltar"), item.tr("VOLTAR")],
-		])
+		(
+			EstiloInterface
+			. desenhar_rodape(
+				item,
+				[
+					[EstiloInterface.rotulo_dica(item, "confirmar"), item.tr("TROCAR")],
+					[EstiloInterface.rotulo_dica(item, "voltar"), item.tr("VOLTAR")],
+				]
+			)
+		)
 
 
 func _tocar(jogo: Node, tipo: String) -> void:
 	if jogo == null or jogo.som_interface == null:
 		return
 	match tipo:
-		"mover": jogo.som_interface.tocar_mover()
-		"confirmar": jogo.som_interface.tocar_confirmar()
-		"voltar": jogo.som_interface.tocar_voltar()
-		"ajuste": jogo.som_interface.tocar_ajuste()
+		"mover":
+			jogo.som_interface.tocar_mover()
+		"confirmar":
+			jogo.som_interface.tocar_confirmar()
+		"voltar":
+			jogo.som_interface.tocar_voltar()
+		"ajuste":
+			jogo.som_interface.tocar_ajuste()

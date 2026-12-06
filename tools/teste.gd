@@ -11,8 +11,13 @@ extends SceneTree
 ## Uso: godot --headless --path . -s tools/teste.gd
 
 const TILE := 16
-var falhas := 0
 const ARQUIVO_CONFIG_TESTE := "user://config_teste.cfg"
+## Cenas que vários testes instanciam (carregadas na hora: o Jogo ainda não existe ao compilar)
+const CENA_PIXEL_PERDIDO := "res://cenas/pixel_perdido.tscn"
+const CENA_BLOCO_CHAVE := "res://cenas/bloco_chave.tscn"
+const CENA_INICIO := "res://cenas/inicio.tscn"
+
+var falhas := 0
 
 
 func _initialize() -> void:
@@ -38,8 +43,9 @@ func _preparar_jogo() -> void:
 
 ## Um controle de verdade conectado (ou com o jogo aberto ao lado) mandava comandos para a slime
 ## no meio dos testes. Os eventos de controle das ações passam a valer só para um aparelho que não
-## existe: os testes continuam vendo quais botões estão mapeados, mas nenhum controle real interfere.
-## Jogo.aparelho_dos_controles mantém isso mesmo quando os testes de troca de botão recriam as ações.
+## existe: os testes continuam vendo quais botões estão mapeados, mas
+## nenhum controle real interfere. Jogo.aparelho_dos_controles mantém
+## isso mesmo quando os testes de troca de botão recriam as ações.
 func _ignorar_controles_fisicos() -> void:
 	const APARELHO_INEXISTENTE := 7
 	root.get_node("Jogo").aparelho_dos_controles = APARELHO_INEXISTENTE
@@ -69,7 +75,7 @@ func _instanciar_sem_extras(caminho_fase: String) -> Fase:
 func _fase_para_conquista(caminho_fase: String, com_bloco := false) -> Fase:
 	var fase_nova: Fase = _instanciar_sem_extras(caminho_fase)
 	if com_bloco:
-		var bloco: BlocoChave = load("res://cenas/bloco_chave.tscn").instantiate()
+		var bloco: BlocoChave = load(CENA_BLOCO_CHAVE).instantiate()
 		bloco.position = Vector2(160, 0)
 		fase_nova.add_child(bloco)
 	root.add_child(fase_nova)
@@ -137,18 +143,39 @@ func _rodar() -> void:
 	_ok(not InputMap.has_action("agarrar"), "não existe botão de agarrar (parede automática SMB)")
 	_ok(_tem_botao_controle("pulo", JOY_BUTTON_A), "controle 8BitDo: B (baixo) mapeado para pulo")
 	_ok(not InputMap.has_action("dash"), "não existe mais dash")
-	_ok(_tem_botao_controle("correr", JOY_BUTTON_X), "controle 8BitDo: Y (esquerda) mapeado para correr")
-	_ok(_tem_botao_controle("atravessar", JOY_BUTTON_Y) and _tem_botao_controle("atravessar", JOY_BUTTON_RIGHT_SHOULDER), "controle 8BitDo: X e R mapeados para atravessar")
-	_ok(_tem_botao_controle("confirmar", JOY_BUTTON_START) and _tem_botao_controle("confirmar", JOY_BUTTON_B), "controle 8BitDo: Start e A confirmam telas")
-	_ok(_tem_botao_controle("reiniciar_run", JOY_BUTTON_BACK), "controle 8BitDo: Select reinicia a run")
+	_ok(
+		_tem_botao_controle("correr", JOY_BUTTON_X),
+		"controle 8BitDo: Y (esquerda) mapeado para correr"
+	)
+	_ok(
+		(
+			_tem_botao_controle("atravessar", JOY_BUTTON_Y)
+			and _tem_botao_controle("atravessar", JOY_BUTTON_RIGHT_SHOULDER)
+		),
+		"controle 8BitDo: X e R mapeados para atravessar"
+	)
+	_ok(
+		(
+			_tem_botao_controle("confirmar", JOY_BUTTON_START)
+			and _tem_botao_controle("confirmar", JOY_BUTTON_B)
+		),
+		"controle 8BitDo: Start e A confirmam telas"
+	)
+	_ok(
+		_tem_botao_controle("reiniciar_run", JOY_BUTTON_BACK),
+		"controle 8BitDo: Select reinicia a run"
+	)
 	_ok(_tem_botao_controle("pausar", JOY_BUTTON_START), "controle 8BitDo: Start pausa")
-	# Daqui em diante o teste não pode ouvir um controle de verdade conectado (o jogador pode estar jogando)
+	# Daqui em diante o teste não pode ouvir um controle
+	# de verdade conectado (o jogador pode estar jogando)
 	for acao in InputMap.get_actions():
 		for evento in InputMap.action_get_events(acao):
 			if evento is InputEventJoypadButton or evento is InputEventJoypadMotion:
 				InputMap.action_erase_event(acao, evento)
 
-	for caminho in ["res://fases/01_rastro.tscn", "res://fases/04_parede.tscn", "res://fases/03_portal.tscn"]:
+	for caminho in [
+		"res://fases/01_rastro.tscn", "res://fases/04_parede.tscn", "res://fases/03_portal.tscn"
+	]:
 		var fase_teste: Fase = load(caminho).instantiate()
 		root.add_child(fase_teste)
 		await _frames(2)
@@ -156,7 +183,10 @@ func _rodar() -> void:
 		for celula in fase_teste.terreno.get_used_cells():
 			if fase_teste.tipo(celula) != "solido":
 				somente_solido = false
-		_ok(somente_solido, "somente tile solido (sem espinho/bloco Celeste) em %s" % caminho.get_file())
+		_ok(
+			somente_solido,
+			"somente tile solido (sem espinho/bloco Celeste) em %s" % caminho.get_file()
+		)
 		fase_teste.queue_free()
 		await _frames(2)
 
@@ -167,13 +197,22 @@ func _rodar() -> void:
 	var x_inicial := slime.global_position.x
 	Input.action_press("direita")
 	await _frames(2)
-	_ok(slime.velocity.x > 0.0 and slime.velocity.x < 60.0, "arranca com aceleração, sem velocidade cheia na hora (vx=%.0f)" % slime.velocity.x)
+	_ok(
+		slime.velocity.x > 0.0 and slime.velocity.x < 60.0,
+		"arranca com aceleração, sem velocidade cheia na hora (vx=%.0f)" % slime.velocity.x
+	)
 	await _frames(ceili(18 / slime.ritmo))  # mesmo tempo no relógio da slime
 	var dist_ida := slime.global_position.x - x_inicial
-	_ok(dist_ida > 35.0 and slime.velocity.x <= slime.velocidade_andar * slime.bonus_rastro + 1.0, "andar sem o botão Correr fica na velocidade de andar (vx=%.0f)" % slime.velocity.x)
+	_ok(
+		dist_ida > 35.0 and slime.velocity.x <= slime.velocidade_andar * slime.bonus_rastro + 1.0,
+		"andar sem o botão Correr fica na velocidade de andar (vx=%.0f)" % slime.velocity.x
+	)
 	var faces_pintadas := fase.rastro.faces.size()
 	var massa_apos_ida := slime.massa
-	_ok(faces_pintadas >= 4 and massa_apos_ida < 100.0, "pinta o chão (%d faces) e gasta massa (%.1f)" % [faces_pintadas, massa_apos_ida])
+	_ok(
+		faces_pintadas >= 4 and massa_apos_ida < 100.0,
+		"pinta o chão (%d faces) e gasta massa (%.1f)" % [faces_pintadas, massa_apos_ida]
+	)
 	_soltar()
 	await _frames(8)
 
@@ -181,7 +220,13 @@ func _rodar() -> void:
 	Input.action_press("esquerda")
 	await _frames(15)
 	_soltar()
-	_ok(is_equal_approx(slime.massa, massa_antes_volta), "andar sobre o próprio rastro não gasta massa (%.1f -> %.1f)" % [massa_antes_volta, slime.massa])
+	_ok(
+		is_equal_approx(slime.massa, massa_antes_volta),
+		(
+			"andar sobre o próprio rastro não gasta massa (%.1f -> %.1f)"
+			% [massa_antes_volta, slime.massa]
+		)
+	)
 	await _frames(10)
 
 	await _posicionar(fase, Vector2i(3, 11))
@@ -200,14 +245,23 @@ func _rodar() -> void:
 	for indice in 30:
 		await physics_frame
 		topo_curto = minf(topo_curto, slime.global_position.y)
-	_ok(y_inicial - topo_alto > 36.0, "pulo cheio vence 2 blocos com folga (subiu %.0f px)" % (y_inicial - topo_alto))
-	_ok((y_inicial - topo_alto) - (y_inicial - topo_curto) > 22.0, "soltar o pulo corta a subida na hora (curto: %.0f px)" % (y_inicial - topo_curto))
+	_ok(
+		y_inicial - topo_alto > 36.0,
+		"pulo cheio vence 2 blocos com folga (subiu %.0f px)" % (y_inicial - topo_alto)
+	)
+	_ok(
+		(y_inicial - topo_alto) - (y_inicial - topo_curto) > 22.0,
+		"soltar o pulo corta a subida na hora (curto: %.0f px)" % (y_inicial - topo_curto)
+	)
 
 	await _posicionar(fase, Vector2i(1, 11))
 	Input.action_press("direita")
 	Input.action_press("correr")
 	await _frames(30)
-	_ok(slime.velocity.x > slime.velocidade_andar + 30.0, "segurar Correr embala acima de andar (vx=%.0f)" % slime.velocity.x)
+	_ok(
+		slime.velocity.x > slime.velocidade_andar + 30.0,
+		"segurar Correr embala acima de andar (vx=%.0f)" % slime.velocity.x
+	)
 	_soltar()
 	fase.queue_free()
 	await _frames(2)
@@ -221,10 +275,22 @@ func _rodar() -> void:
 	Input.action_press("direita")
 	await _frames(10)
 	_ok(slime.deslizando_parede == 1, "segurar contra a parede entra em wall slide automático")
-	_ok(slime.velocity.y <= slime.velocidade_deslize + 5.0 and slime.velocity.y > 40.0, "velocidade de deslize controlada (vy = %.0f px/s)" % slime.velocity.y)
+	_ok(
+		slime.velocity.y <= slime.velocidade_deslize + 5.0 and slime.velocity.y > 40.0,
+		"velocidade de deslize controlada (vy = %.0f px/s)" % slime.velocity.y
+	)
 	await _toque("pulo")
 	await _frames(2)
-	_ok(slime.velocity.x < -slime.parede_pulo_x * 0.9 and slime.velocity.y < -slime.parede_pulo_y * 0.9, "wall jump chuta para fora e para cima (vx=%.0f, vy=%.0f)" % [slime.velocity.x, slime.velocity.y])
+	_ok(
+		(
+			slime.velocity.x < -slime.parede_pulo_x * 0.9
+			and slime.velocity.y < -slime.parede_pulo_y * 0.9
+		),
+		(
+			"wall jump chuta para fora e para cima (vx=%.0f, vy=%.0f)"
+			% [slime.velocity.x, slime.velocity.y]
+		)
+	)
 	_soltar()
 
 	slime.global_position = Vector2(10 * TILE - 6.0 - 4.0, 9 * TILE + 5.0)
@@ -235,7 +301,16 @@ func _rodar() -> void:
 	await _frames(2)
 	Input.action_press("pulo")
 	await _frames(2)
-	_ok(slime.velocity.x < -slime.parede_pulo_x * 0.9 and slime.velocity.y < -slime.parede_pulo_y * 0.9, "wall jump aceita margem de 4 px da parede (vx=%.0f, vy=%.0f)" % [slime.velocity.x, slime.velocity.y])
+	_ok(
+		(
+			slime.velocity.x < -slime.parede_pulo_x * 0.9
+			and slime.velocity.y < -slime.parede_pulo_y * 0.9
+		),
+		(
+			"wall jump aceita margem de 4 px da parede (vx=%.0f, vy=%.0f)"
+			% [slime.velocity.x, slime.velocity.y]
+		)
+	)
 	_soltar()
 
 	# Wall jump de longe (fora do alcance da pintura) numa parede seca: pinta a face e gasta massa
@@ -252,14 +327,28 @@ func _rodar() -> void:
 	var massa_antes_pulo_longe := slime.massa
 	Input.action_press("pulo")
 	await _frames(2)
-	_ok(slime.velocity.y < -slime.parede_pulo_y * 0.9, "wall jump de longe aconteceu (vy=%.0f)" % slime.velocity.y)
-	_ok(fase.rastro.tem(Vector2i(10, 9), Rastro.ESQUERDA), "wall jump de longe pinta a face da parede")
-	_ok(slime.massa < massa_antes_pulo_longe - slime.custo_pulo + 0.01, "wall jump de longe em parede seca gasta massa (%.1f -> %.1f)" % [massa_antes_pulo_longe, slime.massa])
+	_ok(
+		slime.velocity.y < -slime.parede_pulo_y * 0.9,
+		"wall jump de longe aconteceu (vy=%.0f)" % slime.velocity.y
+	)
+	_ok(
+		fase.rastro.tem(Vector2i(10, 9), Rastro.ESQUERDA),
+		"wall jump de longe pinta a face da parede"
+	)
+	_ok(
+		slime.massa < massa_antes_pulo_longe - slime.custo_pulo + 0.01,
+		(
+			"wall jump de longe em parede seca gasta massa (%.1f -> %.1f)"
+			% [massa_antes_pulo_longe, slime.massa]
+		)
+	)
 	_soltar()
 	fase.queue_free()
 	await _frames(2)
 
-	print("4. Atravessar (Portal de Gosma): brilho, parede, batida, quina e combo (fase de teste do portal)")
+	print(
+		"4. Atravessar (Portal de Gosma): brilho, parede, batida, quina e combo (fase de teste do portal)"
+	)
 	# Fase fixa só para o teste (layout antigo da 03): a 03 do jogo pode ser editada à vontade
 	fase = await _abrir("res://tools/fase_portal_teste.tscn")
 	slime = fase.slime
@@ -282,7 +371,10 @@ func _rodar() -> void:
 	_ok(slime.mira_portal.is_empty(), "gosma só na entrada: não brilha")
 	await _toque("atravessar")
 	await _frames(4)
-	_ok(slime.estado == Slime.Estado.NORMAL, "gosma só na entrada: Atravessar não faz nada (não morre)")
+	_ok(
+		slime.estado == Slime.Estado.NORMAL,
+		"gosma só na entrada: Atravessar não faz nada (não morre)"
+	)
 	await _frames(8)  # deixa o buffer do Atravessar expirar
 
 	# 4C. Pintando o lado de lá também: brilha a até 12 px e atravessa de graça
@@ -294,7 +386,10 @@ func _rodar() -> void:
 	_ok(slime.mira_portal.is_empty(), "a 15 px da gosma ainda não brilha")
 	slime.global_position = Vector2(11 * TILE - 6.0 - 11.0, 8 * TILE + 8.0)
 	await _frames(2)
-	_ok(slime.mira_portal.has("destino") and slime.mira_portal.has("saida"), "a 11 px já brilha e a mira conhece a saída (tracejado)")
+	_ok(
+		slime.mira_portal.has("destino") and slime.mira_portal.has("saida"),
+		"a 11 px já brilha e a mira conhece a saída (tracejado)"
+	)
 	slime.global_position = Vector2(11 * TILE - 6.0 - 4.0, 8 * TILE + 8.0)
 	slime.velocity = Vector2.ZERO
 	slime.massa = 100.0
@@ -312,8 +407,14 @@ func _rodar() -> void:
 		elif entrou_portal and slime.estado == Slime.Estado.NORMAL:
 			saiu_portal = true
 			break
-	_ok(entrou_portal and saiu_portal and slime.global_position.x > 13 * TILE, "entrada + saída pintadas: atravessa a parede (x=%.0f)" % slime.global_position.x)
-	_ok(massa_antes - slime.massa < 0.01, "atravessar não gasta massa (%.1f -> %.1f)" % [massa_antes, slime.massa])
+	_ok(
+		entrou_portal and saiu_portal and slime.global_position.x > 13 * TILE,
+		"entrada + saída pintadas: atravessa a parede (x=%.0f)" % slime.global_position.x
+	)
+	_ok(
+		massa_antes - slime.massa < 0.01,
+		"atravessar não gasta massa (%.1f -> %.1f)" % [massa_antes, slime.massa]
+	)
 
 	# Coyote generoso: pula no ar depois de sair e, correndo, voa longe sem perder altura
 	# (mede o alcance acima da altura da saída: não depende do desenho da fase de teste)
@@ -330,7 +431,13 @@ func _rodar() -> void:
 			alcance_salto = maxf(alcance_salto, slime.global_position.x - x_salto)
 		elif slime.velocity.y > 0.0:
 			break
-	_ok(alcance_salto >= 11 * TILE, "Atravessar + pulo pós-portal correndo voa 11 tiles sem perder altura (%.0f px)" % alcance_salto)
+	_ok(
+		alcance_salto >= 11 * TILE,
+		(
+			"Atravessar + pulo pós-portal correndo voa 11 tiles sem perder altura (%.0f px)"
+			% alcance_salto
+		)
+	)
 	_soltar()
 
 	# 4C1. Pulo pós-portal apertando o lado OPOSTO: freia (não inverte o embalo)
@@ -359,12 +466,27 @@ func _rodar() -> void:
 			if slime.velocity.y < -slime.pulo * 0.8:
 				break
 		var velocidade_x_pulo := slime.velocity.x
-		_ok(slime.velocity.y < -slime.pulo * 0.8, "pulou no coyote pós-portal (vy %.0f)" % slime.velocity.y)
+		_ok(
+			slime.velocity.y < -slime.pulo * 0.8,
+			"pulou no coyote pós-portal (vy %.0f)" % slime.velocity.y
+		)
 		_soltar()
 		if sentido > 0.0:
-			_ok(velocidade_x_pulo >= slime.portal_pulo_horizontal - 1.0, "pulo pós-portal no mesmo sentido mantém o embalo (vx %.0f -> %.0f)" % [velocidade_x_saida, velocidade_x_pulo])
+			_ok(
+				velocidade_x_pulo >= slime.portal_pulo_horizontal - 1.0,
+				(
+					"pulo pós-portal no mesmo sentido mantém o embalo (vx %.0f -> %.0f)"
+					% [velocidade_x_saida, velocidade_x_pulo]
+				)
+			)
 		else:
-			_ok(velocidade_x_pulo > 0.0 and velocidade_x_pulo <= velocidade_x_saida, "pulo pós-portal pro lado oposto freia, sem inverter o embalo (vx %.0f -> %.0f)" % [velocidade_x_saida, velocidade_x_pulo])
+			_ok(
+				velocidade_x_pulo > 0.0 and velocidade_x_pulo <= velocidade_x_saida,
+				(
+					"pulo pós-portal pro lado oposto freia, sem inverter o embalo (vx %.0f -> %.0f)"
+					% [velocidade_x_saida, velocidade_x_pulo]
+				)
+			)
 		await _frames(30)
 
 	# 4C2. Segurando Atravessar: entra sozinha quando o portal fica ao alcance
@@ -385,7 +507,10 @@ func _rodar() -> void:
 			entrou_segurando = true
 			break
 	_soltar()
-	_ok(entrou_segurando, "segurar Atravessar andando até a gosma entra no portal sem apertar de novo")
+	_ok(
+		entrou_segurando,
+		"segurar Atravessar andando até a gosma entra no portal sem apertar de novo"
+	)
 	await _frames(20)
 
 	# 4D. Quina pintada (topo + parede direita): diagonal pra baixo corta a quina
@@ -412,8 +537,16 @@ func _rodar() -> void:
 			break
 	_soltar()
 	_ok(
-		entrou_quina and saiu_quina and slime.global_position.x > 15 * TILE and slime.global_position.y > 10 * TILE,
-		"diagonal pra baixo corta a quina com gosma e sai do outro lado (%.0f, %.0f)" % [slime.global_position.x, slime.global_position.y]
+		(
+			entrou_quina
+			and saiu_quina
+			and slime.global_position.x > 15 * TILE
+			and slime.global_position.y > 10 * TILE
+		),
+		(
+			"diagonal pra baixo corta a quina com gosma e sai do outro lado (%.0f, %.0f)"
+			% [slime.global_position.x, slime.global_position.y]
+		)
 	)
 
 	# 4E. Persistência entre runs e limpeza ao reiniciar
@@ -421,7 +554,10 @@ func _rodar() -> void:
 	slime.massa = slime.massa_lupa
 	var pixels_lupa := slime.pixels()
 	slime.massa = slime.massa_ultimo_pixel
-	_ok(pixels_lupa > 1 and slime.pixels() == 1, "lupa conta os pixels (%d px ao aparecer, 1 px no fim)" % pixels_lupa)
+	_ok(
+		pixels_lupa > 1 and slime.pixels() == 1,
+		"lupa conta os pixels (%d px ao aparecer, 1 px no fim)" % pixels_lupa
+	)
 	slime.massa = massa_salva
 	var quantidade_rastro := fase.rastro.faces.size()
 	var total_antes := fase.tempo_total
@@ -436,13 +572,28 @@ func _rodar() -> void:
 			break
 	await _frames(4)
 	_ok(viu_retorno, "com run sobrando, o pixel volta voando até o início")
-	_ok(fase.hud._aviso == "1 VIDA RESTANTE", "morrer na 1ª run avisa 1 vida restante (vidas extras, igual à pílula do HUD)")
-	_ok(fase.run == 2 and fase.rastro.faces.size() >= quantidade_rastro, "run 2 começa mantendo todo o rastro da run 1")
-	_ok(not fase.slime.comecou and fase.tempo_run == 0.0 and absf(fase.tempo_total - total_antes) < 0.001,
-		"nova run: cronômetros parados (run zerada, total mantido) até o jogador se mexer")
+	_ok(
+		fase.hud._aviso == "1 VIDA RESTANTE",
+		"morrer na 1ª run avisa 1 vida restante (vidas extras, igual à pílula do HUD)"
+	)
+	_ok(
+		fase.run == 2 and fase.rastro.faces.size() >= quantidade_rastro,
+		"run 2 começa mantendo todo o rastro da run 1"
+	)
+	_ok(
+		(
+			not fase.slime.comecou
+			and fase.tempo_run == 0.0
+			and absf(fase.tempo_total - total_antes) < 0.001
+		),
+		"nova run: cronômetros parados (run zerada, total mantido) até o jogador se mexer"
+	)
 	await _toque("direita")
 	await _frames(3)
-	_ok(fase.tempo_run > 0.0 and fase.tempo_total > total_antes, "primeiro comando da nova run religa os cronômetros")
+	_ok(
+		fase.tempo_run > 0.0 and fase.tempo_total > total_antes,
+		"primeiro comando da nova run religa os cronômetros"
+	)
 	# Última run: sem animação, fase limpa e os dois cronômetros zeram
 	fase.run = Fase.RUNS
 	slime = fase.slime
@@ -454,22 +605,38 @@ func _rodar() -> void:
 			viu_retorno = true
 		if fase.slime != slime and is_instance_valid(fase.slime):
 			break
-	_ok(not viu_retorno and fase.run == 1 and fase.tempo_total < 0.3, "fim da 3ª run: reseta direto, cronômetro total zerado")
+	_ok(
+		not viu_retorno and fase.run == 1 and fase.tempo_total < 0.3,
+		"fim da 3ª run: reseta direto, cronômetro total zerado"
+	)
 	# Sem parede invisível: sair inteira por um lado da tela é queda
 	fase._recomecar_fase()
 	await _frames(3)
 	slime = fase.slime
 	var motivo_lado := [""]
 	slime.acabou.connect(func(motivo: String) -> void: motivo_lado[0] = motivo)
-	slime.global_position = Vector2(fase.limites_da_camera(fase.camera.enquadramento_atual).end.x + 12.0, slime.global_position.y)
+	slime.global_position = Vector2(
+		fase.limites_da_camera(fase.camera.enquadramento_atual).end.x + 12.0,
+		slime.global_position.y
+	)
 	await _frames(3)
-	_ok(motivo_lado[0] == "queda", "sair da tela pelo lado acaba a run como queda (motivo: %s)" % motivo_lado[0])
+	_ok(
+		motivo_lado[0] == "queda",
+		"sair da tela pelo lado acaba a run como queda (motivo: %s)" % motivo_lado[0]
+	)
 	await _frames(90)
 	fase._recomecar_fase()
 	await _frames(3)
 	_ok(
-		fase.run == 1 and not fase.rastro.tem(Vector2i(14, 10), Rastro.DIREITA) and fase.rastro.faces.size() <= 1,
-		"recomeçar fase limpa o rastro anterior (restou só onde a slime nasceu: %d)" % fase.rastro.faces.size()
+		(
+			fase.run == 1
+			and not fase.rastro.tem(Vector2i(14, 10), Rastro.DIREITA)
+			and fase.rastro.faces.size() <= 1
+		),
+		(
+			"recomeçar fase limpa o rastro anterior (restou só onde a slime nasceu: %d)"
+			% fase.rastro.faces.size()
+		)
 	)
 
 	fase.queue_free()
@@ -485,8 +652,13 @@ func _rodar() -> void:
 		await _frames(3)
 		Input.action_release("pulo")
 		await _frames(60)
-	_ok(slime.estado == Slime.Estado.NORMAL and slime.massa >= slime.massa_ultimo_pixel - slime.custo_pulo - 0.01,
-		"com 1 px, pular parada no próprio rastro não mata (massa %.1f)" % slime.massa)
+	_ok(
+		(
+			slime.estado == Slime.Estado.NORMAL
+			and slime.massa >= slime.massa_ultimo_pixel - slime.custo_pulo - 0.01
+		),
+		"com 1 px, pular parada no próprio rastro não mata (massa %.1f)" % slime.massa
+	)
 	slime.massa = slime.massa_maxima
 	Input.action_press("direita")
 	await _frames(25)
@@ -497,7 +669,10 @@ func _rodar() -> void:
 	await _frames(3)
 	Input.action_release("pulo")
 	await _frames(2)
-	_ok(slime.massa < massa_seco - 0.01, "pular de chão recém-pintado ainda gasta massa (%.1f -> %.1f)" % [massa_seco, slime.massa])
+	_ok(
+		slime.massa < massa_seco - 0.01,
+		"pular de chão recém-pintado ainda gasta massa (%.1f -> %.1f)" % [massa_seco, slime.massa]
+	)
 	_soltar()
 	fase.queue_free()  # cada seção usa a própria fase: duas no mesmo mundo físico se atrapalham
 	await _frames(2)
@@ -515,22 +690,37 @@ func _rodar() -> void:
 	cena_zonas.add_child(zona_secreta)
 	root.add_child(cena_zonas)
 	await _frames(8)
-	_ok(cena_zonas.camera.limit_bottom == 160, "câmera começa presa na zona principal (fundo %d)" % cena_zonas.camera.limit_bottom)
-	_ok(cena_zonas.fora_da_fase(Vector2(40, 175)), "abaixo da zona principal e fora da secreta é queda")
-	_ok(not cena_zonas.fora_da_fase(Vector2(190, 300)), "dentro da zona secreta, abaixo da principal, não é queda")
+	_ok(
+		cena_zonas.camera.limit_bottom == 160,
+		"câmera começa presa na zona principal (fundo %d)" % cena_zonas.camera.limit_bottom
+	)
+	_ok(
+		cena_zonas.fora_da_fase(Vector2(40, 175)),
+		"abaixo da zona principal e fora da secreta é queda"
+	)
+	_ok(
+		not cena_zonas.fora_da_fase(Vector2(190, 300)),
+		"dentro da zona secreta, abaixo da principal, não é queda"
+	)
 	_ok(not cena_zonas.fora_da_fase(Vector2(40, -400)), "pular muito alto nunca é queda")
 	slime = cena_zonas.slime
 	slime.global_position = Vector2(190, 300)
 	await _frames(60)
-	_ok(cena_zonas.camera.enquadramento_atual == Rect2(160, 160, 64, 200) and cena_zonas.camera.limit_bottom > 300,
-		"entrar na zona secreta leva a câmera para lá (fundo %d)" % cena_zonas.camera.limit_bottom)
+	_ok(
+		(
+			cena_zonas.camera.enquadramento_atual == Rect2(160, 160, 64, 200)
+			and cena_zonas.camera.limit_bottom > 300
+		),
+		"entrar na zona secreta leva a câmera para lá (fundo %d)" % cena_zonas.camera.limit_bottom
+	)
 	cena_zonas.queue_free()
 	await _frames(2)
 
 	print("9. Pixel Perdido: pega, volta se a run acaba, só salva chegando na bandeira")
 	var fase_pixel: Fase = _instanciar_sem_extras("res://fases/04_parede.tscn")
-	var pixel: PixelPerdido = load("res://cenas/pixel_perdido.tscn").instantiate()
-	pixel.position = Vector2(120, 40)  # no ar, longe de qualquer parede (pintar não gasta a massa do bônus)
+	var pixel: PixelPerdido = load(CENA_PIXEL_PERDIDO).instantiate()
+	# no ar, longe de qualquer parede (pintar não gasta a massa do bônus)
+	pixel.position = Vector2(120, 40)
 	fase_pixel.add_child(pixel)
 	root.add_child(fase_pixel)
 	await _frames(8)
@@ -541,14 +731,28 @@ func _rodar() -> void:
 	await _frames(4)
 	slime.set_physics_process(false)  # parada no ar: dá para medir onde o pixel se acomoda
 	await _frames(40)
-	var distancia_seguindo := pixel.global_position.distance_to(slime.global_position + Vector2(0, -PixelPerdido.ALTURA_ACIMA_DA_SLIME))
-	_ok(fase_pixel.pixel_na_run and pixel.estado == PixelPerdido.Estado.SEGUINDO and pixel.visible and distancia_seguindo < 16.0
-		and not no_jogo_pixel.tem_pixel_perdido(fase_pixel.scene_file_path),
-		"encostar faz o Pixel Perdido voar acima da slime (a %.0f px), ainda sem coletar" % distancia_seguindo)
+	var distancia_seguindo := pixel.global_position.distance_to(
+		slime.global_position + Vector2(0, -PixelPerdido.ALTURA_ACIMA_DA_SLIME)
+	)
+	_ok(
+		(
+			fase_pixel.pixel_na_run
+			and pixel.estado == PixelPerdido.Estado.SEGUINDO
+			and pixel.visible
+			and distancia_seguindo < 16.0
+			and not no_jogo_pixel.tem_pixel_perdido(fase_pixel.scene_file_path)
+		),
+		(
+			"encostar faz o Pixel Perdido voar acima da slime (a %.0f px), ainda sem coletar"
+			% distancia_seguindo
+		)
+	)
 	_ok(slime.massa > 50.0, "pegar o Pixel Perdido devolve massa (%.0f)" % slime.massa)
 	var silhueta: Node2D = fase_pixel.get_node_or_null("SilhuetaPixelPerdido")
-	_ok(silhueta != null and silhueta.visible and silhueta.position == Vector2(120, 40),
-		"seguindo a slime, fica uma silhueta no lugar de origem do pixel")
+	_ok(
+		silhueta != null and silhueta.visible and silhueta.position == Vector2(120, 40),
+		"seguindo a slime, fica uma silhueta no lugar de origem do pixel"
+	)
 	slime.set_physics_process(true)
 	slime.morrer("reinicio")
 	for indice in 240:
@@ -559,9 +763,15 @@ func _rodar() -> void:
 		await process_frame
 		if pixel.esta_no_lugar():
 			break
-	_ok(not fase_pixel.pixel_na_run and pixel.esta_no_lugar() and pixel.position == Vector2(120, 40)
-		and not no_jogo_pixel.tem_pixel_perdido(fase_pixel.scene_file_path),
-		"run acabou sem chegar à bandeira: o pixel voa de volta para o lugar e não fica salvo")
+	_ok(
+		(
+			not fase_pixel.pixel_na_run
+			and pixel.esta_no_lugar()
+			and pixel.position == Vector2(120, 40)
+			and not no_jogo_pixel.tem_pixel_perdido(fase_pixel.scene_file_path)
+		),
+		"run acabou sem chegar à bandeira: o pixel voa de volta para o lugar e não fica salvo"
+	)
 	await process_frame
 	_ok(not silhueta.visible, "pixel de volta no lugar: a silhueta some")
 	slime = fase_pixel.slime
@@ -569,17 +779,24 @@ func _rodar() -> void:
 	await _frames(4)
 	fase_pixel._chegou(slime)
 	await process_frame
-	_ok(no_jogo_pixel.tem_pixel_perdido(fase_pixel.scene_file_path) and fase_pixel.hud._resultado.get("pixel_perdido") == "novo"
-		and pixel.estado == PixelPerdido.Estado.COLETADO,
-		"chegou à bandeira com ele: só agora é coletado (salvo) e voa para o slot da placa")
-	_ok(int(fase_pixel.hud._resultado["medalha"]) == Fase.Medalha.PIXEL_PERFEITO,
-		"chegar com o pixel dentro do tempo dá a medalha Pixel Perfeito")
+	_ok(
+		(
+			no_jogo_pixel.tem_pixel_perdido(fase_pixel.scene_file_path)
+			and fase_pixel.hud._resultado.get("pixel_perdido") == "novo"
+			and pixel.estado == PixelPerdido.Estado.COLETADO
+		),
+		"chegou à bandeira com ele: só agora é coletado (salvo) e voa para o slot da placa"
+	)
+	_ok(
+		int(fase_pixel.hud._resultado["medalha"]) == Fase.Medalha.PIXEL_PERFEITO,
+		"chegar com o pixel dentro do tempo dá a medalha Pixel Perfeito"
+	)
 	fase_pixel.queue_free()
 	await _frames(2)
 
 	# Pixel só com ouro: carregando, os tempos ganham o bônus do desvio; estourou o ouro, ele escapa
 	var fase_ouro_pixel: Fase = _instanciar_sem_extras("res://fases/04_parede.tscn")
-	var pixel_ouro: PixelPerdido = load("res://cenas/pixel_perdido.tscn").instantiate()
+	var pixel_ouro: PixelPerdido = load(CENA_PIXEL_PERDIDO).instantiate()
 	pixel_ouro.position = Vector2(120, 40)
 	fase_ouro_pixel.add_child(pixel_ouro)
 	root.add_child(fase_ouro_pixel)
@@ -588,43 +805,85 @@ func _rodar() -> void:
 	fase_ouro_pixel.slime.global_position = pixel_ouro.global_position
 	await _frames(4)
 	fase_ouro_pixel.slime.set_physics_process(false)
-	_ok(fase_ouro_pixel.pixel_na_run and is_equal_approx(fase_ouro_pixel.limite_medalha(Fase.Medalha.OURO), ouro_sem_pixel + fase_ouro_pixel.bonus_pixel),
-		"carregando o pixel, o ouro ganha o bônus do desvio (%.1f -> %.1f s)" % [ouro_sem_pixel, fase_ouro_pixel.limite_medalha(Fase.Medalha.OURO)])
+	_ok(
+		(
+			fase_ouro_pixel.pixel_na_run
+			and is_equal_approx(
+				fase_ouro_pixel.limite_medalha(Fase.Medalha.OURO),
+				ouro_sem_pixel + fase_ouro_pixel.bonus_pixel
+			)
+		),
+		(
+			"carregando o pixel, o ouro ganha o bônus do desvio (%.1f -> %.1f s)"
+			% [ouro_sem_pixel, fase_ouro_pixel.limite_medalha(Fase.Medalha.OURO)]
+		)
+	)
 	fase_ouro_pixel.tempo_run = fase_ouro_pixel.limite_medalha(Fase.Medalha.OURO) + 0.05
 	await _frames(3)
-	_ok(not fase_ouro_pixel.pixel_na_run and fase_ouro_pixel.pixel_escapou_na_run and pixel_ouro.esta_indo_embora(),
-		"passou do tempo com o pixel: ele larga a slime e vai embora da fase")
-	_ok(is_equal_approx(fase_ouro_pixel.limite_medalha(Fase.Medalha.PRATA), fase_ouro_pixel.tempo_prata + fase_ouro_pixel.bonus_pixel),
-		"o bônus do desvio continua valendo para a prata depois que ele foi embora")
+	_ok(
+		(
+			not fase_ouro_pixel.pixel_na_run
+			and fase_ouro_pixel.pixel_escapou_na_run
+			and pixel_ouro.esta_indo_embora()
+		),
+		"passou do tempo com o pixel: ele larga a slime e vai embora da fase"
+	)
+	_ok(
+		is_equal_approx(
+			fase_ouro_pixel.limite_medalha(Fase.Medalha.PRATA),
+			fase_ouro_pixel.tempo_prata + fase_ouro_pixel.bonus_pixel
+		),
+		"o bônus do desvio continua valendo para a prata depois que ele foi embora"
+	)
 	var altura_antes := pixel_ouro.global_position.y
 	await create_timer(PixelPerdido.DURACAO_EMBORA + 0.1).timeout
-	_ok(pixel_ouro.global_position.y < altura_antes - 40.0 and not pixel_ouro.visible, "a animação de ida sobe e some")
+	_ok(
+		pixel_ouro.global_position.y < altura_antes - 40.0 and not pixel_ouro.visible,
+		"a animação de ida sobe e some"
+	)
 	fase_ouro_pixel.slime.global_position = pixel_ouro._posicao_inicial
 	await _frames(3)
-	_ok(not fase_ouro_pixel.pixel_na_run, "na mesma run não dá para pegar de novo o pixel que foi embora")
+	_ok(
+		not fase_ouro_pixel.pixel_na_run,
+		"na mesma run não dá para pegar de novo o pixel que foi embora"
+	)
 	pixel_ouro.ja_achado = false  # o save do teste anterior já tem o pixel desta fase
 	fase_ouro_pixel._chegou(fase_ouro_pixel.slime)
 	await process_frame
-	_ok(fase_ouro_pixel.hud._resultado.get("pixel_perdido") == "escapou",
-		"passou sem o pixel porque ele escapou: a placa avisa que não chegou a tempo")
+	_ok(
+		fase_ouro_pixel.hud._resultado.get("pixel_perdido") == "escapou",
+		"passou sem o pixel porque ele escapou: a placa avisa que não chegou a tempo"
+	)
 	fase_ouro_pixel.queue_free()
 	await _frames(2)
 
 	# Sem pegar: estourou o tempo para levar o pixel (ouro + bônus), ele vai embora do lugar
 	var fase_pixel_parado: Fase = _instanciar_sem_extras("res://fases/04_parede.tscn")
-	var pixel_parado: PixelPerdido = load("res://cenas/pixel_perdido.tscn").instantiate()
+	var pixel_parado: PixelPerdido = load(CENA_PIXEL_PERDIDO).instantiate()
 	pixel_parado.position = Vector2(120, 40)
 	fase_pixel_parado.add_child(pixel_parado)
 	root.add_child(fase_pixel_parado)
 	await _frames(8)
-	fase_pixel_parado.tempo_run = fase_pixel_parado.tempo_ouro + fase_pixel_parado.bonus_pixel - 0.05
+	fase_pixel_parado.tempo_run = (
+		fase_pixel_parado.tempo_ouro + fase_pixel_parado.bonus_pixel - 0.05
+	)
 	await _frames(2)
 	var ficou := pixel_parado.esta_no_lugar()
-	fase_pixel_parado.tempo_run = fase_pixel_parado.tempo_ouro + fase_pixel_parado.bonus_pixel + 0.05
+	fase_pixel_parado.tempo_run = (
+		fase_pixel_parado.tempo_ouro + fase_pixel_parado.bonus_pixel + 0.05
+	)
 	await _frames(2)
-	_ok(ficou and pixel_parado.esta_indo_embora() and not fase_pixel_parado.pixel_foi_carregado
-		and is_equal_approx(fase_pixel_parado.limite_medalha(Fase.Medalha.OURO), fase_pixel_parado.tempo_ouro),
-		"sem pegar: o pixel vai embora do lugar quando não dá mais para levar (e o ouro fica sem bônus)")
+	_ok(
+		(
+			ficou
+			and pixel_parado.esta_indo_embora()
+			and not fase_pixel_parado.pixel_foi_carregado
+			and is_equal_approx(
+				fase_pixel_parado.limite_medalha(Fase.Medalha.OURO), fase_pixel_parado.tempo_ouro
+			)
+		),
+		"sem pegar: o pixel vai embora do lugar quando não dá mais para levar (e o ouro fica sem bônus)"
+	)
 	var slime_parado := fase_pixel_parado.slime
 	slime_parado.morrer("reinicio")
 	for indice in 240:
@@ -632,8 +891,14 @@ func _rodar() -> void:
 		if fase_pixel_parado.slime != slime_parado and is_instance_valid(fase_pixel_parado.slime):
 			break
 	await _frames(2)
-	_ok(pixel_parado.esta_no_lugar() and pixel_parado.visible and pixel_parado.position == Vector2(120, 40),
-		"run seguinte: o pixel que foi embora está de volta no lugar")
+	_ok(
+		(
+			pixel_parado.esta_no_lugar()
+			and pixel_parado.visible
+			and pixel_parado.position == Vector2(120, 40)
+		),
+		"run seguinte: o pixel que foi embora está de volta no lugar"
+	)
 	fase_pixel_parado.queue_free()
 	await _frames(2)
 
@@ -656,52 +921,83 @@ func _rodar() -> void:
 	await _frames(2)
 	var tempo_na_parada := fase_parada.tempo_run
 	await create_timer(slime_parada.congelamento_entrada_portal * 0.5).timeout
-	_ok(slime_parada.esta_congelada() and is_equal_approx(fase_parada.tempo_run, tempo_na_parada),
-		"entrar no portal congela a slime e o cronômetro da run (%.2f s de parada)" % slime_parada.congelamento_entrada_portal)
+	_ok(
+		slime_parada.esta_congelada() and is_equal_approx(fase_parada.tempo_run, tempo_na_parada),
+		(
+			"entrar no portal congela a slime e o cronômetro da run (%.2f s de parada)"
+			% slime_parada.congelamento_entrada_portal
+		)
+	)
 	Slime.escala_congelamento = 0.0
 	fase_parada.queue_free()
 	await _frames(2)
 
-	print("10. Chave e Blocos de Chave: pegou, voa sozinha até a fechadura, abre todos e tranca de novo na run nova")
+	print(
+		(
+			"10. Chave e Blocos de Chave: pegou, voa sozinha até a fechadura, abre todos e tranca "
+			+ "de novo na run nova"
+		)
+	)
 	var fase_chave: Fase = _instanciar_sem_extras("res://fases/04_parede.tscn")
 	var chave: Chave = load("res://cenas/chave.tscn").instantiate()
 	chave.position = Vector2(120, 40)  # no ar, longe das paredes
 	fase_chave.add_child(chave)
 	var blocos: Array[BlocoChave] = []
 	for linha in 2:
-		var bloco: BlocoChave = load("res://cenas/bloco_chave.tscn").instantiate()
-		bloco.position = Vector2(112, 64 + linha * 16)  # coluna 7, linhas 4 e 5, logo abaixo da chave
+		var bloco: BlocoChave = load(CENA_BLOCO_CHAVE).instantiate()
+		# coluna 7, linhas 4 e 5, logo abaixo da chave
+		bloco.position = Vector2(112, 64 + linha * 16)
 		fase_chave.add_child(bloco)
 		blocos.append(bloco)
 	root.add_child(fase_chave)
 	await _frames(8)
-	_ok(fase_chave.trancada(Vector2i(7, 4)) and fase_chave.trancada(Vector2i(7, 5)), "blocos trancados ocupam suas células")
-	_ok(not fase_chave.portal_gosma.caixa_livre(Vector2(120, 72)), "saída de portal não pode cair dentro de bloco trancado")
+	_ok(
+		fase_chave.trancada(Vector2i(7, 4)) and fase_chave.trancada(Vector2i(7, 5)),
+		"blocos trancados ocupam suas células"
+	)
+	_ok(
+		not fase_chave.portal_gosma.caixa_livre(Vector2(120, 72)),
+		"saída de portal não pode cair dentro de bloco trancado"
+	)
 	slime = fase_chave.slime
 	slime.global_position = Vector2(120, 40)  # encosta na chave
 	slime.set_physics_process(false)
 	var abriu := false
 	var foi_sozinha := false
-	var limite_espera := Time.get_ticks_msec() + 4000  # voo + giro + cascata levam ~1,5 s de tempo real
+	# voo + giro + cascata levam ~1,5 s de tempo real
+	var limite_espera := Time.get_ticks_msec() + 4000
 	while Time.get_ticks_msec() < limite_espera:
 		await process_frame
 		if chave.estado == Chave.Estado.INDO_PARA_FECHADURA:
 			foi_sozinha = true
-		if blocos.all(func(bloco: BlocoChave) -> bool: return bloco.estado == BlocoChave.Estado.ABERTO):
+		if blocos.all(
+			func(bloco: BlocoChave) -> bool: return bloco.estado == BlocoChave.Estado.ABERTO
+		):
 			abriu = true
 			break
 	slime.set_physics_process(true)
-	_ok(foi_sozinha and abriu and chave.estado == Chave.Estado.USADA, "encostar na chave faz ela voar sozinha até a fechadura e abrir todos os blocos")
-	_ok(not fase_chave.trancada(Vector2i(7, 4)) and blocos[0].get_child(0).disabled, "blocos abertos liberam a passagem (sem colisão)")
+	_ok(
+		foi_sozinha and abriu and chave.estado == Chave.Estado.USADA,
+		"encostar na chave faz ela voar sozinha até a fechadura e abrir todos os blocos"
+	)
+	_ok(
+		not fase_chave.trancada(Vector2i(7, 4)) and blocos[0].get_child(0).disabled,
+		"blocos abertos liberam a passagem (sem colisão)"
+	)
 	slime.morrer("reinicio")
 	for indice in 240:
 		await process_frame
 		if fase_chave.slime != slime and is_instance_valid(fase_chave.slime):
 			break
 	await _frames(3)
-	_ok(blocos.all(func(bloco: BlocoChave) -> bool: return bloco.trancado() and bloco.visible) and fase_chave.trancada(Vector2i(7, 4))
-		and (chave.esta_no_lugar() or chave.estado == Chave.Estado.VOLTANDO),
-		"run nova: blocos trancam de novo e a chave volta para o lugar")
+	_ok(
+		(
+			blocos.all(func(bloco: BlocoChave) -> bool: return bloco.trancado() and bloco.visible)
+			and fase_chave.trancada(Vector2i(7, 4))
+			and (chave.esta_no_lugar() or chave.estado == Chave.Estado.VOLTANDO)
+		),
+		"run nova: blocos trancam de novo e a chave volta para o lugar"
+	)
 	fase_chave.queue_free()
 	await _frames(2)
 
@@ -721,10 +1017,16 @@ func _rodar() -> void:
 		camada.set_cell(Vector2i(7, 3 + linha), 0, Vector2i(0, 0))
 	root.add_child(fase_camada)
 	await _frames(3)
-	_ok(fase_camada.blocos_chave.size() == 3 and not camada.visible
-		and fase_camada.trancada(Vector2i(7, 3)) and fase_camada.trancada(Vector2i(7, 5))
-		and fase_camada.blocos_chave[0].position == Vector2(112, 48),
-		"3 tiles pintados = 3 blocos trancados nas mesmas células (camada some no jogo)")
+	_ok(
+		(
+			fase_camada.blocos_chave.size() == 3
+			and not camada.visible
+			and fase_camada.trancada(Vector2i(7, 3))
+			and fase_camada.trancada(Vector2i(7, 5))
+			and fase_camada.blocos_chave[0].position == Vector2(112, 48)
+		),
+		"3 tiles pintados = 3 blocos trancados nas mesmas células (camada some no jogo)"
+	)
 	fase_camada.queue_free()
 	await _frames(2)
 
@@ -733,17 +1035,26 @@ func _rodar() -> void:
 	root.add_child(fase_vencida)
 	await _frames(3)
 	var slime_vencedora := fase_vencida.slime
-	fase_vencida.rastro.faces[Vector3i(3, 15, Rastro.CIMA)] = true  # um pouco de rastro para ver se fica
+	# um pouco de rastro para ver se fica
+	fase_vencida.rastro.faces[Vector3i(3, 15, Rastro.CIMA)] = true
 	fase_vencida._chegou(slime_vencedora)
-	var tem_opcao_run: bool = (fase_vencida.hud._resultado["opcoes"] as Array).any(func(opcao: Array) -> bool: return opcao[1] == "run")
+	var tem_opcao_run: bool = (fase_vencida.hud._resultado["opcoes"] as Array).any(
+		func(opcao: Array) -> bool: return opcao[1] == "run"
+	)
 	fase_vencida.escolher_fim("run")
 	for indice in 240:
 		await process_frame
 		if fase_vencida.slime != slime_vencedora and is_instance_valid(fase_vencida.slime):
 			break
-	_ok(tem_opcao_run and fase_vencida.run == 2 and fase_vencida.hud._resultado.is_empty()
-		and fase_vencida.rastro.faces.has(Vector3i(3, 15, Rastro.CIMA)),
-		"TENTAR DE NOVO: vai para a run 2 com o rastro mantido (run %d)" % fase_vencida.run)
+	_ok(
+		(
+			tem_opcao_run
+			and fase_vencida.run == 2
+			and fase_vencida.hud._resultado.is_empty()
+			and fase_vencida.rastro.faces.has(Vector3i(3, 15, Rastro.CIMA))
+		),
+		"TENTAR DE NOVO: vai para a run 2 com o rastro mantido (run %d)" % fase_vencida.run
+	)
 	fase_vencida.queue_free()
 	await _frames(2)
 
@@ -755,13 +1066,29 @@ func _rodar() -> void:
 	fase_conquista.tempo_run = 0.1
 	fase_conquista.slime.massa = fase_conquista.slime.massa_ultimo_pixel
 	fase_conquista._chegou(fase_conquista.slime)
-	_ok(jogo_conquistas.tem_conquista("na_primeira") and jogo_conquistas.tem_conquista("ouro_puro")
-		and jogo_conquistas.tem_conquista("por_um_pixel"), "vencer na 1ª run com ouro e no último pixel: NA PRIMEIRA, OURO PURO, POR UM PIXEL")
-	_ok(not jogo_conquistas.tem_conquista("primeiro_rastro")
-		and not jogo_conquistas.tem_conquista("quem_precisa_de_chave") and not jogo_conquistas.tem_conquista("perfeccionista"),
-		"as outras continuam travadas (fase 2 não é a 1, run 1, sem blocos, falta ouro nas outras)")
-	_ok(not (jogo_conquistas._aviso_conquista._fila.is_empty() and jogo_conquistas._aviso_conquista._atual.is_empty()),
-		"desbloquear mostra o aviso de conquista")
+	_ok(
+		(
+			jogo_conquistas.tem_conquista("na_primeira")
+			and jogo_conquistas.tem_conquista("ouro_puro")
+			and jogo_conquistas.tem_conquista("por_um_pixel")
+		),
+		"vencer na 1ª run com ouro e no último pixel: NA PRIMEIRA, OURO PURO, POR UM PIXEL"
+	)
+	_ok(
+		(
+			not jogo_conquistas.tem_conquista("primeiro_rastro")
+			and not jogo_conquistas.tem_conquista("quem_precisa_de_chave")
+			and not jogo_conquistas.tem_conquista("perfeccionista")
+		),
+		"as outras continuam travadas (fase 2 não é a 1, run 1, sem blocos, falta ouro nas outras)"
+	)
+	_ok(
+		not (
+			jogo_conquistas._aviso_conquista._fila.is_empty()
+			and jogo_conquistas._aviso_conquista._atual.is_empty()
+		),
+		"desbloquear mostra o aviso de conquista"
+	)
 	fase_conquista.queue_free()
 	await _frames(2)
 
@@ -772,28 +1099,57 @@ func _rodar() -> void:
 			fase_conquista.blocos_chave[0].abrir(0.0)
 		fase_conquista.tempo_run = fase_conquista.tempo_prata
 		fase_conquista._chegou(fase_conquista.slime)
-		_ok(jogo_conquistas.tem_conquista("quem_precisa_de_chave") != aberta,
-			"vencer com a passagem %s: QUEM PRECISA DE CHAVE? %s" % ["aberta" if aberta else "trancada", "não" if aberta else "sim"])
+		_ok(
+			jogo_conquistas.tem_conquista("quem_precisa_de_chave") != aberta,
+			(
+				"vencer com a passagem %s: QUEM PRECISA DE CHAVE? %s"
+				% ["aberta" if aberta else "trancada", "não" if aberta else "sim"]
+			)
+		)
 		fase_conquista.queue_free()
 		await _frames(2)
 
-	# Slime Real: só com todas as conquistas; a última liga a Slime Real e deixa os agradecimentos pendentes
-	_ok(not jogo_conquistas.slime_real_desbloqueada() and not SlimeReal.ativa, "Slime Real travada sem todas as conquistas")
+	# Slime Real: só com todas as conquistas; a última liga
+	# a Slime Real e deixa os agradecimentos pendentes
+	_ok(
+		not jogo_conquistas.slime_real_desbloqueada() and not SlimeReal.ativa,
+		"Slime Real travada sem todas as conquistas"
+	)
 	for conquista: Array in Conquistas.LISTA:
 		jogo_conquistas.desbloquear(conquista[0])
 	var configuracao_real := ConfigFile.new()
 	configuracao_real.load(jogo_conquistas.arquivo_config)
-	_ok(jogo_conquistas.slime_real_ligada() and SlimeReal.ativa and configuracao_real.get_value("extras", "agradecimentos_pendentes", false),
-		"todas as conquistas: Slime Real ligada e agradecimentos pendentes")
-	_ok(SlimeReal.cor(Paleta.SLIME_COR) != Paleta.SLIME_COR and SlimeReal.cor(Paleta.SLIME_COR).a == 1.0,
-		"Slime Real ligada: o rosa da slime vira dourado")
+	_ok(
+		(
+			jogo_conquistas.slime_real_ligada()
+			and SlimeReal.ativa
+			and configuracao_real.get_value("extras", "agradecimentos_pendentes", false)
+		),
+		"todas as conquistas: Slime Real ligada e agradecimentos pendentes"
+	)
+	_ok(
+		(
+			SlimeReal.cor(Paleta.SLIME_COR) != Paleta.SLIME_COR
+			and SlimeReal.cor(Paleta.SLIME_COR).a == 1.0
+		),
+		"Slime Real ligada: o rosa da slime vira dourado"
+	)
 	jogo_conquistas.zerar_conquistas()
-	_ok(jogo_conquistas.contar_conquistas().x == 0 and not jogo_conquistas.slime_real_desbloqueada() and not SlimeReal.ativa,
-		"zerar conquistas: apaga todas e tranca a Slime Dourada de novo")
+	_ok(
+		(
+			jogo_conquistas.contar_conquistas().x == 0
+			and not jogo_conquistas.slime_real_desbloqueada()
+			and not SlimeReal.ativa
+		),
+		"zerar conquistas: apaga todas e tranca a Slime Dourada de novo"
+	)
 	for conquista: Array in Conquistas.LISTA:
 		jogo_conquistas.desbloquear(conquista[0])
 	jogo_conquistas.definir_slime_real(false)
-	_ok(not SlimeReal.ativa and SlimeReal.cor(Paleta.SLIME_COR) == Paleta.SLIME_COR, "Slime Real desligada no painel: volta o rosa")
+	_ok(
+		not SlimeReal.ativa and SlimeReal.cor(Paleta.SLIME_COR) == Paleta.SLIME_COR,
+		"Slime Real desligada no painel: volta o rosa"
+	)
 	configuracao_real.load(jogo_conquistas.arquivo_config)
 	configuracao_real.erase_section("conquistas")
 	configuracao_real.erase_section("extras")
@@ -801,19 +1157,29 @@ func _rodar() -> void:
 	jogo_conquistas.atualizar_slime_real()
 
 	# Melhor medalha por fase: bronze não conta, prata sobe para ouro, ouro não cai para prata
-	var fase_medalha := "res://fases/fase_so_para_teste_de_medalha.tscn"  # nenhuma outra parte do teste marca esta
+	# nenhuma outra parte do teste marca esta
+	var fase_medalha := "res://fases/fase_so_para_teste_de_medalha.tscn"
 	jogo_conquistas.marcar_medalha(fase_medalha, Fase.Medalha.BRONZE)
 	var sem_medalha: int = jogo_conquistas.melhor_medalha(fase_medalha)
 	jogo_conquistas.marcar_medalha(fase_medalha, Fase.Medalha.PRATA)
 	var depois_prata: int = jogo_conquistas.melhor_medalha(fase_medalha)
 	jogo_conquistas.marcar_medalha(fase_medalha, Fase.Medalha.OURO)
 	jogo_conquistas.marcar_medalha(fase_medalha, Fase.Medalha.PRATA)
-	_ok(sem_medalha == -1 and depois_prata == Fase.Medalha.PRATA and jogo_conquistas.melhor_medalha(fase_medalha) == Fase.Medalha.OURO,
-		"melhor medalha da fase: bronze não vence, prata fica salva, ouro não cai para prata")
+	_ok(
+		(
+			sem_medalha == -1
+			and depois_prata == Fase.Medalha.PRATA
+			and jogo_conquistas.melhor_medalha(fase_medalha) == Fase.Medalha.OURO
+		),
+		"melhor medalha da fase: bronze não vence, prata fica salva, ouro não cai para prata"
+	)
 
 	# Pixel Perfeito fica acima do ouro e conta como ouro
 	jogo_conquistas.marcar_medalha(fase_medalha, Fase.Medalha.PIXEL_PERFEITO)
-	_ok(jogo_conquistas.melhor_medalha(fase_medalha) == Fase.Medalha.PIXEL_PERFEITO, "Pixel Perfeito substitui o ouro como melhor medalha")
+	_ok(
+		jogo_conquistas.melhor_medalha(fase_medalha) == Fase.Medalha.PIXEL_PERFEITO,
+		"Pixel Perfeito substitui o ouro como melhor medalha"
+	)
 
 	# Save antigo (sem versão): ouro era 0 e prata 1; ao abrir, vira ouro e prata da ordem nova
 	var save_antigo := ConfigFile.new()
@@ -828,10 +1194,20 @@ func _rodar() -> void:
 	save_para_migrar.load(jogo_conquistas.arquivo_config)
 	jogo_conquistas._migrar_medalhas(save_para_migrar)
 	jogo_conquistas._migrar_medalhas(save_para_migrar)  # segunda vez não pode empurrar de novo
-	_ok(jogo_conquistas.melhor_medalha("res://fases/fase_a.tscn") == Fase.Medalha.OURO
-		and jogo_conquistas.melhor_medalha("res://fases/fase_b.tscn") == Fase.Medalha.PRATA
-		and jogo_conquistas.melhor_medalha("res://fases/fase_c.tscn") == Fase.Medalha.PIXEL_PERFEITO,
-		"save antigo migra: ouro e prata continuam, ouro com pixel coletado vira Pixel Perfeito (uma vez só)")
+	_ok(
+		(
+			jogo_conquistas.melhor_medalha("res://fases/fase_a.tscn") == Fase.Medalha.OURO
+			and jogo_conquistas.melhor_medalha("res://fases/fase_b.tscn") == Fase.Medalha.PRATA
+			and (
+				jogo_conquistas.melhor_medalha("res://fases/fase_c.tscn")
+				== Fase.Medalha.PIXEL_PERFEITO
+			)
+		),
+		(
+			"save antigo migra: ouro e prata continuam, ouro com pixel coletado vira Pixel "
+			+ "Perfeito (uma vez só)"
+		)
+	)
 	jogo_conquistas.arquivo_config = configuracao_atual
 	DirAccess.remove_absolute(ARQUIVO_CONFIG_TESTE + ".antigo")
 
@@ -839,9 +1215,14 @@ func _rodar() -> void:
 	jogo_conquistas.marcar_tempo(fase_medalha, 6.5, false)
 	jogo_conquistas.marcar_tempo(fase_medalha, 7.0, false)
 	jogo_conquistas.marcar_tempo(fase_medalha, 8.25, true)
-	_ok(is_equal_approx(jogo_conquistas.melhor_tempo(fase_medalha, false), 6.5) and is_equal_approx(jogo_conquistas.melhor_tempo(fase_medalha, true), 8.25)
-		and jogo_conquistas.melhor_tempo("res://fases/sem_tempo.tscn", false) == INF,
-		"melhor tempo da fase: sem e com Pixel Dourado guardados à parte, tempo pior não substitui")
+	_ok(
+		(
+			is_equal_approx(jogo_conquistas.melhor_tempo(fase_medalha, false), 6.5)
+			and is_equal_approx(jogo_conquistas.melhor_tempo(fase_medalha, true), 8.25)
+			and jogo_conquistas.melhor_tempo("res://fases/sem_tempo.tscn", false) == INF
+		),
+		"melhor tempo da fase: sem e com Pixel Dourado guardados à parte, tempo pior não substitui"
+	)
 
 	# Fase 1 e ouro em todas
 	for caminho_fase in jogo_conquistas.fases:
@@ -849,8 +1230,13 @@ func _rodar() -> void:
 	fase_conquista = await _fase_para_conquista(jogo_conquistas.fases[0])
 	fase_conquista.tempo_run = 0.1
 	fase_conquista._chegou(fase_conquista.slime)
-	_ok(jogo_conquistas.tem_conquista("primeiro_rastro") and jogo_conquistas.tem_conquista("perfeccionista"),
-		"vencer a fase 1 com ouro em todas: PRIMEIRO RASTRO e PERFECCIONISTA")
+	_ok(
+		(
+			jogo_conquistas.tem_conquista("primeiro_rastro")
+			and jogo_conquistas.tem_conquista("perfeccionista")
+		),
+		"vencer a fase 1 com ouro em todas: PRIMEIRO RASTRO e PERFECCIONISTA"
+	)
 	fase_conquista.queue_free()
 	await _frames(2)
 	DirAccess.remove_absolute(ARQUIVO_CONFIG_TESTE)
@@ -859,19 +1245,36 @@ func _rodar() -> void:
 	var no_jogo: Node = root.get_node("Jogo")
 	var idioma_antes := TranslationServer.get_locale()
 	TranslationServer.set_locale(Idioma.CODIGO_INGLES)
-	_ok(TranslationServer.translate("CONTINUAR") == "RESUME" and TranslationServer.translate("%d VIDAS RESTANTES") % 2 == "2 LIVES LEFT",
-		"em inglês os textos saem traduzidos")
+	_ok(
+		(
+			TranslationServer.translate("CONTINUAR") == "RESUME"
+			and TranslationServer.translate("%d VIDAS RESTANTES") % 2 == "2 LIVES LEFT"
+		),
+		"em inglês os textos saem traduzidos"
+	)
 	no_jogo.alternar_idioma()
-	_ok(TranslationServer.get_locale().begins_with("pt") and TranslationServer.translate("CONTINUAR") == "CONTINUAR", "alternar idioma vai para português (%s)" % TranslationServer.get_locale())
+	_ok(
+		(
+			TranslationServer.get_locale().begins_with("pt")
+			and TranslationServer.translate("CONTINUAR") == "CONTINUAR"
+		),
+		"alternar idioma vai para português (%s)" % TranslationServer.get_locale()
+	)
 	no_jogo.alternar_idioma()
 	TranslationServer.set_locale(idioma_antes)
 
 	print("6. medalhas, reiniciar a run e pausa (fase 01)")
 	fase = await _abrir("res://fases/01_rastro.tscn")
-	_ok(fase.medalha_para(fase.tempo_ouro) == Fase.Medalha.OURO and fase.medalha_para(fase.tempo_ouro + 0.01) == Fase.Medalha.PRATA
-		and fase.medalha_para(fase.tempo_prata) == Fase.Medalha.PRATA and fase.medalha_para(fase.tempo_prata + 0.01) == Fase.Medalha.BRONZE
-		and fase.medalha_para(fase.tempo_prata + 60.0) == Fase.Medalha.BRONZE,
-		"medalhas por tempo da run: ouro, prata e bronze em qualquer tempo acima da prata")
+	_ok(
+		(
+			fase.medalha_para(fase.tempo_ouro) == Fase.Medalha.OURO
+			and fase.medalha_para(fase.tempo_ouro + 0.01) == Fase.Medalha.PRATA
+			and fase.medalha_para(fase.tempo_prata) == Fase.Medalha.PRATA
+			and fase.medalha_para(fase.tempo_prata + 0.01) == Fase.Medalha.BRONZE
+			and fase.medalha_para(fase.tempo_prata + 60.0) == Fase.Medalha.BRONZE
+		),
+		"medalhas por tempo da run: ouro, prata e bronze em qualquer tempo acima da prata"
+	)
 	slime = fase.slime
 	fase.reiniciar_run()
 	for indice in 240:
@@ -891,12 +1294,20 @@ func _rodar() -> void:
 		if fase.slime != slime and is_instance_valid(fase.slime):
 			break
 	await _frames(2)
-	_ok(not paused and fase.run == 3, "pausa > reiniciar último ponto gasta a run (run %d)" % fase.run)
+	_ok(
+		not paused and fase.run == 3,
+		"pausa > reiniciar último ponto gasta a run (run %d)" % fase.run
+	)
 	# Na última vida a opção fica desabilitada: descer pula direto para REINICIAR FASE
 	await _toque_menu("pausar")
-	_ok(fase.hud._opcoes_pausa_desabilitadas()[Hud.OPCAO_PAUSA_ULTIMO_PONTO], "na última vida, reiniciar último ponto fica desabilitado na pausa")
+	_ok(
+		fase.hud._opcoes_pausa_desabilitadas()[Hud.OPCAO_PAUSA_ULTIMO_PONTO],
+		"na última vida, reiniciar último ponto fica desabilitado na pausa"
+	)
 	await _toque_menu("baixo")
-	_ok(Hud.OPCOES_PAUSA[fase.hud._opcao] == "REINICIAR FASE", "navegação pula a opção desabilitada")
+	_ok(
+		Hud.OPCOES_PAUSA[fase.hud._opcao] == "REINICIAR FASE", "navegação pula a opção desabilitada"
+	)
 	await _toque_menu("confirmar")
 	await _frames(3)
 	_ok(not paused and fase.run == 1, "pausa > reiniciar fase volta para a run 1 com as 3 vidas")
@@ -906,26 +1317,57 @@ func _rodar() -> void:
 	fase.tempo_run = fase.tempo_prata + 1.0
 	fase._chegou(slime)
 	await process_frame
-	_ok(not fase.hud._resultado.is_empty() and int(fase.hud._resultado["medalha"]) == Fase.Medalha.BRONZE, "chegada com bronze mostra a placa")
-	_ok(fase.hud._resultado["opcoes"].map(func(opcao): return opcao[1]) == ["run", "repetir", "menu"]
-		and not fase.hud._resultado["opcoes"].any(func(opcao): return opcao[1] == "proxima"), "bronze: tela de conclusão sem a opção de avançar")
+	_ok(
+		(
+			not fase.hud._resultado.is_empty()
+			and int(fase.hud._resultado["medalha"]) == Fase.Medalha.BRONZE
+		),
+		"chegada com bronze mostra a placa"
+	)
+	_ok(
+		(
+			(
+				fase.hud._resultado["opcoes"].map(func(opcao): return opcao[1])
+				== ["run", "repetir", "menu"]
+			)
+			and not fase.hud._resultado["opcoes"].any(func(opcao): return opcao[1] == "proxima")
+		),
+		"bronze: tela de conclusão sem a opção de avançar"
+	)
 	await create_timer(0.6).timeout
 	await _toque_menu("baixo")
 	await _toque_menu("confirmar")
 	await _frames(3)
-	_ok(fase.run == 1 and fase.tempo_total < 0.5 and fase.slime != slime and fase.hud._resultado.is_empty(), "bronze > repetir fase: recomeça limpa")
+	_ok(
+		(
+			fase.run == 1
+			and fase.tempo_total < 0.5
+			and fase.slime != slime
+			and fase.hud._resultado.is_empty()
+		),
+		"bronze > repetir fase: recomeça limpa"
+	)
 	# Prata ou melhor: tela oferece avançar e repetir
 	slime = fase.slime
 	fase.tempo_run = fase.tempo_ouro * 0.5
 	fase._chegou(slime)
 	await process_frame
-	_ok(fase.hud._resultado["opcoes"].map(func(opcao): return opcao[1]) == ["proxima", "run", "repetir", "menu"], "ouro: tela de conclusão com próxima fase, último ponto, reiniciar fase e menu inicial")
+	_ok(
+		(
+			fase.hud._resultado["opcoes"].map(func(opcao): return opcao[1])
+			== ["proxima", "run", "repetir", "menu"]
+		),
+		"ouro: tela de conclusão com próxima fase, último ponto, reiniciar fase e menu inicial"
+	)
 	await create_timer(0.6).timeout
 	await _toque_menu("baixo")
 	await _toque_menu("baixo")
 	await _toque_menu("confirmar")
 	await _frames(3)
-	_ok(fase.run == 1 and fase.slime != slime and fase.hud._resultado.is_empty(), "repetir fase depois de passar recomeça a fase")
+	_ok(
+		fase.run == 1 and fase.slime != slime and fase.hud._resultado.is_empty(),
+		"repetir fase depois de passar recomeça a fase"
+	)
 	# Placa na última vida: REINICIAR ÚLTIMO PONTO desabilitado e a seleção começa em outra opção
 	slime = fase.slime
 	fase.run = Fase.RUNS
@@ -933,8 +1375,14 @@ func _rodar() -> void:
 	fase._chegou(slime)
 	await process_frame
 	var desabilitadas: Array = fase.hud._resultado["desabilitadas"]
-	_ok(desabilitadas[0] and fase.hud._opcao_fim == 1 and fase.hud._resultado["opcoes"][1][1] == "repetir",
-		"placa na última vida: reiniciar último ponto desabilitado, começa em reiniciar fase")
+	_ok(
+		(
+			desabilitadas[0]
+			and fase.hud._opcao_fim == 1
+			and fase.hud._resultado["opcoes"][1][1] == "repetir"
+		),
+		"placa na última vida: reiniciar último ponto desabilitado, começa em reiniciar fase"
+	)
 	fase.escolher_fim("repetir")
 	await _frames(3)
 	_soltar()
@@ -945,9 +1393,15 @@ func _rodar() -> void:
 	var jogo_menu: Node = root.get_node("Jogo")
 	jogo_menu.definir_volume_passos(0)
 	var indice_mestre := AudioServer.get_bus_index("Master")
-	_ok(jogo_menu.obter_volume_passos() == 0 and AudioServer.is_bus_mute(indice_mestre), "volume 0 deixa o barramento Master mudo")
+	_ok(
+		jogo_menu.obter_volume_passos() == 0 and AudioServer.is_bus_mute(indice_mestre),
+		"volume 0 deixa o barramento Master mudo"
+	)
 	jogo_menu.definir_volume_passos(6)
-	_ok(jogo_menu.obter_volume_passos() == 6 and not AudioServer.is_bus_mute(indice_mestre), "ajustar volume para 60% desmuta e aplica no Master")
+	_ok(
+		jogo_menu.obter_volume_passos() == 6 and not AudioServer.is_bus_mute(indice_mestre),
+		"ajustar volume para 60% desmuta e aplica no Master"
+	)
 
 	var cheia_antes: bool = jogo_menu.esta_tela_cheia()
 	jogo_menu.alternar_tela_cheia()
@@ -956,41 +1410,83 @@ func _rodar() -> void:
 
 	# Remapeamento de botões com troca automática em conflito e restauração do padrão
 	jogo_menu.definir_tecla_acao("pulo", KEY_SPACE)
-	_ok(jogo_menu.obter_tecla_principal("pulo") == KEY_SPACE and jogo_menu.rotulo_tecla_acao("pulo") == "SPACE", "trocar tecla de pulo atualiza ação e rótulo")
+	_ok(
+		(
+			jogo_menu.obter_tecla_principal("pulo") == KEY_SPACE
+			and jogo_menu.rotulo_tecla_acao("pulo") == "SPACE"
+		),
+		"trocar tecla de pulo atualiza ação e rótulo"
+	)
 	jogo_menu.definir_tecla_acao("atravessar", KEY_SPACE)
-	_ok(jogo_menu.obter_tecla_principal("atravessar") == KEY_SPACE and jogo_menu.obter_tecla_principal("pulo") == KEY_X,
-		"conflito de tecla troca automaticamente as duas ações")
+	_ok(
+		(
+			jogo_menu.obter_tecla_principal("atravessar") == KEY_SPACE
+			and jogo_menu.obter_tecla_principal("pulo") == KEY_X
+		),
+		"conflito de tecla troca automaticamente as duas ações"
+	)
 	jogo_menu.definir_controle_acao("pulo", "botao", JOY_BUTTON_B)
-	_ok(jogo_menu.rotulo_controle_acao("pulo") == "A", "trocar botão do controle usa rótulo Nintendo (8BitDo)")
+	_ok(
+		jogo_menu.rotulo_controle_acao("pulo") == "A",
+		"trocar botão do controle usa rótulo Nintendo (8BitDo)"
+	)
 	jogo_menu.restaurar_controles_padrao()
-	_ok(jogo_menu.obter_tecla_principal("pulo") == KEY_C and jogo_menu.rotulo_controle_acao("pulo") == "B",
-		"restaurar padrão devolve teclado e controle originais")
+	_ok(
+		(
+			jogo_menu.obter_tecla_principal("pulo") == KEY_C
+			and jogo_menu.rotulo_controle_acao("pulo") == "B"
+		),
+		"restaurar padrão devolve teclado e controle originais"
+	)
 
-	var cena_inicio: Node = load("res://cenas/inicio.tscn").instantiate()
+	var cena_inicio: Node = load(CENA_INICIO).instantiate()
 	root.add_child(cena_inicio)
 	await _frames(3)
-	# COMEÇAR JOGO abre a lista de fases: vencidas (prata ou melhor) e a seguinte entram; as outras recusam
+	# COMEÇAR JOGO abre a lista de fases: vencidas (prata
+	# ou melhor) e a seguinte entram; as outras recusam
 	jogo_menu.marcar_medalha(jogo_menu.fases[0], Fase.Medalha.PRATA)
 	await _toque_menu("confirmar")
 	var painel_fases: PainelFases = cena_inicio._painel_fases
-	_ok(painel_fases.aberto and painel_fases._selecao == 1 and painel_fases.quantidade_vencidas() == 1
-		and painel_fases._liberada(1) and not painel_fases._liberada(2)
-		and painel_fases._nomes[0] == "1. " + jogo_menu.tr(jogo_menu.nome_da_fase(0)) and not painel_fases._nomes[0].is_empty(),
-		"COMEÇAR JOGO abre a lista na próxima fase (a seguinte à vencida), numerada pela ordem dos arquivos")
+	_ok(
+		(
+			painel_fases.aberto
+			and painel_fases._selecao == 1
+			and painel_fases.quantidade_vencidas() == 1
+			and painel_fases._liberada(1)
+			and not painel_fases._liberada(2)
+			and painel_fases._nomes[0] == "1. " + jogo_menu.tr(jogo_menu.nome_da_fase(0))
+			and not painel_fases._nomes[0].is_empty()
+		),
+		(
+			"COMEÇAR JOGO abre a lista na próxima fase (a seguinte à vencida), numerada pela ordem "
+			+ "dos arquivos"
+		)
+	)
 	await _toque_menu("baixo")
 	await _toque_menu("confirmar")
-	_ok(painel_fases.aberto and painel_fases._selecao == 3, "fase trancada não entra (continua na lista)")
+	_ok(
+		painel_fases.aberto and painel_fases._selecao == 3,
+		"fase trancada não entra (continua na lista)"
+	)
 	await _toque_menu("voltar_menu")
 	_ok(not painel_fases.aberto, "ESC / voltar fecha a lista de fases")
 	await _toque_menu("baixo")
 	await _toque_menu("confirmar")
-	_ok(cena_inicio._painel_conquistas.aberto, "menu inicial > CONQUISTAS abre o painel de conquistas")
+	_ok(
+		cena_inicio._painel_conquistas.aberto,
+		"menu inicial > CONQUISTAS abre o painel de conquistas"
+	)
 	await _toque_menu("voltar_menu")
 	_ok(not cena_inicio._painel_conquistas.aberto, "ESC / voltar fecha o painel de conquistas")
 	await _toque_menu("baixo")
 	await _toque_menu("confirmar")
-	_ok(cena_inicio._painel_opcoes.aberto and cena_inicio._painel_opcoes.pagina == PainelOpcoes.Pagina.PRINCIPAL,
-		"menu inicial > OPÇÕES abre o painel de opções")
+	_ok(
+		(
+			cena_inicio._painel_opcoes.aberto
+			and cena_inicio._painel_opcoes.pagina == PainelOpcoes.Pagina.PRINCIPAL
+		),
+		"menu inicial > OPÇÕES abre o painel de opções"
+	)
 	await _toque_menu("direita")
 	_ok(jogo_menu.obter_volume_passos() == 7, "seta direita no item Volume aumenta para 70%")
 	await _toque_menu("voltar_menu")
@@ -1009,9 +1505,15 @@ func _rodar() -> void:
 		await physics_frame
 		if slime_pouso.is_on_floor():
 			poses_pouso[slime_pouso._pose_corpo()] = true
-	_ok(poses_pouso.has(Slime.Pose.POUSO_CONTATO) and poses_pouso.has(Slime.Pose.POUSO)
-		and poses_pouso.has(Slime.Pose.POUSO_PESADO) and poses_pouso.has(Slime.Pose.POUSO_REBOTE),
-		"queda forte passa por contato, pouso, esmagamento pesado e rebote elástico")
+	_ok(
+		(
+			poses_pouso.has(Slime.Pose.POUSO_CONTATO)
+			and poses_pouso.has(Slime.Pose.POUSO)
+			and poses_pouso.has(Slime.Pose.POUSO_PESADO)
+			and poses_pouso.has(Slime.Pose.POUSO_REBOTE)
+		),
+		"queda forte passa por contato, pouso, esmagamento pesado e rebote elástico"
+	)
 	fase_pouso.queue_free()
 	await _frames(2)
 
@@ -1024,14 +1526,36 @@ func _rodar() -> void:
 	Input.action_press("olhar")
 	Input.action_press("direita")
 	await _frames(30)
-	_ok(fase_olhar.camera.global_position.x > camera_antes.x + 40.0, "segurar Olhar + direita leva a câmera para a direita (%.0f -> %.0f)" % [camera_antes.x, fase_olhar.camera.global_position.x])
-	_ok(absf(slime_olhar.global_position.x - posicao_slime_antes.x) < 1.0 and not slime_olhar.comecou, "olhando, a slime não anda e o cronômetro não começa (andou %.1f px, começou: %s)" % [slime_olhar.global_position.x - posicao_slime_antes.x, slime_olhar.comecou])
+	_ok(
+		fase_olhar.camera.global_position.x > camera_antes.x + 40.0,
+		(
+			"segurar Olhar + direita leva a câmera para a direita (%.0f -> %.0f)"
+			% [camera_antes.x, fase_olhar.camera.global_position.x]
+		)
+	)
+	_ok(
+		(
+			absf(slime_olhar.global_position.x - posicao_slime_antes.x) < 1.0
+			and not slime_olhar.comecou
+		),
+		(
+			"olhando, a slime não anda e o cronômetro não começa (andou %.1f px, começou: %s)"
+			% [slime_olhar.global_position.x - posicao_slime_antes.x, slime_olhar.comecou]
+		)
+	)
 	_soltar()
 	await _frames(90)
 	_ok(fase_olhar.camera.deslocamento_olhar == Vector2.ZERO, "soltou: a câmera volta para a slime")
-	Input.action_press("camera_cima", 1.0)  # para cima: a câmera já está no fundo do mapa nesta fase
+	# para cima: a câmera já está no fundo do mapa nesta fase
+	Input.action_press("camera_cima", 1.0)
 	await _frames(20)
-	_ok(fase_olhar.camera.deslocamento_olhar.y < -10.0, "analógico direito move a câmera sem segurar nada (%.0f px)" % fase_olhar.camera.deslocamento_olhar.y)
+	_ok(
+		fase_olhar.camera.deslocamento_olhar.y < -10.0,
+		(
+			"analógico direito move a câmera sem segurar nada (%.0f px)"
+			% fase_olhar.camera.deslocamento_olhar.y
+		)
+	)
 	Input.action_release("camera_cima")
 	fase_olhar.queue_free()
 	await _frames(2)
@@ -1046,52 +1570,96 @@ func _rodar() -> void:
 				todas_com_parede_falsa = false
 				print("    sem camada ParedeFalsa sem colisão: ", arquivo_fase)
 			instancia_fase.free()
-	_ok(todas_com_parede_falsa, "toda fase tem a camada ParedeFalsa (sem colisão) pronta para pintar")
+	_ok(
+		todas_com_parede_falsa,
+		"toda fase tem a camada ParedeFalsa (sem colisão) pronta para pintar"
+	)
 	var fase_falsa: Fase = _instanciar_sem_extras("res://fases/04_parede.tscn")
 	var camada_parede: TileMapLayer = fase_falsa.get_node("ParedeFalsa")
-	for celula_falsa in [Vector2i(6, 13), Vector2i(7, 13), Vector2i(6, 14), Vector2i(7, 14), Vector2i(8, 10)]:
+	for celula_falsa in [
+		Vector2i(6, 13), Vector2i(7, 13), Vector2i(6, 14), Vector2i(7, 14), Vector2i(8, 10)
+	]:
 		camada_parede.set_cell(celula_falsa, 0, Vector2i(0, 0))
 	root.add_child(fase_falsa)
 	await _frames(8)
-	_ok(fase_falsa.paredes_falsas.size() == 2 and not camada_parede.visible, "trechos separados viram paredes falsas separadas (%d)" % fase_falsa.paredes_falsas.size())
-	_ok(fase_falsa.vazio(Vector2i(6, 13)) and fase_falsa.escondida(Vector2i(8, 10)), "parede falsa não é terreno (sem gosma, sem portal) e esconde o que está atrás")
+	_ok(
+		fase_falsa.paredes_falsas.size() == 2 and not camada_parede.visible,
+		"trechos separados viram paredes falsas separadas (%d)" % fase_falsa.paredes_falsas.size()
+	)
+	_ok(
+		fase_falsa.vazio(Vector2i(6, 13)) and fase_falsa.escondida(Vector2i(8, 10)),
+		"parede falsa não é terreno (sem gosma, sem portal) e esconde o que está atrás"
+	)
 	Input.action_press("direita")
 	await _frames(90)
 	_soltar()
-	var trecho_atravessado: ParedeFalsa = fase_falsa.paredes_falsas[0] if fase_falsa.paredes_falsas[0].contem(Vector2i(6, 13)) else fase_falsa.paredes_falsas[1]
-	var trecho_longe: ParedeFalsa = fase_falsa.paredes_falsas[1] if trecho_atravessado == fase_falsa.paredes_falsas[0] else fase_falsa.paredes_falsas[0]
-	_ok(fase_falsa.slime.global_position.x > 8 * TILE + 4.0, "a slime atravessa a parede falsa andando (x=%.0f)" % fase_falsa.slime.global_position.x)
-	_ok(trecho_atravessado.revelada and not trecho_longe.revelada, "entrar revela só o trecho em que entrou")
-	_ok(not fase_falsa.escondida(Vector2i(6, 13)) and fase_falsa.escondida(Vector2i(8, 10)), "revelado deixa de esconder; o outro trecho continua escondendo")
+	var trecho_atravessado: ParedeFalsa = (
+		fase_falsa.paredes_falsas[0]
+		if fase_falsa.paredes_falsas[0].contem(Vector2i(6, 13))
+		else fase_falsa.paredes_falsas[1]
+	)
+	var trecho_longe: ParedeFalsa = (
+		fase_falsa.paredes_falsas[1]
+		if trecho_atravessado == fase_falsa.paredes_falsas[0]
+		else fase_falsa.paredes_falsas[0]
+	)
+	_ok(
+		fase_falsa.slime.global_position.x > 8 * TILE + 4.0,
+		"a slime atravessa a parede falsa andando (x=%.0f)" % fase_falsa.slime.global_position.x
+	)
+	_ok(
+		trecho_atravessado.revelada and not trecho_longe.revelada,
+		"entrar revela só o trecho em que entrou"
+	)
+	_ok(
+		not fase_falsa.escondida(Vector2i(6, 13)) and fase_falsa.escondida(Vector2i(8, 10)),
+		"revelado deixa de esconder; o outro trecho continua escondendo"
+	)
 	fase_falsa.queue_free()
 	await _frames(2)
 
-	print("18. modo debug: só em dev, menu inicial/pausa, massa/vidas infinitas, relógio trancado e save protegido")
+	print(
+		(
+			"18. modo debug: só em dev, menu inicial/pausa, massa/vidas infinitas, relógio "
+			+ "trancado e save protegido"
+		)
+	)
 	var jogo_debug: Node = root.get_node("Jogo")
 	jogo_debug.desligar_todo_debug()
 	# Simula build de lançamento: botão e opções somem completamente
 	jogo_debug.debug_forcado = 0
 	jogo_debug.debug_massa_infinita = true
-	_ok(not jogo_debug.debug_disponivel() and not jogo_debug.debug_massa_infinita_ativa(),
-		"build de lançamento: modo debug indisponível mesmo se flag estiver marcada")
-	var inicio_lancamento: Node = load("res://cenas/inicio.tscn").instantiate()
+	_ok(
+		not jogo_debug.debug_disponivel() and not jogo_debug.debug_massa_infinita_ativa(),
+		"build de lançamento: modo debug indisponível mesmo se flag estiver marcada"
+	)
+	var inicio_lancamento: Node = load(CENA_INICIO).instantiate()
 	root.add_child(inicio_lancamento)
 	await _frames(2)
-	_ok(inicio_lancamento._quantidade_botoes_inicio(jogo_debug) == 3, "build de lançamento: menu inicial sem botão DEBUG")
+	_ok(
+		inicio_lancamento._quantidade_botoes_inicio(jogo_debug) == 3,
+		"build de lançamento: menu inicial sem botão DEBUG"
+	)
 	inicio_lancamento.queue_free()
 	await _frames(2)
 	var fase_lancamento := await _abrir("res://fases/01_rastro.tscn")
-	_ok(not fase_lancamento.hud._opcoes_pausa_atuais().has("DEBUG"), "build de lançamento: menu de pausa sem botão DEBUG")
+	_ok(
+		not fase_lancamento.hud._opcoes_pausa_atuais().has("DEBUG"),
+		"build de lançamento: menu de pausa sem botão DEBUG"
+	)
 	fase_lancamento.queue_free()
 	await _frames(2)
 
 	# Build de desenvolvimento: menu inicial e pausa têm DEBUG, chaves funcionam
 	jogo_debug.desligar_todo_debug()
 	jogo_debug.debug_forcado = 1
-	var inicio_dev: Node = load("res://cenas/inicio.tscn").instantiate()
+	var inicio_dev: Node = load(CENA_INICIO).instantiate()
 	root.add_child(inicio_dev)
 	await _frames(3)
-	_ok(inicio_dev._quantidade_botoes_inicio(jogo_debug) == 4, "build de dev: menu inicial tem botão DEBUG")
+	_ok(
+		inicio_dev._quantidade_botoes_inicio(jogo_debug) == 4,
+		"build de dev: menu inicial tem botão DEBUG"
+	)
 	# Navega até DEBUG (índice 3) e liga todas as chaves pelo controle/teclado
 	await _toque_menu("cima")
 	await _toque_menu("confirmar")
@@ -1103,9 +1671,15 @@ func _rodar() -> void:
 	await _toque_menu("direita")  # trancar relógio
 	await _toque_menu("baixo")
 	await _toque_menu("confirmar")  # liberar fases
-	_ok(jogo_debug.debug_massa_infinita_ativa() and jogo_debug.debug_vidas_infinitas_ativas()
-		and jogo_debug.debug_relogio_trancado() and jogo_debug.debug_fases_liberadas(),
-		"chaves do painel de debug ligam por controle/teclado")
+	_ok(
+		(
+			jogo_debug.debug_massa_infinita_ativa()
+			and jogo_debug.debug_vidas_infinitas_ativas()
+			and jogo_debug.debug_relogio_trancado()
+			and jogo_debug.debug_fases_liberadas()
+		),
+		"chaves do painel de debug ligam por controle/teclado"
+	)
 	# Persistência: opções salvas em [debug] são recarregadas em dev e ignoradas em lançamento
 	var configuracao_debug := ConfigFile.new()
 	configuracao_debug.load(ARQUIVO_CONFIG_TESTE)
@@ -1114,18 +1688,29 @@ func _rodar() -> void:
 	jogo_debug.debug_trancar_relogio = false
 	jogo_debug.debug_liberar_fases = false
 	jogo_debug._carregar_debug(configuracao_debug)
-	_ok(jogo_debug.debug_massa_infinita_ativa() and jogo_debug.debug_vidas_infinitas_ativas()
-		and jogo_debug.debug_relogio_trancado() and jogo_debug.debug_fases_liberadas(),
-		"opções de debug ficam salvas e voltam ao abrir o jogo em dev")
+	_ok(
+		(
+			jogo_debug.debug_massa_infinita_ativa()
+			and jogo_debug.debug_vidas_infinitas_ativas()
+			and jogo_debug.debug_relogio_trancado()
+			and jogo_debug.debug_fases_liberadas()
+		),
+		"opções de debug ficam salvas e voltam ao abrir o jogo em dev"
+	)
 	jogo_debug.debug_forcado = 0
-	_ok(not jogo_debug.debug_massa_infinita_ativa() and not jogo_debug.debug_fases_liberadas(),
-		"build de lançamento ignora opções de debug mesmo salvas no config.cfg")
+	_ok(
+		not jogo_debug.debug_massa_infinita_ativa() and not jogo_debug.debug_fases_liberadas(),
+		"build de lançamento ignora opções de debug mesmo salvas no config.cfg"
+	)
 	jogo_debug.debug_forcado = 1
 	await _toque_menu("voltar_menu")
 	_ok(not inicio_dev._painel_debug.aberto, "voltar fecha o painel de debug")
 	# Com LIBERAR FASES ligado, todas as fases ficam abertas no painel de fases
 	inicio_dev._painel_fases.abrir(jogo_debug)
-	_ok(inicio_dev._painel_fases._liberada(jogo_debug.fases.size() - 1), "debug LIBERAR FASES abre a última fase no seletor")
+	_ok(
+		inicio_dev._painel_fases._liberada(jogo_debug.fases.size() - 1),
+		"debug LIBERAR FASES abre a última fase no seletor"
+	)
 	inicio_dev._painel_fases.fechar()
 	inicio_dev.queue_free()
 	await _frames(2)
@@ -1134,7 +1719,10 @@ func _rodar() -> void:
 	# vidas infinitas mantém gosma e não perde vida, e o save fica protegido
 	DirAccess.remove_absolute(ARQUIVO_CONFIG_TESTE)
 	var fase_debug := await _abrir("res://fases/01_rastro.tscn")
-	_ok(fase_debug.hud._opcoes_pausa_atuais().has("DEBUG"), "build de dev: menu de pausa tem opção DEBUG")
+	_ok(
+		fase_debug.hud._opcoes_pausa_atuais().has("DEBUG"),
+		"build de dev: menu de pausa tem opção DEBUG"
+	)
 	await _toque_menu("pausar")
 	await _toque_menu("cima")
 	await _toque_menu("confirmar")
@@ -1145,34 +1733,65 @@ func _rodar() -> void:
 	Input.action_press("direita")
 	await _frames(35)
 	_soltar()
-	_ok(fase_debug.slime.comecou and fase_debug.rastro.faces.size() > 0 and is_equal_approx(fase_debug.slime.massa, fase_debug.slime.massa_maxima),
-		"massa infinita: pinta rastro normalmente sem perder massa (massa=%.1f, faces=%d)" % [fase_debug.slime.massa, fase_debug.rastro.faces.size()])
-	_ok(is_equal_approx(fase_debug.tempo_run, 0.0) and is_equal_approx(fase_debug.tempo_total, 0.0),
-		"trancar relógio: cronômetros ficam parados mesmo com a slime andando (run=%.2f, total=%.2f)" % [fase_debug.tempo_run, fase_debug.tempo_total])
+	_ok(
+		(
+			fase_debug.slime.comecou
+			and fase_debug.rastro.faces.size() > 0
+			and is_equal_approx(fase_debug.slime.massa, fase_debug.slime.massa_maxima)
+		),
+		(
+			"massa infinita: pinta rastro normalmente sem perder massa (massa=%.1f, faces=%d)"
+			% [fase_debug.slime.massa, fase_debug.rastro.faces.size()]
+		)
+	)
+	_ok(
+		is_equal_approx(fase_debug.tempo_run, 0.0) and is_equal_approx(fase_debug.tempo_total, 0.0),
+		(
+			"trancar relógio: cronômetros ficam parados mesmo com a slime andando (run=%.2f, total=%.2f)"
+			% [fase_debug.tempo_run, fase_debug.tempo_total]
+		)
+	)
 	var faces_antes_reinicio := fase_debug.rastro.faces.size()
 	var slime_antes_reinicio := fase_debug.slime
 	fase_debug.run = Fase.RUNS
-	_ok(not fase_debug.hud._na_ultima_vida(), "vidas infinitas: opção de reiniciar último ponto segue habilitada mesmo na run 3")
+	_ok(
+		not fase_debug.hud._na_ultima_vida(),
+		"vidas infinitas: opção de reiniciar último ponto segue habilitada mesmo na run 3"
+	)
 	fase_debug.reiniciar_run()
 	for quadro_espera in 240:
 		await process_frame
 		if fase_debug.slime != slime_antes_reinicio and is_instance_valid(fase_debug.slime):
 			break
 	await _frames(2)
-	_ok(fase_debug.run == Fase.RUNS and fase_debug.rastro.faces.size() >= faces_antes_reinicio,
-		"vidas infinitas: repetir run mantém a gosma e não gasta vida nem limpa a fase (run=%d, faces=%d)" % [fase_debug.run, fase_debug.rastro.faces.size()])
+	_ok(
+		fase_debug.run == Fase.RUNS and fase_debug.rastro.faces.size() >= faces_antes_reinicio,
+		(
+			(
+				"vidas infinitas: repetir run mantém a gosma e não gasta vida nem limpa a fase "
+				+ "(run=%d, faces=%d)"
+			)
+			% [fase_debug.run, fase_debug.rastro.faces.size()]
+		)
+	)
 	fase_debug._chegou(fase_debug.slime)
 	await process_frame
-	_ok(bool(fase_debug.hud._resultado.get("debug", false))
-		and jogo_debug.melhor_medalha(fase_debug.scene_file_path) == -1
-		and jogo_debug.melhor_tempo(fase_debug.scene_file_path, false) == INF,
-		"chegada com debug ativo avisa na placa e não grava medalha nem recorde no save")
+	_ok(
+		(
+			bool(fase_debug.hud._resultado.get("debug", false))
+			and jogo_debug.melhor_medalha(fase_debug.scene_file_path) == -1
+			and jogo_debug.melhor_tempo(fase_debug.scene_file_path, false) == INF
+		),
+		"chegada com debug ativo avisa na placa e não grava medalha nem recorde no save"
+	)
 	fase_debug.queue_free()
 	await _frames(2)
 	jogo_debug.desligar_todo_debug()
 	jogo_debug.debug_forcado = -1
 
-	print("19. apresentação da câmera ao entrar na fase (zoom até a bandeira, volta mais rápido, pulável)")
+	print(
+		"19. apresentação da câmera ao entrar na fase (zoom até a bandeira, volta mais rápido, pulável)"
+	)
 	Fase.apresentar_ao_entrar = true
 	var fase_abertura: Fase = _instanciar_sem_extras("res://fases/04_parede.tscn")
 	root.add_child(fase_abertura)
@@ -1180,19 +1799,45 @@ func _rodar() -> void:
 	_ok(fase_abertura.em_apresentacao(), "ao entrar na fase, a apresentação da câmera começa ativa")
 	var posicao_inicial_camera := fase_abertura.camera.global_position
 	# Avança até o foco na bandeira (pausa inicial + ida + metade do foco)
-	fase_abertura.camera._atualizar_apresentacao(CameraFase.APRESENTACAO_PAUSA_INICIAL + CameraFase.APRESENTACAO_IDA + CameraFase.APRESENTACAO_FOCO_BANDEIRA * 0.5)
-	_ok(fase_abertura.camera.global_position.distance_to(posicao_inicial_camera) > 40.0
-		and fase_abertura.camera.zoom.x > CameraFase.ZOOM_NORMAL + 0.05,
-		"apresentação leva a câmera até a bandeira com zoom gentil (zoom=%.2f)" % fase_abertura.camera.zoom.x)
-	_ok(not fase_abertura.slime.comecou and is_equal_approx(fase_abertura.tempo_run, 0.0),
-		"durante a apresentação, o cronômetro fica zerado e a slime aguarda")
+	fase_abertura.camera._atualizar_apresentacao(
+		(
+			CameraFase.APRESENTACAO_PAUSA_INICIAL
+			+ CameraFase.APRESENTACAO_IDA
+			+ CameraFase.APRESENTACAO_FOCO_BANDEIRA * 0.5
+		)
+	)
+	_ok(
+		(
+			fase_abertura.camera.global_position.distance_to(posicao_inicial_camera) > 40.0
+			and fase_abertura.camera.zoom.x > CameraFase.ZOOM_NORMAL + 0.05
+		),
+		(
+			"apresentação leva a câmera até a bandeira com zoom gentil (zoom=%.2f)"
+			% fase_abertura.camera.zoom.x
+		)
+	)
+	_ok(
+		not fase_abertura.slime.comecou and is_equal_approx(fase_abertura.tempo_run, 0.0),
+		"durante a apresentação, o cronômetro fica zerado e a slime aguarda"
+	)
 	# Avança o restante até terminar a volta
-	fase_abertura.camera._atualizar_apresentacao(CameraFase.APRESENTACAO_FOCO_BANDEIRA + CameraFase.APRESENTACAO_VOLTA)
+	fase_abertura.camera._atualizar_apresentacao(
+		CameraFase.APRESENTACAO_FOCO_BANDEIRA + CameraFase.APRESENTACAO_VOLTA
+	)
 	await _frames(2)
-	_ok(not fase_abertura.em_apresentacao()
-		and is_equal_approx(fase_abertura.camera.zoom.x, CameraFase.ZOOM_NORMAL)
-		and fase_abertura.camera.get_screen_center_position().distance_to(posicao_inicial_camera) < 4.0,
-		"ao terminar, devolve o controle na slime com o zoom normal")
+	_ok(
+		(
+			not fase_abertura.em_apresentacao()
+			and is_equal_approx(fase_abertura.camera.zoom.x, CameraFase.ZOOM_NORMAL)
+			and (
+				fase_abertura.camera.get_screen_center_position().distance_to(
+					posicao_inicial_camera
+				)
+				< 4.0
+			)
+		),
+		"ao terminar, devolve o controle na slime com o zoom normal"
+	)
 	fase_abertura.reiniciar_fase()
 	await _frames(2)
 	_ok(not fase_abertura.em_apresentacao(), "reiniciar fase não repete a apresentação")
@@ -1219,9 +1864,14 @@ func _rodar() -> void:
 	fase_beirada.terreno.set_cell(celula_beirada + Vector2i.DOWN, -1)
 	fase_beirada.rastro.pintar(celula_beirada, Rastro.CIMA)
 	fase_beirada.rastro.pintar(celula_beirada, Rastro.ESQUERDA)
-	var origem_beirada := Vector2(float(celula_beirada.x * TILE) - 5.0, float(celula_beirada.y * TILE) - 6.0)
+	var origem_beirada := Vector2(
+		float(celula_beirada.x * TILE) - 5.0, float(celula_beirada.y * TILE) - 6.0
+	)
 	var portal_beirada := fase_beirada.buscar_portal(origem_beirada, Vector2.DOWN, 18.0)
-	_ok(portal_beirada.has("destino"), "apoiada só por 1 px na beirada do bloco ainda encontra o portal para baixo")
+	_ok(
+		portal_beirada.has("destino"),
+		"apoiada só por 1 px na beirada do bloco ainda encontra o portal para baixo"
+	)
 	fase_beirada.queue_free()
 	await _frames(2)
 
@@ -1235,17 +1885,27 @@ func _rodar() -> void:
 				fase_diagonal.rastro.pintar(Vector2i(x, y), lado)
 	var slime_diagonal := fase_diagonal.slime
 	slime_diagonal.global_position = Vector2(24, 186)
-	var portal_diagonal := fase_diagonal.buscar_portal(slime_diagonal.global_position, Vector2(1, 1).normalized(), 20.0)
+	var portal_diagonal := fase_diagonal.buscar_portal(
+		slime_diagonal.global_position, Vector2(1, 1).normalized(), 20.0
+	)
 	var passa_por_fora := false
 	for amostra in 32:
-		var ponto_caminho: Vector2 = slime_diagonal.global_position.lerp(portal_diagonal.get("destino", slime_diagonal.global_position), float(amostra) / 31.0)
+		var ponto_caminho: Vector2 = slime_diagonal.global_position.lerp(
+			portal_diagonal.get("destino", slime_diagonal.global_position), float(amostra) / 31.0
+		)
 		passa_por_fora = passa_por_fora or fase_diagonal.fora_da_fase(ponto_caminho)
-	_ok(portal_diagonal.has("destino") and passa_por_fora, "fase 1: portal diagonal passa por fora dos enquadramentos")
+	_ok(
+		portal_diagonal.has("destino") and passa_por_fora,
+		"fase 1: portal diagonal passa por fora dos enquadramentos"
+	)
 	if portal_diagonal.has("destino"):
 		slime_diagonal._direcao_portal = portal_diagonal["direcao"]
 		slime_diagonal._entrar_portal(portal_diagonal)
 		await _frames(40)
-		_ok(is_instance_valid(slime_diagonal) and slime_diagonal.estado != Slime.Estado.MORTO, "atravessar por fora dos enquadramentos não mata (só a saída conta)")
+		_ok(
+			is_instance_valid(slime_diagonal) and slime_diagonal.estado != Slime.Estado.MORTO,
+			"atravessar por fora dos enquadramentos não mata (só a saída conta)"
+		)
 	fase_diagonal.queue_free()
 	await _frames(2)
 

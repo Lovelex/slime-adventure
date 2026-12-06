@@ -7,7 +7,13 @@ extends RefCounted
 
 ## Escada do ouro, do contorno ao brilho (mesma ordem de luminância da escada rosa da slime)
 const OURO := [Color("4d2a0a"), Color("b57f22"), Color("e0a82e"), Color("f2c641"), Color("fff5d6")]
-const ROSA := [Paleta.SLIME_CONTORNO, Paleta.SLIME_SOMBRA, Paleta.SLIME_COR, Paleta.SLIME_LUZ, Paleta.SLIME_BRILHO]
+const ROSA := [
+	Paleta.SLIME_CONTORNO,
+	Paleta.SLIME_SOMBRA,
+	Paleta.SLIME_COR,
+	Paleta.SLIME_LUZ,
+	Paleta.SLIME_BRILHO
+]
 const JOIA := Color("e0434f")
 const JOIA_BRILHO := Color("ff9aa0")
 
@@ -24,7 +30,8 @@ const COROA := [
 static var ativa := false
 static var _cores := {}  # Color rosa -> Color dourada
 static var _texturas := {}  # Texture2D original -> dourada
-static var _topos := {}  # Rect2 da região do sprite da slime -> Vector2(meio x, y) do topo da cabeça
+# Rect2 da região do sprite da slime -> Vector2(meio x, y) do topo da cabeça
+static var _topos := {}
 static var _imagem_slime: Image
 
 
@@ -89,7 +96,10 @@ static func topo_da_cabeca(regiao: Rect2) -> Vector2:
 		var primeiro := -1
 		var ultimo := -1
 		for x in int(regiao.size.x):
-			if _imagem_slime.get_pixel(int(regiao.position.x) + x, int(regiao.position.y) + y).a > 0.0:
+			if (
+				_imagem_slime.get_pixel(int(regiao.position.x) + x, int(regiao.position.y) + y).a
+				> 0.0
+			):
 				if primeiro < 0:
 					primeiro = x
 				ultimo = x
@@ -106,7 +116,14 @@ static func desenhar_coroa(item: CanvasItem, base: Vector2, escala := 1.0) -> vo
 	var altura := COROA.size()
 	var origem := (base - Vector2(floorf(largura * 0.5), altura) * escala).round()
 	var pixel := Vector2(escala, escala)
-	var cores := {"K": Paleta.SLIME_CONTORNO, "L": OURO[3], "M": OURO[2], "E": OURO[1], "J": JOIA, "B": JOIA_BRILHO}
+	var cores := {
+		"K": Paleta.SLIME_CONTORNO,
+		"L": OURO[3],
+		"M": OURO[2],
+		"E": OURO[1],
+		"J": JOIA,
+		"B": JOIA_BRILHO
+	}
 	for y in altura:
 		for x in largura:
 			var letra := _letra_coroa(x, y)

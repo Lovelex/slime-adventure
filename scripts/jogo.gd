@@ -55,25 +55,22 @@ const ZONAS_MORTAS := {
 }
 
 var fases: PackedStringArray = []
-var arquivo_config := "user://config.cfg"  ## os testes trocam por outro arquivo para não mexer no save do jogador
+## os testes trocam por outro arquivo para não mexer no save do jogador
+var arquivo_config := "user://config.cfg"
 var som_interface: SomInterface
 var som_jogo: SomJogo  ## efeitos da gameplay (scripts/som_jogo.gd)
-var capturando_entrada := false  ## verdadeiro enquanto o jogador aperta um botão novo na tela de Controles
-
-var _aviso_conquista: Node2D  # plaquinha de conquista (fica numa CanvasLayer acima de tudo)
-var _volume_passos := VOLUME_PASSOS_PADRAO
-var _tela_cheia := false
-var _teclas_personalizadas := {}  # acao -> physical_keycode (int)
-var _controles_personalizados := {}  # acao -> {tipo: "botao"|"eixo", codigo: int}
+## verdadeiro enquanto o jogador aperta um botão novo na tela de Controles
+var capturando_entrada := false
 ## Último dispositivo usado: as dicas de tela mostram só as teclas dele (teclado/mouse ou controle)
 var usando_controle := false
-## Aparelho de controle que as ações aceitam (-1 = qualquer um). tools/teste.gd troca para um que não
-## existe, para um controle de verdade conectado não mexer na slime no meio dos testes.
+## Aparelho de controle que as ações aceitam (-1 = qualquer um). tools/teste.gd troca para um
+## que não existe, para um controle de verdade conectado não mexer na slime no meio dos testes.
 var aparelho_dos_controles := -1
 
 ## Modo Debug: existe só em builds de desenvolvimento (OS.is_debug_build()); na build de lançamento
 ## todas as opções ficam indisponíveis e o botão nem aparece nos menus.
-## debug_forcado: -1 = automático (OS.is_debug_build()), 0 = força lançamento, 1 = força dev (para testes).
+## debug_forcado: -1 = automático (OS.is_debug_build()),
+## 0 = força lançamento, 1 = força dev (para testes).
 var debug_forcado := -1
 var debug_massa_infinita := false
 var debug_vidas_infinitas := false
@@ -82,6 +79,12 @@ var debug_liberar_fases := false
 ## Para onde a tela de agradecimentos vai quando o jogador sai dela
 var destino_depois_agradecimentos := "res://cenas/inicio.tscn"
 
+var _aviso_conquista: Node2D  # plaquinha de conquista (fica numa CanvasLayer acima de tudo)
+var _volume_passos := VOLUME_PASSOS_PADRAO
+var _tela_cheia := false
+var _teclas_personalizadas := {}  # acao -> physical_keycode (int)
+var _controles_personalizados := {}  # acao -> {tipo: "botao"|"eixo", codigo: int}
+
 
 func _ready() -> void:
 	Idioma.registrar()
@@ -89,7 +92,9 @@ func _ready() -> void:
 	configuracao.load(arquivo_config)
 	_migrar_medalhas(configuracao)
 	TranslationServer.set_locale(configuracao.get_value("jogo", "idioma", Idioma.CODIGO_INGLES))
-	_volume_passos = clampi(int(configuracao.get_value("jogo", "volume", VOLUME_PASSOS_PADRAO)), 0, VOLUME_PASSOS_MAXIMO)
+	_volume_passos = clampi(
+		int(configuracao.get_value("jogo", "volume", VOLUME_PASSOS_PADRAO)), 0, VOLUME_PASSOS_MAXIMO
+	)
 	_aplicar_volume()
 	_tela_cheia = bool(configuracao.get_value("jogo", "tela_cheia", false))
 	if _tela_cheia and DisplayServer.get_name() != "headless":
@@ -112,7 +117,8 @@ func _ready() -> void:
 	som_jogo = SomJogo.new()
 	add_child(som_jogo)
 
-	# Aviso de conquista vive aqui no autoload: aparece por cima de qualquer cena e sobrevive à troca
+	# Aviso de conquista vive aqui no autoload: aparece
+	# por cima de qualquer cena e sobrevive à troca
 	var camada_avisos := CanvasLayer.new()
 	camada_avisos.layer = 100
 	add_child(camada_avisos)
@@ -130,7 +136,11 @@ func _ajustar_escala_na_web() -> void:
 		return
 	var fator := minf(tamanho.x / tamanho_jogo.x, tamanho.y / tamanho_jogo.y)
 	var perto_do_inteiro := fator >= 1.0 and fator - floorf(fator) < 0.08
-	get_window().content_scale_stretch = Window.CONTENT_SCALE_STRETCH_INTEGER if perto_do_inteiro else Window.CONTENT_SCALE_STRETCH_FRACTIONAL
+	get_window().content_scale_stretch = (
+		Window.CONTENT_SCALE_STRETCH_INTEGER
+		if perto_do_inteiro
+		else Window.CONTENT_SCALE_STRETCH_FRACTIONAL
+	)
 
 
 func _listar_fases() -> void:
@@ -147,7 +157,8 @@ func titulo_da_fase(indice: int) -> String:
 	return "%d. %s" % [indice + 1, tr(nome_da_fase(indice))]
 
 
-## Nome da fase sem número (nome_fase da raiz da cena), lido sem instanciar a fase; sem nome, o do arquivo
+## Nome da fase sem número (nome_fase da raiz da cena),
+## lido sem instanciar a fase; sem nome, o do arquivo
 func nome_da_fase(indice: int) -> String:
 	var cena := load(fases[indice]) as PackedScene
 	if cena:
@@ -171,10 +182,13 @@ func proxima_fase() -> void:
 
 
 # --- Opções: idioma, volume e tela cheia --------------------------------------
-
 func alternar_idioma() -> void:
 	# Inglês <-> português; fica salvo para a próxima vez
-	var novo := Idioma.CODIGO_PORTUGUES if TranslationServer.get_locale().begins_with("en") else Idioma.CODIGO_INGLES
+	var novo := (
+		Idioma.CODIGO_PORTUGUES
+		if TranslationServer.get_locale().begins_with("en")
+		else Idioma.CODIGO_INGLES
+	)
 	TranslationServer.set_locale(novo)
 	var configuracao := ConfigFile.new()
 	configuracao.load(arquivo_config)
@@ -203,7 +217,9 @@ func _aplicar_volume() -> void:
 		AudioServer.set_bus_mute(indice_mestre, true)
 	else:
 		AudioServer.set_bus_mute(indice_mestre, false)
-		AudioServer.set_bus_volume_db(indice_mestre, linear_to_db(float(_volume_passos) / float(VOLUME_PASSOS_MAXIMO)))
+		AudioServer.set_bus_volume_db(
+			indice_mestre, linear_to_db(float(_volume_passos) / float(VOLUME_PASSOS_MAXIMO))
+		)
 
 
 func esta_tela_cheia() -> bool:
@@ -215,7 +231,9 @@ func esta_tela_cheia() -> bool:
 func definir_tela_cheia(ativada: bool) -> void:
 	_tela_cheia = ativada
 	if DisplayServer.get_name() != "headless":
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if ativada else DisplayServer.WINDOW_MODE_WINDOWED)
+		DisplayServer.window_set_mode(
+			DisplayServer.WINDOW_MODE_FULLSCREEN if ativada else DisplayServer.WINDOW_MODE_WINDOWED
+		)
 	var configuracao := ConfigFile.new()
 	configuracao.load(arquivo_config)
 	configuracao.set_value("jogo", "tela_cheia", _tela_cheia)
@@ -227,7 +245,6 @@ func alternar_tela_cheia() -> void:
 
 
 # --- Remapeamento de controles (teclado e controle Nintendo/8BitDo) -----------
-
 func _carregar_controles_personalizados(configuracao: ConfigFile) -> void:
 	_teclas_personalizadas.clear()
 	_controles_personalizados.clear()
@@ -298,7 +315,9 @@ func _salvar_controles_personalizados() -> void:
 	for nome_acao: String in _teclas_personalizadas:
 		configuracao.set_value("controles_teclado", nome_acao, _teclas_personalizadas[nome_acao])
 	for nome_acao: String in _controles_personalizados:
-		configuracao.set_value("controles_controle", nome_acao, _controles_personalizados[nome_acao])
+		configuracao.set_value(
+			"controles_controle", nome_acao, _controles_personalizados[nome_acao]
+		)
 	configuracao.save(arquivo_config)
 
 
@@ -308,7 +327,11 @@ func _reconstruir_acao_remapeavel(nome_acao: String) -> void:
 	else:
 		InputMap.action_erase_events(nome_acao)
 
-	var teclas: Array = [_teclas_personalizadas[nome_acao]] if _teclas_personalizadas.has(nome_acao) else PADROES_TECLADO[nome_acao]
+	var teclas: Array = (
+		[_teclas_personalizadas[nome_acao]]
+		if _teclas_personalizadas.has(nome_acao)
+		else PADROES_TECLADO[nome_acao]
+	)
 	for tecla in teclas:
 		var evento_tecla := InputEventKey.new()
 		evento_tecla.physical_keycode = tecla
@@ -361,9 +384,15 @@ func obter_controle_principal(nome_acao: String) -> Dictionary:
 
 
 func _detectar_dispositivo(evento: InputEvent) -> void:
-	if (evento is InputEventJoypadButton and evento.pressed) or (evento is InputEventJoypadMotion and absf(evento.axis_value) > 0.5):
+	if (
+		(evento is InputEventJoypadButton and evento.pressed)
+		or (evento is InputEventJoypadMotion and absf(evento.axis_value) > 0.5)
+	):
 		usando_controle = true
-	elif (evento is InputEventKey and evento.pressed) or (evento is InputEventMouseButton and evento.pressed):
+	elif (
+		(evento is InputEventKey and evento.pressed)
+		or (evento is InputEventMouseButton and evento.pressed)
+	):
 		usando_controle = false
 
 
@@ -377,13 +406,29 @@ func rotulo_dica(nome: String) -> String:
 		"ajustar":
 			return "D-PAD" if usando_controle else "< >"
 		"confirmar":
-			return nome_botao_controle("botao", JOY_BUTTON_B) if usando_controle else nome_tecla(KEY_ENTER)
+			return (
+				nome_botao_controle("botao", JOY_BUTTON_B)
+				if usando_controle
+				else nome_tecla(KEY_ENTER)
+			)
 		"voltar":
-			return nome_botao_controle("botao", JOY_BUTTON_BACK) if usando_controle else nome_tecla(KEY_ESCAPE)
+			return (
+				nome_botao_controle("botao", JOY_BUTTON_BACK)
+				if usando_controle
+				else nome_tecla(KEY_ESCAPE)
+			)
 		"cancelar_captura":
-			return nome_botao_controle("botao", JOY_BUTTON_START) if usando_controle else nome_tecla(KEY_ESCAPE)
+			return (
+				nome_botao_controle("botao", JOY_BUTTON_START)
+				if usando_controle
+				else nome_tecla(KEY_ESCAPE)
+			)
 		"mover":
-			return tr("D-PAD / ANALÓGICO ESQ.   CÂMERA: ANALÓGICO DIR.") if usando_controle else tr("SETAS / WASD")
+			return (
+				tr("D-PAD / ANALÓGICO ESQ.   CÂMERA: ANALÓGICO DIR.")
+				if usando_controle
+				else tr("SETAS / WASD")
+			)
 	return rotulo_controle_acao(nome) if usando_controle else rotulo_tecla_acao(nome)
 
 
@@ -398,18 +443,30 @@ func rotulo_controle_acao(nome_acao: String) -> String:
 
 static func nome_tecla(codigo_tecla: int) -> String:
 	match codigo_tecla:
-		KEY_SPACE: return "SPACE"
-		KEY_SHIFT: return "SHIFT"
-		KEY_CTRL: return "CTRL"
-		KEY_ALT: return "ALT"
-		KEY_ENTER, KEY_KP_ENTER: return "ENTER"
-		KEY_TAB: return "TAB"
-		KEY_BACKSPACE: return "BKSP"
-		KEY_ESCAPE: return "ESC"
-		KEY_UP: return "UP"
-		KEY_DOWN: return "DOWN"
-		KEY_LEFT: return "LEFT"
-		KEY_RIGHT: return "RIGHT"
+		KEY_SPACE:
+			return "SPACE"
+		KEY_SHIFT:
+			return "SHIFT"
+		KEY_CTRL:
+			return "CTRL"
+		KEY_ALT:
+			return "ALT"
+		KEY_ENTER, KEY_KP_ENTER:
+			return "ENTER"
+		KEY_TAB:
+			return "TAB"
+		KEY_BACKSPACE:
+			return "BKSP"
+		KEY_ESCAPE:
+			return "ESC"
+		KEY_UP:
+			return "UP"
+		KEY_DOWN:
+			return "DOWN"
+		KEY_LEFT:
+			return "LEFT"
+		KEY_RIGHT:
+			return "RIGHT"
 	var texto := OS.get_keycode_string(codigo_tecla).to_upper()
 	if texto.length() > 6:
 		texto = texto.substr(0, 6)
@@ -419,30 +476,45 @@ static func nome_tecla(codigo_tecla: int) -> String:
 static func nome_botao_controle(tipo: String, codigo: int) -> String:
 	if tipo == "eixo":
 		match codigo:
-			JOY_AXIS_TRIGGER_LEFT: return "ZL"
-			JOY_AXIS_TRIGGER_RIGHT: return "ZR"
+			JOY_AXIS_TRIGGER_LEFT:
+				return "ZL"
+			JOY_AXIS_TRIGGER_RIGHT:
+				return "ZR"
 		return "AXIS"
 	# Rótulos no padrão Nintendo (8BitDo)
 	match codigo:
-		JOY_BUTTON_A: return "B"
-		JOY_BUTTON_B: return "A"
-		JOY_BUTTON_X: return "Y"
-		JOY_BUTTON_Y: return "X"
-		JOY_BUTTON_LEFT_SHOULDER: return "L"
-		JOY_BUTTON_RIGHT_SHOULDER: return "R"
-		JOY_BUTTON_BACK: return "SELECT"
-		JOY_BUTTON_START: return "START"
-		JOY_BUTTON_LEFT_STICK: return "L3"
-		JOY_BUTTON_RIGHT_STICK: return "R3"
-		JOY_BUTTON_DPAD_UP: return "D-UP"
-		JOY_BUTTON_DPAD_DOWN: return "D-DOWN"
-		JOY_BUTTON_DPAD_LEFT: return "D-LEFT"
-		JOY_BUTTON_DPAD_RIGHT: return "D-RIGHT"
+		JOY_BUTTON_A:
+			return "B"
+		JOY_BUTTON_B:
+			return "A"
+		JOY_BUTTON_X:
+			return "Y"
+		JOY_BUTTON_Y:
+			return "X"
+		JOY_BUTTON_LEFT_SHOULDER:
+			return "L"
+		JOY_BUTTON_RIGHT_SHOULDER:
+			return "R"
+		JOY_BUTTON_BACK:
+			return "SELECT"
+		JOY_BUTTON_START:
+			return "START"
+		JOY_BUTTON_LEFT_STICK:
+			return "L3"
+		JOY_BUTTON_RIGHT_STICK:
+			return "R3"
+		JOY_BUTTON_DPAD_UP:
+			return "D-UP"
+		JOY_BUTTON_DPAD_DOWN:
+			return "D-DOWN"
+		JOY_BUTTON_DPAD_LEFT:
+			return "D-LEFT"
+		JOY_BUTTON_DPAD_RIGHT:
+			return "D-RIGHT"
 	return "BTN%d" % codigo
 
 
 # --- Pixels Perdidos (colecionável salvo por fase) -----------------------------
-
 func marcar_pixel_perdido(caminho_fase: String) -> void:
 	var configuracao := ConfigFile.new()
 	configuracao.load(arquivo_config)
@@ -479,7 +551,6 @@ func fase_tem_pixel_perdido(caminho_fase: String) -> bool:
 
 
 # --- Conquistas e ouros (salvos no config) -------------------------------------
-
 ## Desbloqueia e mostra o aviso; se já tinha, não faz nada
 func desbloquear(identificador: String) -> void:
 	var configuracao := ConfigFile.new()
@@ -489,7 +560,8 @@ func desbloquear(identificador: String) -> void:
 	configuracao.set_value("conquistas", identificador, true)
 	configuracao.save(arquivo_config)
 	if contar_conquistas().x >= Conquistas.LISTA.size():
-		# Última conquista: liga a Slime Real e a tela de agradecimentos abre na próxima troca de tela
+		# Última conquista: liga a Slime Real e a tela de
+		# agradecimentos abre na próxima troca de tela
 		configuracao.set_value("extras", "agradecimentos_pendentes", true)
 		configuracao.save(arquivo_config)
 		atualizar_slime_real()
@@ -507,7 +579,6 @@ func tem_conquista(identificador: String) -> bool:
 
 
 # --- Slime Real e agradecimentos (recompensa por todas as conquistas) ----------
-
 ## Apaga as conquistas (painel de conquistas > ZERAR, com confirmação). Medalhas, tempos e Pixels
 ## Dourados ficam; a Slime Dourada volta a ficar trancada.
 func zerar_conquistas() -> void:
@@ -618,13 +689,15 @@ func melhor_medalha(caminho_fase: String) -> int:
 	var nome_fase := caminho_fase.get_file().get_basename()
 	if configuracao.has_section_key("medalhas", nome_fase):
 		var medalha := int(configuracao.get_value("medalhas", nome_fase))
-		return medalha if medalha <= Fase.MEDALHA_PARA_PASSAR else -1  # bronze de saves antigos não vence mais
+		# bronze de saves antigos não vence mais
+		return medalha if medalha <= Fase.MEDALHA_PARA_PASSAR else -1
 	if configuracao.get_value("ouros", nome_fase, false):
 		return Fase.Medalha.OURO
 	return -1
 
 
-## Quantas fases (das que existem hoje) têm cada melhor medalha: {PIXEL_PERFEITO: n, OURO: n, PRATA: n}
+## Quantas fases (das que existem hoje) têm cada melhor
+## medalha: {PIXEL_PERFEITO: n, OURO: n, PRATA: n}
 func contar_medalhas() -> Dictionary:
 	var contagem := {Fase.Medalha.PIXEL_PERFEITO: 0, Fase.Medalha.OURO: 0, Fase.Medalha.PRATA: 0}
 	for caminho in fases:
@@ -650,7 +723,10 @@ func _migrar_medalhas(configuracao: ConfigFile) -> void:
 		return
 	for nome_fase in configuracao.get_section_keys("medalhas"):
 		var medalha := int(configuracao.get_value("medalhas", nome_fase)) + 1
-		if medalha == Fase.Medalha.OURO and configuracao.get_value("pixels_perdidos", nome_fase, false):
+		if (
+			medalha == Fase.Medalha.OURO
+			and configuracao.get_value("pixels_perdidos", nome_fase, false)
+		):
 			medalha = Fase.Medalha.PIXEL_PERFEITO
 		configuracao.set_value("medalhas", nome_fase, medalha)
 	configuracao.set_value("jogo", "versao_medalhas", VERSAO_MEDALHAS)
@@ -666,9 +742,12 @@ func contar_fases_vencidas() -> int:
 
 
 ## Olhar o mapa: para onde o jogador está empurrando a câmera agora. Segurando Olhar (Q / R3), as
-## direções de andar movem a câmera; o analógico direito move sempre. Vector2.ZERO = não está olhando.
+## direções de andar movem a câmera; o analógico direito
+## move sempre. Vector2.ZERO = não está olhando.
 func vetor_olhar() -> Vector2:
-	var vetor := Input.get_vector("camera_esquerda", "camera_direita", "camera_cima", "camera_baixo", 0.3)
+	var vetor := Input.get_vector(
+		"camera_esquerda", "camera_direita", "camera_cima", "camera_baixo", 0.3
+	)
 	if Input.is_action_pressed("olhar"):
 		vetor += Input.get_vector("esquerda", "direita", "cima", "baixo", 0.25)
 	return vetor.limit_length(1.0)
@@ -680,7 +759,6 @@ func vibrar(fraca := 0.25, forte := 0.45, duracao := 0.08) -> void:
 
 
 # --- Modo Debug (só em builds de desenvolvimento) ----------------------------
-
 func debug_disponivel() -> bool:
 	if debug_forcado >= 0:
 		return debug_forcado > 0
@@ -705,7 +783,9 @@ func debug_fases_liberadas() -> bool:
 
 ## Qualquer auxílio de jogabilidade ativo (bloqueia gravar medalhas, tempos e conquistas no save)
 func debug_ativo() -> bool:
-	return debug_massa_infinita_ativa() or debug_vidas_infinitas_ativas() or debug_relogio_trancado()
+	return (
+		debug_massa_infinita_ativa() or debug_vidas_infinitas_ativas() or debug_relogio_trancado()
+	)
 
 
 ## Quantas opções do painel Debug estão ligadas agora (para o distintivo no menu)
@@ -713,7 +793,9 @@ func contar_opcoes_debug_ativas() -> int:
 	if not debug_disponivel():
 		return 0
 	var total := 0
-	for ligada: bool in [debug_massa_infinita, debug_vidas_infinitas, debug_trancar_relogio, debug_liberar_fases]:
+	for ligada: bool in [
+		debug_massa_infinita, debug_vidas_infinitas, debug_trancar_relogio, debug_liberar_fases
+	]:
 		if ligada:
 			total += 1
 	return total
@@ -723,10 +805,14 @@ func obter_debug(chave: String) -> bool:
 	if not debug_disponivel():
 		return false
 	match chave:
-		"massa_infinita": return debug_massa_infinita
-		"vidas_infinitas": return debug_vidas_infinitas
-		"trancar_relogio": return debug_trancar_relogio
-		"liberar_fases": return debug_liberar_fases
+		"massa_infinita":
+			return debug_massa_infinita
+		"vidas_infinitas":
+			return debug_vidas_infinitas
+		"trancar_relogio":
+			return debug_trancar_relogio
+		"liberar_fases":
+			return debug_liberar_fases
 	return false
 
 
@@ -734,10 +820,14 @@ func alternar_debug(chave: String) -> void:
 	if not debug_disponivel():
 		return
 	match chave:
-		"massa_infinita": debug_massa_infinita = not debug_massa_infinita
-		"vidas_infinitas": debug_vidas_infinitas = not debug_vidas_infinitas
-		"trancar_relogio": debug_trancar_relogio = not debug_trancar_relogio
-		"liberar_fases": debug_liberar_fases = not debug_liberar_fases
+		"massa_infinita":
+			debug_massa_infinita = not debug_massa_infinita
+		"vidas_infinitas":
+			debug_vidas_infinitas = not debug_vidas_infinitas
+		"trancar_relogio":
+			debug_trancar_relogio = not debug_trancar_relogio
+		"liberar_fases":
+			debug_liberar_fases = not debug_liberar_fases
 	_salvar_debug()
 
 

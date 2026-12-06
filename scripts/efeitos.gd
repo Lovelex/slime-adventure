@@ -6,16 +6,20 @@ extends Node2D
 ##   - Preview discreto nas bocas do portal quando a slime mira numa passagem pronta;
 ##   - Silhuetas de dash (célula 28x28).
 
-# gota: {posicao: Vector2, velocidade: Vector2, vida: float, vida_maxima: float, tamanho: int, cor: Color, contorno: Color, gravidade: float}
+const DURACAO_ANEL := 0.2
+
+# gota: {posicao: Vector2, velocidade: Vector2, vida: float, vida_maxima:
+# float, tamanho: int, cor: Color, contorno: Color, gravidade: float}
 var _gotas: Array[Dictionary] = []
-# fantasma: {posicao: Vector2, regiao: Rect2, espelhar: bool, vida: float, vida_maxima: float, cor: Color}
+# fantasma: {posicao: Vector2, regiao: Rect2, espelhar:
+# bool, vida: float, vida_maxima: float, cor: Color}
 var _fantasmas: Array[Dictionary] = []
-# portal: {entrada: Vector2, saida: Vector2, direcao: Vector2, idade: float, duracao_travessia: float, duracao: float}
+# portal: {entrada: Vector2, saida: Vector2, direcao: Vector2,
+# idade: float, duracao_travessia: float, duracao: float}
 var _portais: Array[Dictionary] = []
 var _preview_portal: Dictionary = {}
 # anel de estouro (morte): {posicao: Vector2, idade: float}
 var _aneis: Array[Dictionary] = []
-const DURACAO_ANEL := 0.2
 var _pixel_retorno := Vector2.INF
 var _rastro_retorno: Array[Vector2] = []
 var _tempo := 0.0
@@ -25,7 +29,8 @@ var _textura_slime: Texture2D
 func _init() -> void:
 	z_index = 2
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	# Silhueta branca do sprite: os fantasmas saem chapados na cor pedida (sem virar cinza sobre o fundo)
+	# Silhueta branca do sprite: os fantasmas saem chapados
+	# na cor pedida (sem virar cinza sobre o fundo)
 	var textura: Texture2D = load("res://arte/slime.png")
 	if textura:
 		var imagem := textura.get_image()
@@ -110,20 +115,32 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-func espirrar_gosma(posicao: Vector2, direcao: Vector2, quantidade := 4, velocidade := 65.0) -> void:
+func espirrar_gosma(
+	posicao: Vector2, direcao: Vector2, quantidade := 4, velocidade := 65.0
+) -> void:
 	for indice in quantidade:
 		var angulo := direcao.angle() + randf_range(-0.85, 0.85)
 		var velocidade_inicial := randf_range(velocidade * 0.55, velocidade * 1.15)
-		_gotas.append({
-			"posicao": posicao + Vector2(randf_range(-3.0, 3.0), randf_range(-2.0, 2.0)),
-			"velocidade": Vector2.from_angle(angulo) * velocidade_inicial,
-			"vida": randf_range(0.20, 0.36),
-			"vida_maxima": 0.36,
-			"tamanho": 2 if indice % 2 == 0 else 1,
-			"cor": SlimeReal.cor(Paleta.SLIME_LUZ) if indice % 3 == 0 else SlimeReal.cor(Paleta.SLIME_COR),
-			"contorno": SlimeReal.cor(Paleta.SLIME_CONTORNO),
-			"gravidade": 360.0,
-		})
+		(
+			_gotas
+			. append(
+				{
+					"posicao": posicao + Vector2(randf_range(-3.0, 3.0), randf_range(-2.0, 2.0)),
+					"velocidade": Vector2.from_angle(angulo) * velocidade_inicial,
+					"vida": randf_range(0.20, 0.36),
+					"vida_maxima": 0.36,
+					"tamanho": 2 if indice % 2 == 0 else 1,
+					"cor":
+					(
+						SlimeReal.cor(Paleta.SLIME_LUZ)
+						if indice % 3 == 0
+						else SlimeReal.cor(Paleta.SLIME_COR)
+					),
+					"contorno": SlimeReal.cor(Paleta.SLIME_CONTORNO),
+					"gravidade": 360.0,
+				}
+			)
+		)
 
 
 ## Anel curto de pixels que se abre e some (morte da slime)
@@ -136,16 +153,26 @@ func explodir_fim(posicao: Vector2) -> void:
 	for indice in 12:
 		var angulo := (TAU * float(indice)) / 12.0 + randf_range(-0.18, 0.18)
 		var velocidade_inicial := randf_range(42.0, 105.0)
-		_gotas.append({
-			"posicao": posicao + Vector2(0, -3),
-			"velocidade": Vector2.from_angle(angulo) * velocidade_inicial + Vector2(0, -35),
-			"vida": randf_range(0.32, 0.55),
-			"vida_maxima": 0.55,
-			"tamanho": 3 if indice % 3 == 0 else 2,
-			"cor": SlimeReal.cor(Paleta.SLIME_BRILHO) if indice % 4 == 0 else SlimeReal.cor(Paleta.SLIME_COR),
-			"contorno": SlimeReal.cor(Paleta.SLIME_CONTORNO),
-			"gravidade": 340.0,
-		})
+		(
+			_gotas
+			. append(
+				{
+					"posicao": posicao + Vector2(0, -3),
+					"velocidade": Vector2.from_angle(angulo) * velocidade_inicial + Vector2(0, -35),
+					"vida": randf_range(0.32, 0.55),
+					"vida_maxima": 0.55,
+					"tamanho": 3 if indice % 3 == 0 else 2,
+					"cor":
+					(
+						SlimeReal.cor(Paleta.SLIME_BRILHO)
+						if indice % 4 == 0
+						else SlimeReal.cor(Paleta.SLIME_COR)
+					),
+					"contorno": SlimeReal.cor(Paleta.SLIME_CONTORNO),
+					"gravidade": 340.0,
+				}
+			)
+		)
 
 
 func estouro_portal(posicao: Vector2, direcao: Vector2, quantidade := 10) -> void:
@@ -154,16 +181,21 @@ func estouro_portal(posicao: Vector2, direcao: Vector2, quantidade := 10) -> voi
 		var angulo := angulo_base + randf_range(-1.15, 1.15)
 		var velocidade_inicial := randf_range(55.0, 145.0)
 		var cor_estouro: Color = Paleta.PORTAL_FAGULHAS[indice % Paleta.PORTAL_FAGULHAS.size()]
-		_gotas.append({
-			"posicao": posicao + Vector2(randf_range(-4.0, 4.0), randf_range(-4.0, 4.0)),
-			"velocidade": Vector2.from_angle(angulo) * velocidade_inicial,
-			"vida": randf_range(0.20, 0.36),
-			"vida_maxima": 0.36,
-			"tamanho": 2 if indice % 2 == 0 else 1,
-			"cor": cor_estouro,
-			"contorno": Paleta.PORTAL_FUNDO,
-			"gravidade": 90.0,
-		})
+		(
+			_gotas
+			. append(
+				{
+					"posicao": posicao + Vector2(randf_range(-4.0, 4.0), randf_range(-4.0, 4.0)),
+					"velocidade": Vector2.from_angle(angulo) * velocidade_inicial,
+					"vida": randf_range(0.20, 0.36),
+					"vida_maxima": 0.36,
+					"tamanho": 2 if indice % 2 == 0 else 1,
+					"cor": cor_estouro,
+					"contorno": Paleta.PORTAL_FUNDO,
+					"gravidade": 90.0,
+				}
+			)
+		)
 
 
 ## Fagulhas douradas em 360° ao pegar a chave ou estourar a fechadura de um bloco
@@ -172,38 +204,56 @@ func estouro_chave(posicao: Vector2, quantidade := 14) -> void:
 	for indice in quantidade:
 		var angulo := (TAU * float(indice) / float(maxi(quantidade, 1))) + randf_range(-0.24, 0.24)
 		var velocidade_inicial := randf_range(42.0, 125.0)
-		_gotas.append({
-			"posicao": posicao + Vector2(randf_range(-3.0, 3.0), randf_range(-3.0, 3.0)),
-			"velocidade": Vector2.from_angle(angulo) * velocidade_inicial + Vector2(0.0, -14.0),
-			"vida": randf_range(0.18, 0.34),
-			"vida_maxima": 0.34,
-			"tamanho": 2 if indice % 2 == 0 else 1,
-			"cor": cores_ouro[indice % cores_ouro.size()],
-			"contorno": Paleta.MEDALHA_CONTORNO,
-			"gravidade": 65.0,
-		})
+		(
+			_gotas
+			. append(
+				{
+					"posicao": posicao + Vector2(randf_range(-3.0, 3.0), randf_range(-3.0, 3.0)),
+					"velocidade":
+					Vector2.from_angle(angulo) * velocidade_inicial + Vector2(0.0, -14.0),
+					"vida": randf_range(0.18, 0.34),
+					"vida_maxima": 0.34,
+					"tamanho": 2 if indice % 2 == 0 else 1,
+					"cor": cores_ouro[indice % cores_ouro.size()],
+					"contorno": Paleta.MEDALHA_CONTORNO,
+					"gravidade": 65.0,
+				}
+			)
+		)
 
 
-func adicionar_portal(entrada: Vector2, saida: Vector2, direcao: Vector2, duracao_travessia: float) -> void:
-	_portais.append({
-		"entrada": entrada,
-		"saida": saida,
-		"direcao": direcao.normalized(),
-		"idade": 0.0,
-		"duracao_travessia": maxf(0.06, duracao_travessia),
-		"duracao": duracao_travessia + 0.30,
-	})
+func adicionar_portal(
+	entrada: Vector2, saida: Vector2, direcao: Vector2, duracao_travessia: float
+) -> void:
+	(
+		_portais
+		. append(
+			{
+				"entrada": entrada,
+				"saida": saida,
+				"direcao": direcao.normalized(),
+				"idade": 0.0,
+				"duracao_travessia": maxf(0.06, duracao_travessia),
+				"duracao": duracao_travessia + 0.30,
+			}
+		)
+	)
 
 
 func adicionar_fantasma(posicao: Vector2, regiao: Rect2, espelhar: bool, cor: Color) -> void:
-	_fantasmas.append({
-		"posicao": posicao,
-		"regiao": regiao,
-		"espelhar": espelhar,
-		"vida": 0.16,
-		"vida_maxima": 0.16,
-		"cor": cor,
-	})
+	(
+		_fantasmas
+		. append(
+			{
+				"posicao": posicao,
+				"regiao": regiao,
+				"espelhar": espelhar,
+				"vida": 0.16,
+				"vida_maxima": 0.16,
+				"cor": cor,
+			}
+		)
+	)
 
 
 func _draw() -> void:
@@ -220,7 +270,8 @@ func _draw() -> void:
 		for fantasma: Dictionary in _fantasmas:
 			var razao := clampf(float(fantasma["vida"]) / float(fantasma["vida_maxima"]), 0.0, 1.0)
 			var cor_original: Color = fantasma["cor"]
-			var base := cor_original.a if cor_original.a < 0.99 else 0.50  # cor com alfa < 1 define a opacidade do fantasma
+			# cor com alfa < 1 define a opacidade do fantasma
+			var base := cor_original.a if cor_original.a < 0.99 else 0.50
 			var alfa := base if razao > 0.45 else base * (0.45 if cor_original.a >= 0.99 else 0.7)
 			var posicao: Vector2 = (fantasma["posicao"] as Vector2).round()
 			var regiao: Rect2 = fantasma["regiao"]
@@ -229,25 +280,53 @@ func _draw() -> void:
 			var destino := Rect2(posicao - Vector2(14, 19), Vector2(28, 28))
 			if espelhado:
 				destino.size.x = -28.0
-			draw_texture_rect_region(_textura_slime, destino, regiao, Color(cor_fantasma.r, cor_fantasma.g, cor_fantasma.b, alfa))
+			draw_texture_rect_region(
+				_textura_slime,
+				destino,
+				regiao,
+				Color(cor_fantasma.r, cor_fantasma.g, cor_fantasma.b, alfa)
+			)
 
 	# 4. Último pixel voltando ao início (rastro curto + pixel com contorno)
 	if _pixel_retorno != Vector2.INF:
 		for indice in range(_rastro_retorno.size() - 1, 0, -1):
 			var ponto_rastro := _rastro_retorno[indice].round()
-			draw_rect(Rect2(ponto_rastro, Vector2.ONE), Color(SlimeReal.cor(Paleta.SLIME_LUZ), 0.8 * (1.0 - float(indice) / 8.0)))
+			draw_rect(
+				Rect2(ponto_rastro, Vector2.ONE),
+				Color(SlimeReal.cor(Paleta.SLIME_LUZ), 0.8 * (1.0 - float(indice) / 8.0))
+			)
 		var centro_pixel := _pixel_retorno.round()
-		draw_rect(Rect2(centro_pixel.x - 1, centro_pixel.y - 1, 3, 3), SlimeReal.cor(Paleta.SLIME_CONTORNO))
-		var cor_pisca := SlimeReal.cor(Paleta.SLIME_BRILHO) if int(_tempo * 16.0) % 2 == 0 else Paleta.PORTAL_NUCLEO
+		draw_rect(
+			Rect2(centro_pixel.x - 1, centro_pixel.y - 1, 3, 3),
+			SlimeReal.cor(Paleta.SLIME_CONTORNO)
+		)
+		var cor_pisca := (
+			SlimeReal.cor(Paleta.SLIME_BRILHO)
+			if int(_tempo * 16.0) % 2 == 0
+			else Paleta.PORTAL_NUCLEO
+		)
 		draw_rect(Rect2(centro_pixel.x, centro_pixel.y, 1, 1), cor_pisca)
 
 	# 5. Anel de estouro: 16 pixels num círculo que abre rápido e apaga
 	for anel: Dictionary in _aneis:
 		var progresso := clampf(float(anel["idade"]) / DURACAO_ANEL, 0.0, 1.0)
 		var raio := lerpf(5.0, 17.0, 1.0 - (1.0 - progresso) * (1.0 - progresso))
-		var cor_anel := Color(SlimeReal.cor(Paleta.SLIME_BRILHO) if progresso < 0.5 else SlimeReal.cor(Paleta.SLIME_LUZ), 1.0 - progresso * progresso)
+		var cor_anel := Color(
+			(
+				SlimeReal.cor(Paleta.SLIME_BRILHO)
+				if progresso < 0.5
+				else SlimeReal.cor(Paleta.SLIME_LUZ)
+			),
+			1.0 - progresso * progresso
+		)
 		for indice in 16:
-			var ponto := ((anel["posicao"] as Vector2) + Vector2.from_angle(TAU * float(indice) / 16.0) * raio).round()
+			var ponto := (
+				(
+					(anel["posicao"] as Vector2)
+					+ Vector2.from_angle(TAU * float(indice) / 16.0) * raio
+				)
+				. round()
+			)
 			draw_rect(Rect2(ponto, Vector2.ONE * (2.0 if progresso < 0.35 else 1.0)), cor_anel)
 
 	# 6. Gotas e fagulhas de pixel art com contorno externo
@@ -295,7 +374,11 @@ func _desenhar_preview_portal(info: Dictionary) -> void:
 	# Bocas: risquinhos para fora na entrada e marca em cruz na saída
 	for deslocamento_lateral: float in [-3.0, 0.0, 3.0]:
 		var comprimento := 5.0 if deslocamento_lateral == 0.0 else 3.0
-		_linha_pixel(entrada - direcao * 1.0 + perpendicular * deslocamento_lateral, entrada - direcao * (1.0 + comprimento) + perpendicular * deslocamento_lateral, cor)
+		_linha_pixel(
+			entrada - direcao * 1.0 + perpendicular * deslocamento_lateral,
+			entrada - direcao * (1.0 + comprimento) + perpendicular * deslocamento_lateral,
+			cor
+		)
 	var centro_saida := (saida + direcao * 3.0).round()
 	var cor_saida := Color(Paleta.OURO_LUZ, pulso)
 	_linha_pixel(centro_saida - perpendicular * 4.0, centro_saida + perpendicular * 4.0, cor_saida)
@@ -312,7 +395,11 @@ func _desenhar_risquinhos_portal(portal: Dictionary) -> void:
 	var idade: float = float(portal["idade"])
 	var duracao_travessia: float = float(portal["duracao_travessia"])
 	var duracao: float = float(portal["duracao"])
-	var esmaecer := clampf(1.0 - maxf(0.0, idade - duracao_travessia) / maxf(0.05, duracao - duracao_travessia), 0.0, 1.0)
+	var esmaecer := clampf(
+		1.0 - maxf(0.0, idade - duracao_travessia) / maxf(0.05, duracao - duracao_travessia),
+		0.0,
+		1.0
+	)
 	var fracao_orbe := clampf(idade / duracao_travessia, 0.0, 1.0)
 	var centro_orbe := entrada.lerp(saida, fracao_orbe)
 
@@ -327,15 +414,35 @@ func _desenhar_risquinhos_portal(portal: Dictionary) -> void:
 		var comprimento_tras := (10.0 if indice == 1 else 6.0) + oscilacao
 		var comprimento_frente := (6.0 if indice == 1 else 4.0) - oscilacao * 0.5
 		var cor_risco := cor_forte if indice == 1 else cor_suave
-		_linha_pixel(centro_orbe - direcao * 5.0 + perpendicular * deslocamento_lateral, centro_orbe - direcao * (5.0 + comprimento_tras) + perpendicular * deslocamento_lateral, cor_risco)
-		_linha_pixel(centro_orbe + direcao * 5.0 + perpendicular * deslocamento_lateral, centro_orbe + direcao * (5.0 + comprimento_frente) + perpendicular * deslocamento_lateral, cor_suave)
+		_linha_pixel(
+			centro_orbe - direcao * 5.0 + perpendicular * deslocamento_lateral,
+			centro_orbe - direcao * (5.0 + comprimento_tras) + perpendicular * deslocamento_lateral,
+			cor_risco
+		)
+		_linha_pixel(
+			centro_orbe + direcao * 5.0 + perpendicular * deslocamento_lateral,
+			(
+				centro_orbe
+				+ direcao * (5.0 + comprimento_frente)
+				+ perpendicular * deslocamento_lateral
+			),
+			cor_suave
+		)
 
 	# 2. Risquinhos leves escapando para fora da parede na entrada e na saída
 	for indice in 3:
 		var deslocamento_lateral := float(indice - 1) * 3.0
 		var comprimento := 7.0 if indice == 1 else 4.0
-		_linha_pixel(entrada - direcao * 1.0 + perpendicular * deslocamento_lateral, entrada - direcao * (1.0 + comprimento) + perpendicular * deslocamento_lateral, cor_rosa)
-		_linha_pixel(saida + direcao * 1.0 + perpendicular * deslocamento_lateral, saida + direcao * (1.0 + comprimento) + perpendicular * deslocamento_lateral, cor_rosa)
+		_linha_pixel(
+			entrada - direcao * 1.0 + perpendicular * deslocamento_lateral,
+			entrada - direcao * (1.0 + comprimento) + perpendicular * deslocamento_lateral,
+			cor_rosa
+		)
+		_linha_pixel(
+			saida + direcao * 1.0 + perpendicular * deslocamento_lateral,
+			saida + direcao * (1.0 + comprimento) + perpendicular * deslocamento_lateral,
+			cor_rosa
+		)
 
 
 func _linha_pixel(de: Vector2, ate: Vector2, cor: Color) -> void:

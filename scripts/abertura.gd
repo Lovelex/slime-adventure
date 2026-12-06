@@ -1,8 +1,8 @@
 extends Node2D
 ## Abertura do estúdio (cena principal): logo da Lovelex Ideas no fundo escuro dela, entra e sai
-## esmaecendo (como no Kage Arena) e passa para o menu inicial. Qualquer tecla, botão ou clique pula.
-## Só aqui a janela desenha na resolução real (sem a tela 480x270 ampliada), para o logo ficar
-## nítido em tela cheia; ao sair, volta para o modo do jogo.
+## esmaecendo (como no Kage Arena) e passa para o menu inicial. Qualquer tecla, botão ou
+## clique pula. Só aqui a janela desenha na resolução real (sem a tela 480x270 ampliada),
+## para o logo ficar nítido em tela cheia; ao sair, volta para o modo do jogo.
 
 const LOGO := preload("res://arte/lovelex_ideas.png")
 const LARGURA_NA_TELA := 0.7  # fração da largura da janela, como no Kage Arena (min(70vw, 720px))
@@ -49,8 +49,15 @@ func _process(delta: float) -> void:
 
 
 func _input(evento: InputEvent) -> void:
-	var apertou := (evento is InputEventKey or evento is InputEventJoypadButton or evento is InputEventMouseButton) \
-		and evento.is_pressed() and not evento.is_echo()
+	var apertou := (
+		(
+			evento is InputEventKey
+			or evento is InputEventJoypadButton
+			or evento is InputEventMouseButton
+		)
+		and evento.is_pressed()
+		and not evento.is_echo()
+	)
 	if apertou:
 		get_viewport().set_input_as_handled()
 		pular()
@@ -59,8 +66,13 @@ func _input(evento: InputEvent) -> void:
 func _esperar_janela(delta: float) -> void:
 	_espera_janela += delta
 	var tela := get_viewport_rect().size
-	var em_tela_cheia := get_window().mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
-	var chegou_ao_tamanho_final := not em_tela_cheia or Vector2i(tela) == DisplayServer.screen_get_size(get_window().current_screen)
+	var em_tela_cheia := (
+		get_window().mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
+	)
+	var chegou_ao_tamanho_final := (
+		not em_tela_cheia
+		or Vector2i(tela) == DisplayServer.screen_get_size(get_window().current_screen)
+	)
 	if tela == _ultimo_tamanho_janela and chegou_ao_tamanho_final:
 		_quadros_estaveis += 1
 	else:

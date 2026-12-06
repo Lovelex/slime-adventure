@@ -70,14 +70,33 @@ func _rodar() -> void:
 	root.add_child(fase)
 	await _frames(8)
 	slime = fase.slime
-	print("ritmo %.2f, pulo %.0f, saída do portal %.0f px/s, coyote pós-portal %.2f s, física %d Hz"
-		% [slime.ritmo, slime.pulo, slime.velocidade_saida_portal, slime.coyote_portal, Engine.physics_ticks_per_second])
+	print(
+		(
+			"ritmo %.2f, pulo %.0f, saída do portal %.0f px/s, coyote pós-portal %.2f s, física %d Hz"
+			% [
+				slime.ritmo,
+				slime.pulo,
+				slime.velocidade_saida_portal,
+				slime.coyote_portal,
+				Engine.physics_ticks_per_second
+			]
+		)
+	)
 	var quadro_em_segundos := slime.ritmo / float(Engine.physics_ticks_per_second)
-	for caso: Array in [["reta (horizontal)", Vector2(1, 0)], ["diagonal (pra cima)", Vector2(1, -1)], ["vertical (pra cima)", Vector2(0, -1)]]:
+	for caso: Array in [
+		["reta (horizontal)", Vector2(1, 0)],
+		["diagonal (pra cima)", Vector2(1, -1)],
+		["vertical (pra cima)", Vector2(0, -1)]
+	]:
 		var sem_pulo := await _medir(caso[1], -1)
 		var linha := "%-20s sem pular %5.1f px |" % [caso[0], sem_pulo]
 		for atraso in range(1, 25):
 			linha += " %d:%.0f" % [atraso, await _medir(caso[1], atraso)]
 		print(linha)
-	print("(quadros depois da saída: altura máxima em px; 1 quadro = %.3f s no relógio da slime)" % quadro_em_segundos)
+	print(
+		(
+			"(quadros depois da saída: altura máxima em px; 1 quadro = %.3f s no relógio da slime)"
+			% quadro_em_segundos
+		)
+	)
 	quit()

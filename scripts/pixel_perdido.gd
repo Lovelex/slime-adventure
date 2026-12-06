@@ -32,7 +32,8 @@ var _slime: Slime
 var _tempo_embora := 0.0
 var _origem_embora := Vector2.ZERO
 var _rastro_embora: Array[Vector2] = []  # posições globais recentes enquanto sobe
-var _silhueta: Node2D  # marca do lugar de origem; irmã (não filha) para continuar visível com ele escondido
+# marca do lugar de origem; irmã (não filha) para continuar visível com ele escondido
+var _silhueta: Node2D
 
 
 func _init() -> void:
@@ -55,13 +56,16 @@ func _ready() -> void:
 	_silhueta = Node2D.new()
 	_silhueta.name = "SilhuetaPixelPerdido"
 	_silhueta.position = position
-	_silhueta.z_index = 1  # junto do rastro: atrás da slime e da parede falsa fechada (não entrega segredo)
+	# junto do rastro: atrás da slime e da parede falsa fechada (não entrega segredo)
+	_silhueta.z_index = 1
 	_silhueta.visible = false
 	_silhueta.draw.connect(_desenhar_silhueta)
 	get_parent().add_child.call_deferred(_silhueta)
-	tree_exiting.connect(func() -> void:
-		if is_instance_valid(_silhueta):
-			_silhueta.queue_free())
+	tree_exiting.connect(
+		func() -> void:
+			if is_instance_valid(_silhueta):
+				_silhueta.queue_free()
+	)
 
 
 func _process(delta: float) -> void:
@@ -70,9 +74,15 @@ func _process(delta: float) -> void:
 		match estado:
 			Estado.SEGUINDO:
 				if is_instance_valid(_slime):
-					var alvo := _slime.global_position + Vector2(-_slime.olhar * ATRASO_PARA_TRAS, -ALTURA_ACIMA_DA_SLIME)
-					# Aproximação exponencial: anda uma fração da distância por quadro (atraso suave)
-					global_position = global_position.lerp(alvo, 1.0 - exp(-SUAVIDADE_SEGUIR * delta))
+					var alvo := (
+						_slime.global_position
+						+ Vector2(-_slime.olhar * ATRASO_PARA_TRAS, -ALTURA_ACIMA_DA_SLIME)
+					)
+					# Aproximação exponencial: anda uma fração
+					# da distância por quadro (atraso suave)
+					global_position = global_position.lerp(
+						alvo, 1.0 - exp(-SUAVIDADE_SEGUIR * delta)
+					)
 			Estado.VOLTANDO:
 				position = position.move_toward(_posicao_inicial, VELOCIDADE_VOLTA * delta)
 				if position == _posicao_inicial:
@@ -91,13 +101,15 @@ func mostra_silhueta() -> bool:
 	return estado != Estado.NO_LUGAR and estado != Estado.COLETADO
 
 
-## Silhueta do lugar de origem: a moldura 3x3 vazia e os 4 raios em cruz, apagados e respirando devagar,
-## com o prazo do Pixel Perfeito em cima (relógio + tempo no formato do cronômetro da run)
+## Silhueta do lugar de origem: a moldura 3x3 vazia e os 4 raios em cruz, apagados e respirando
+## devagar, com o prazo do Pixel Perfeito em cima (relógio + tempo no formato do cronômetro da run)
 func _desenhar_silhueta() -> void:
 	var opacidade := 0.35 + 0.15 * sin(_tempo * 2.5)
 	var cor_contorno := Color(Paleta.MEDALHA_CONTORNO, opacidade)
 	var cor_marca := Color(Paleta.OURO_LUZ, opacidade * 0.7)
-	for borda: Rect2 in [Rect2(-1, -1, 3, 1), Rect2(-1, 1, 3, 1), Rect2(-1, 0, 1, 1), Rect2(1, 0, 1, 1)]:
+	for borda: Rect2 in [
+		Rect2(-1, -1, 3, 1), Rect2(-1, 1, 3, 1), Rect2(-1, 0, 1, 1), Rect2(1, 0, 1, 1)
+	]:
 		_silhueta.draw_rect(borda, cor_contorno)
 	for direcao: Vector2 in [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:
 		_silhueta.draw_rect(Rect2(direcao * 4.0, Vector2.ONE), cor_marca)
@@ -109,8 +121,16 @@ func _desenhar_silhueta() -> void:
 	var largura_total := largura_icone + 2.0 + float(FontePixel.largura_linha(prazo))
 	var origem := Vector2(-floorf(largura_total * 0.5), -16.0)
 	EstiloInterface.desenhar_icone(_silhueta, "relogio", origem, cor_marca)
-	FontePixel.desenhar(_silhueta, prazo, origem + Vector2(largura_icone + 2.0, 0.0), cor_marca, 1,
-		HORIZONTAL_ALIGNMENT_LEFT, 0.0, cor_contorno)
+	FontePixel.desenhar(
+		_silhueta,
+		prazo,
+		origem + Vector2(largura_icone + 2.0, 0.0),
+		cor_marca,
+		1,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		0.0,
+		cor_contorno
+	)
 
 
 ## A slime encostou: passa a seguir ela (ainda não está coletado)
@@ -154,7 +174,9 @@ func _animar_ida(delta: float) -> void:
 	if _tempo_embora < TREMOR_EMBORA:
 		# Treme no lugar, cada vez mais forte ("vai fugir")
 		var forca := ceilf(2.0 * _tempo_embora / TREMOR_EMBORA)
-		global_position = _origem_embora + Vector2(forca if int(_tempo_embora * 30.0) % 2 == 0 else -forca, 0.0)
+		global_position = (
+			_origem_embora + Vector2(forca if int(_tempo_embora * 30.0) % 2 == 0 else -forca, 0.0)
+		)
 		return
 	# Sobe acelerando em ziguezague, deixando faíscas para trás
 	var subida := _tempo_embora - TREMOR_EMBORA
@@ -193,19 +215,25 @@ func _draw() -> void:
 				continue
 			var faisca := (_rastro_embora[indice] - global_position).round()
 			var cor_rastro: Color = CORES[(indice / 2 + int(_tempo * 10.0)) % CORES.size()]
-			draw_rect(Rect2(faisca, Vector2.ONE), Color(cor_rastro, 1.0 - float(indice) / float(TAMANHO_RASTRO_EMBORA)))
+			draw_rect(
+				Rect2(faisca, Vector2.ONE),
+				Color(cor_rastro, 1.0 - float(indice) / float(TAMANHO_RASTRO_EMBORA))
+			)
 		if _tempo_embora > DURACAO_EMBORA - 0.5 and int(_tempo_embora * 16.0) % 2 == 0:
 			return
-	# Desenha alinhado à grade de pixels mesmo quando o nó está em posição quebrada (seguindo a slime)
+	# Desenha alinhado à grade de pixels mesmo quando
+	# o nó está em posição quebrada (seguindo a slime)
 	var ajuste_grade := global_position.round() - global_position
 	# Parado, flutua 1 px para cima e para baixo em degraus inteiros
-	var flutuar := (-1.0 if int(_tempo * 2.5) % 2 == 0 else 0.0) if estado == Estado.NO_LUGAR else 0.0
+	var flutuar := (
+		(-1.0 if int(_tempo * 2.5) % 2 == 0 else 0.0) if estado == Estado.NO_LUGAR else 0.0
+	)
 	var centro := ajuste_grade + Vector2(0.0, flutuar)
 	var opacidade := 0.45 if ja_achado and estado == Estado.NO_LUGAR else 1.0
 	var cor: Color = CORES[int(_tempo * 6.0) % CORES.size()]
 
-	# Brilho em losango (pixel art) na cor do momento, pulsando: destaque de bônus, diferente do anel
-	# dourado da Chave. Seguindo a slime fica menor, para não poluir a tela.
+	# Brilho em losango (pixel art) na cor do momento, pulsando: destaque de bônus, diferente
+	# do anel dourado da Chave. Seguindo a slime fica menor, para não poluir a tela.
 	var raio_brilho := 5 if estado == Estado.NO_LUGAR else 3
 	if estado == Estado.NO_LUGAR and int(_tempo * 3.0) % 2 == 0:
 		raio_brilho += 1
@@ -215,20 +243,31 @@ func _draw() -> void:
 			if distancia < 2 or distancia > raio_brilho:
 				continue
 			var intensidade := 1.0 - float(distancia - 2) / float(maxi(1, raio_brilho - 1))
-			draw_rect(Rect2(centro + Vector2(x, y), Vector2.ONE), Color(cor, (0.22 + 0.48 * intensidade) * opacidade))
+			draw_rect(
+				Rect2(centro + Vector2(x, y), Vector2.ONE),
+				Color(cor, (0.22 + 0.48 * intensidade) * opacidade)
+			)
 
 	# Moldura escura de 3x3 e o pixel no meio, trocando de cor
-	draw_rect(Rect2(centro - Vector2(1, 1), Vector2(3, 3)), Color(Paleta.MEDALHA_CONTORNO, opacidade))
+	draw_rect(
+		Rect2(centro - Vector2(1, 1), Vector2(3, 3)), Color(Paleta.MEDALHA_CONTORNO, opacidade)
+	)
 	draw_rect(Rect2(centro, Vector2.ONE), Color(cor, opacidade))
 
 	# Raios de 2 px que piscam alternando cruz e diagonal, mais longe quando parado
 	var quadro := int(_tempo * 8.0) % 4
 	var distancia_raio := 5.0 if estado == Estado.NO_LUGAR else 4.0
-	var direcoes := [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)] if quadro < 2 \
+	var direcoes := (
+		[Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]
+		if quadro < 2
 		else [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+	)
 	if quadro >= 2:
 		distancia_raio -= 1.0  # diagonal: encosta 1 px para ficar com o mesmo alcance visual
 	var cor_faisca := Color(Paleta.PORTAL_NUCLEO if quadro % 2 == 0 else cor, opacidade)
 	for direcao: Vector2 in direcoes:
 		draw_rect(Rect2(centro + direcao * distancia_raio, Vector2.ONE), cor_faisca)
-		draw_rect(Rect2(centro + direcao * (distancia_raio + 1.0), Vector2.ONE), Color(cor, 0.7 * opacidade))
+		draw_rect(
+			Rect2(centro + direcao * (distancia_raio + 1.0), Vector2.ONE),
+			Color(cor, 0.7 * opacidade)
+		)

@@ -1,10 +1,26 @@
 #!/usr/bin/env bash
-# Verificação completa (a mesma do GitHub Actions): importa, procura avisos do GDScript e de nó e
-# roda os testes. Uso: tools/verificar.sh   (GODOT=/caminho/do/godot para outro executável)
+# Verificação completa (a mesma do GitHub Actions): lint e formatação (gdtoolkit), avisos do GDScript
+# e de nó, e os testes. Uso: tools/verificar.sh   (GODOT=/caminho/do/godot para outro executável)
+# gdlint/gdformat: pip install "gdtoolkit==4.5.0" (sem eles, a etapa é pulada; no CI é obrigatória)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-godot}"
 falhou=0
+
+echo "== Lint e formatação (gdtoolkit)"
+if command -v gdlint >/dev/null && command -v gdformat >/dev/null; then
+	gdlint scripts tools || { echo "FALHA: gdlint"; falhou=1; }
+	gdformat --check scripts tools >/dev/null 2>&1 || {
+		gdformat --check scripts tools 2>&1 | grep -v "left unchanged"
+		echo "FALHA: formatação (rode: gdformat scripts tools)"
+		falhou=1
+	}
+elif [ -n "${LINT_OBRIGATORIO:-}" ]; then
+	echo "FALHA: gdlint/gdformat não encontrados"
+	falhou=1
+else
+	echo "pulado: gdlint/gdformat não instalados (pip install \"gdtoolkit==4.5.0\")"
+fi
 
 echo "== Importando recursos"
 "$GODOT" --headless --path . --import >/dev/null 2>&1

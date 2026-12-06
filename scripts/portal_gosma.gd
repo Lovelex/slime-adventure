@@ -1,8 +1,9 @@
 class_name PortalGosma
 extends RefCounted
 ## Raycast do Portal de Gosma (estilo Jornada Mágica do Bardo, em 8 direções): todo terreno sólido
-## com gosma na face de entrada e na face de saída pode ser atravessado. Só consulta a fase (terreno,
-## rastro, blocos trancados, enquadramentos); efeitos e contagem de rastro antigo ficam em Fase.
+## com gosma na face de entrada e na face de saída pode ser
+## atravessado. Só consulta a fase (terreno, rastro, blocos trancados,
+## enquadramentos); efeitos e contagem de rastro antigo ficam em Fase.
 
 const MAX_COMPRIMENTO := 512.0
 const VIZINHOS := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
@@ -21,10 +22,13 @@ func buscar(origem: Vector2, direcao: Vector2, alcance_entrada := 16.0) -> Dicti
 	var perpendicular := Vector2(-direcao_normalizada.y, direcao_normalizada.x)
 	# Testa o raio central, duas faixas internas (±4 px) e as pontas da caixa da slime (±5,9 px)
 	# para não falhar quando ela está apoiada só por 1 pixel na beirada de um bloco.
-	# Devolve o portal completo (tem "destino") ou, se só a entrada tem gosma, a batida (sem "destino").
+	# Devolve o portal completo (tem "destino") ou, se
+	# só a entrada tem gosma, a batida (sem "destino").
 	var batida := {}
 	for deslocamento: float in [0.0, 4.0, -4.0, 5.9, -5.9]:
-		var resultado := _tracar(origem + perpendicular * deslocamento, direcao_normalizada, alcance_entrada)
+		var resultado := _tracar(
+			origem + perpendicular * deslocamento, direcao_normalizada, alcance_entrada
+		)
 		if resultado.has("destino"):
 			return resultado
 		if batida.is_empty():
@@ -115,8 +119,13 @@ func _tracar(origem: Vector2, direcao: Vector2, alcance_entrada: float) -> Dicti
 				celula_entrada = celula
 				lado_entrada = lado_que_entra
 		else:
-			var batida := {"entrada": ponto_entrada, "lado_entrada": lado_entrada, "direcao": direcao}
-			if distancia_atual - distancia_entrada > MAX_COMPRIMENTO or not limites.has_point(celula):
+			var batida := {
+				"entrada": ponto_entrada, "lado_entrada": lado_entrada, "direcao": direcao
+			}
+			if (
+				distancia_atual - distancia_entrada > MAX_COMPRIMENTO
+				or not limites.has_point(celula)
+			):
 				return batida
 			if fase.vazio(celula):
 				var ponto_saida := origem + direcao * distancia_atual
@@ -199,8 +208,14 @@ func caixa_livre(centro: Vector2) -> bool:
 	if fase.fora_da_fase(retangulo.position) or fase.fora_da_fase(retangulo.end):
 		return false
 	var tamanho_tile := float(Fase.TILE)
-	for linha in range(floori(retangulo.position.y / tamanho_tile), floori((retangulo.end.y - 0.01) / tamanho_tile) + 1):
-		for coluna in range(floori(retangulo.position.x / tamanho_tile), floori((retangulo.end.x - 0.01) / tamanho_tile) + 1):
+	for linha in range(
+		floori(retangulo.position.y / tamanho_tile),
+		floori((retangulo.end.y - 0.01) / tamanho_tile) + 1
+	):
+		for coluna in range(
+			floori(retangulo.position.x / tamanho_tile),
+			floori((retangulo.end.x - 0.01) / tamanho_tile) + 1
+		):
 			if not fase.vazio(Vector2i(coluna, linha)) or fase.trancada(Vector2i(coluna, linha)):
 				return false
 	return true

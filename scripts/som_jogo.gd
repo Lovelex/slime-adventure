@@ -31,7 +31,8 @@ const VOLUME_DB := {
 const POLIFONIA := 4  ## o mesmo som pode se sobrepor (pulos seguidos) até este tanto
 ## Sons posicionais: até esta distância (px) do centro da tela ainda se ouve algo; a tela tem 480 px
 const ALCANCE_POSICIONAL := 900.0
-const FORCA_ESTEREO := 2.0  ## multiplica o panning 2D do projeto (0,5): esquerda/direita bem nítidos
+## multiplica o panning 2D do projeto (0,5): esquerda/direita bem nítidos
+const FORCA_ESTEREO := 2.0
 
 var _reprodutores := {}  # nome -> AudioStreamPlayer (sons sem posição)
 
@@ -57,9 +58,11 @@ static func tocar(quem_chama: Node, nome: String, variacao_tom := 0.0) -> void:
 	reprodutor.play()
 
 
-## Toca um som posicional pendurado em `no` (deslocado de `deslocamento`): sai pelo lado da tela onde
-## ele está e acompanha o nó. O tocador some sozinho no fim (ou junto com o nó).
-static func tocar_em(quem_chama: Node, nome: String, no: Node2D, deslocamento := Vector2.ZERO) -> void:
+## Toca um som posicional pendurado em `no` (deslocado de `deslocamento`): sai pelo lado da
+## tela onde ele está e acompanha o nó. O tocador some sozinho no fim (ou junto com o nó).
+static func tocar_em(
+	quem_chama: Node, nome: String, no: Node2D, deslocamento := Vector2.ZERO
+) -> void:
 	if _instancia(quem_chama) == null or not is_instance_valid(no):
 		return
 	var reprodutor := AudioStreamPlayer2D.new()
@@ -76,7 +79,11 @@ static func tocar_em(quem_chama: Node, nome: String, no: Node2D, deslocamento :=
 
 
 static func _instancia(quem_chama: Node) -> SomJogo:
-	if quem_chama == null or not quem_chama.is_inside_tree() or DisplayServer.get_name() == "headless":
+	if (
+		quem_chama == null
+		or not quem_chama.is_inside_tree()
+		or DisplayServer.get_name() == "headless"
+	):
 		return null
 	var jogo := quem_chama.get_node_or_null("/root/Jogo")
 	if jogo == null:

@@ -7,7 +7,9 @@ extends SceneTree
 
 const PASTAS_SCRIPTS := ["res://scripts", "res://tools"]
 const PASTAS_CENAS := ["res://cenas", "res://cenas/placas", "res://fases", "res://tools"]
-const TIPOS_COM_FORMA := ["Area2D", "StaticBody2D", "CharacterBody2D", "RigidBody2D", "AnimatableBody2D"]
+const TIPOS_COM_FORMA := [
+	"Area2D", "StaticBody2D", "CharacterBody2D", "RigidBody2D", "AnimatableBody2D"
+]
 const TIPOS_DE_FORMA := ["CollisionShape2D", "CollisionPolygon2D"]
 
 
@@ -52,6 +54,11 @@ func _colisao_sem_forma(estado: SceneState, caminho: String) -> int:
 			continue  # cria a forma também no editor
 		var caminho_no := String(estado.get_node_path(indice))
 		if not com_forma.has(caminho_no):
-			print("AVISO DE NÓ %s :: %s :: sem CollisionShape2D/CollisionPolygon2D filho" % [caminho, caminho_no])
+			print(
+				(
+					"AVISO DE NÓ %s :: %s :: sem CollisionShape2D/CollisionPolygon2D filho"
+					% [caminho, caminho_no]
+				)
+			)
 			quantidade += 1
 	return quantidade

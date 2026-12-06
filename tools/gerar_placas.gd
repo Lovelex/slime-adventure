@@ -8,14 +8,29 @@ const LARGURA := 60
 const ALTURA := 47
 const CORES := {
 	".": Color("2b1b12"),  # contorno
-	"W": Color("8f5932"), "w": Color("59341d"), "H": Color("ba7d49"),  # madeira
-	"e": Color("f2e5c4"), "f": Color("d9c498"),  # papel
-	"k": Color("ff94b4"), "l": Color("e85d88"), "p": Color("b33660"), "g": Color("fffdf5"),  # slime
-	"u": Color("ffd6e2"), "t": Color("9c7a86"),  # slime fantasma (onde ela vai sair)
-	"h": Color("8eb0cb"), "i": Color("7ba3bf"), "j": Color("658ca9"),  # bloco de chave
-	"m": Color("fff5d6"), "n": Color("f2c641"), "o": Color("b57f22"),  # ouro
-	"q": Color("9388b5"), "s": Color("6a5f8a"), "r": Color("4b4166"),  # pedra da parede
-	"D": Color("2e2840"), "F": Color("4b4366"), "L": Color("8a80ad"),  # ferro do ralo
+	"W": Color("8f5932"),
+	"w": Color("59341d"),
+	"H": Color("ba7d49"),  # madeira
+	"e": Color("f2e5c4"),
+	"f": Color("d9c498"),  # papel
+	"k": Color("ff94b4"),
+	"l": Color("e85d88"),
+	"p": Color("b33660"),
+	"g": Color("fffdf5"),  # slime
+	"u": Color("ffd6e2"),
+	"t": Color("9c7a86"),  # slime fantasma (onde ela vai sair)
+	"h": Color("8eb0cb"),
+	"i": Color("7ba3bf"),
+	"j": Color("658ca9"),  # bloco de chave
+	"m": Color("fff5d6"),
+	"n": Color("f2c641"),
+	"o": Color("b57f22"),  # ouro
+	"q": Color("9388b5"),
+	"s": Color("6a5f8a"),
+	"r": Color("4b4166"),  # pedra da parede
+	"D": Color("2e2840"),
+	"F": Color("4b4366"),
+	"L": Color("8a80ad"),  # ferro do ralo
 }
 
 ## Papel: área livre para a ilustração
@@ -161,17 +176,22 @@ func _ilustrar_correr(imagem: Image) -> void:
 	_retangulo(imagem, 18, 26, 1, 1, "k")
 	_retangulo(imagem, 19, 26, 9, 1, ".")
 	_pintar(imagem, 11, 27, ".")
-	_carimbo(imagem, 28, 19, [
-		"     .......   ",
-		"   ..kkllllll. ",
-		"  .kgkllllllll.",
-		" .kkllllll.l.l.",
-		".klllllll.g.g..",
-		".lllllllll.l.l.",
-		".plllllllllllp.",
-		" .ppppppppppp. ",
-		"  ...........  ",
-	])
+	_carimbo(
+		imagem,
+		28,
+		19,
+		[
+			"     .......   ",
+			"   ..kkllllll. ",
+			"  .kgkllllllll.",
+			" .kkllllll.l.l.",
+			".klllllll.g.g..",
+			".lllllllll.l.l.",
+			".plllllllllllp.",
+			" .ppppppppppp. ",
+			"  ...........  ",
+		]
+	)
 	# linhas de vento
 	_retangulo(imagem, 17, 19, 8, 1, ".")
 	_retangulo(imagem, 14, 22, 9, 1, ".")
@@ -196,9 +216,18 @@ func _ilustrar_desfazendo(imagem: Image) -> void:
 func _ilustrar_pixel(imagem: Image) -> void:
 	_chao(imagem, 8, 51)
 	_carimbo(imagem, 11, 8, PIXEL_DOURADO)
-	for raio: Vector2i in [Vector2i(13, 6), Vector2i(14, 6), Vector2i(8, 10), Vector2i(8, 11),
-			Vector2i(18, 10), Vector2i(18, 11), Vector2i(9, 7), Vector2i(17, 7), Vector2i(9, 14),
-			Vector2i(17, 14)]:
+	for raio: Vector2i in [
+		Vector2i(13, 6),
+		Vector2i(14, 6),
+		Vector2i(8, 10),
+		Vector2i(8, 11),
+		Vector2i(18, 10),
+		Vector2i(18, 11),
+		Vector2i(9, 7),
+		Vector2i(17, 7),
+		Vector2i(9, 14),
+		Vector2i(17, 14)
+	]:
 		_pintar(imagem, raio.x, raio.y, ".")
 	_tracejado(imagem, _curva(Vector2(18, 16), Vector2(19, 22), Vector2(23, 19)))
 	_carimbo(imagem, 24, 20, SLIME)
@@ -211,8 +240,12 @@ func _ilustrar_portal(imagem: Image) -> void:
 	_parede(imagem, 23, 7, 12, 24)
 	_seta_amarela(imagem, 20, 37, 17)
 	_carimbo(imagem, 43, 13, SLIME)
-	for linha: Array in [[Vector2i(41, 10), Vector2i(-1, -1)], [Vector2i(51, 10), Vector2i(1, -1)],
-			[Vector2i(41, 24), Vector2i(-1, 1)], [Vector2i(51, 24), Vector2i(1, 1)]]:
+	for linha: Array in [
+		[Vector2i(41, 10), Vector2i(-1, -1)],
+		[Vector2i(51, 10), Vector2i(1, -1)],
+		[Vector2i(41, 24), Vector2i(-1, 1)],
+		[Vector2i(51, 24), Vector2i(1, 1)]
+	]:
 		var ponto: Vector2i = linha[0]
 		var direcao: Vector2i = linha[1]
 		_pintar(imagem, ponto.x, ponto.y, ".")
@@ -234,7 +267,8 @@ func _ilustrar_pulo_portal(imagem: Image) -> void:
 	_carimbo(imagem, 43, 8, SLIME)
 
 
-## Wall jump: pula do chão na parede da direita e dela para a da esquerda, subindo entre duas paredes
+## Wall jump: pula do chão na parede da direita e dela
+## para a da esquerda, subindo entre duas paredes
 func _ilustrar_pulo_walljump(imagem: Image) -> void:
 	_bloco_pedra(imagem, 5, 5, 7, 28)
 	_bloco_pedra(imagem, 48, 5, 7, 28)
@@ -259,10 +293,22 @@ func _moldura() -> Image:
 	_retangulo(imagem, 1, 1, 1, 37, "H")
 	_retangulo(imagem, LARGURA - 2, 2, 1, 36, "w")
 	_retangulo(imagem, 1, 37, LARGURA - 2, 1, "w")
-	for veio: Vector3i in [Vector3i(4, 2, 8), Vector3i(28, 2, 10), Vector3i(46, 3, 7),
-			Vector3i(12, 3, 7), Vector3i(50, 2, 5), Vector3i(5, 34, 9), Vector3i(25, 33, 7),
-			Vector3i(36, 35, 10), Vector3i(15, 35, 7), Vector3i(48, 34, 6), Vector3i(2, 8, 2),
-			Vector3i(2, 20, 3), Vector3i(55, 16, 2), Vector3i(55, 30, 3)]:
+	for veio: Vector3i in [
+		Vector3i(4, 2, 8),
+		Vector3i(28, 2, 10),
+		Vector3i(46, 3, 7),
+		Vector3i(12, 3, 7),
+		Vector3i(50, 2, 5),
+		Vector3i(5, 34, 9),
+		Vector3i(25, 33, 7),
+		Vector3i(36, 35, 10),
+		Vector3i(15, 35, 7),
+		Vector3i(48, 34, 6),
+		Vector3i(2, 8, 2),
+		Vector3i(2, 20, 3),
+		Vector3i(55, 16, 2),
+		Vector3i(55, 30, 3)
+	]:
 		_retangulo(imagem, veio.x, veio.y, veio.z, 1, "w")
 	# Laterais em 3 tábuas
 	for y in [12, 25]:
@@ -272,11 +318,14 @@ func _moldura() -> Image:
 		_retangulo(imagem, 55, y + 1, 3, 1, "H")
 		_apagar(imagem, 0, y)
 		_apagar(imagem, LARGURA - 1, y)
-	for canto: Vector2i in [Vector2i(0, 0), Vector2i(LARGURA - 1, 0), Vector2i(0, 38),
-			Vector2i(LARGURA - 1, 38)]:
+	for canto: Vector2i in [
+		Vector2i(0, 0), Vector2i(LARGURA - 1, 0), Vector2i(0, 38), Vector2i(LARGURA - 1, 38)
+	]:
 		_apagar(imagem, canto.x, canto.y)
 	# Papel com sombra à direita e embaixo, e pregos
-	_retangulo(imagem, PAPEL.position.x - 1, PAPEL.position.y - 1, PAPEL.size.x + 2, PAPEL.size.y + 2, ".")
+	_retangulo(
+		imagem, PAPEL.position.x - 1, PAPEL.position.y - 1, PAPEL.size.x + 2, PAPEL.size.y + 2, "."
+	)
 	_retangulo(imagem, PAPEL.position.x, PAPEL.position.y, PAPEL.size.x, PAPEL.size.y, "e")
 	_retangulo(imagem, PAPEL.end.x - 1, PAPEL.position.y, 1, PAPEL.size.y, "f")
 	_retangulo(imagem, PAPEL.position.x, PAPEL.end.y - 1, PAPEL.size.x, 1, "f")
@@ -363,16 +412,18 @@ func _ralo(imagem: Image, centro_x: int) -> void:
 	_retangulo(imagem, centro_x - 4, CHAO, 9, 1, "D")
 	for x in range(centro_x - 4, centro_x + 5, 2):
 		_pintar(imagem, x, CHAO, "F")
-	for luz: Vector2i in [Vector2i(-3, -4), Vector2i(0, -6), Vector2i(3, -3), Vector2i(-1, -9),
-			Vector2i(2, -8)]:
+	for luz: Vector2i in [
+		Vector2i(-3, -4), Vector2i(0, -6), Vector2i(3, -3), Vector2i(-1, -9), Vector2i(2, -8)
+	]:
 		_pintar(imagem, centro_x + luz.x, CHAO + luz.y, "n")
 	var poste_x := centro_x + 8
 	_retangulo(imagem, poste_x - 1, 14, 3, CHAO - 14, ".")
 	_retangulo(imagem, poste_x, 15, 1, CHAO - 15, "L")
 	_retangulo(imagem, poste_x - 2, CHAO - 1, 5, 1, ".")
 	_carimbo(imagem, poste_x - 2, 10, LAMPADA)
-	for raio: Vector2i in [Vector2i(-4, 1), Vector2i(4, 1), Vector2i(-3, -2), Vector2i(3, -2),
-			Vector2i(0, -3)]:
+	for raio: Vector2i in [
+		Vector2i(-4, 1), Vector2i(4, 1), Vector2i(-3, -2), Vector2i(3, -2), Vector2i(0, -3)
+	]:
 		_pintar(imagem, poste_x + raio.x, 12 + raio.y, ".")
 
 

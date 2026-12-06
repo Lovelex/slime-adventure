@@ -1,10 +1,11 @@
 @tool
 class_name BlocoChave
 extends StaticBody2D
-## Bloco de Chave: cofre de pedra e latão de 1 tile (16x16) com fechadura dourada, sólido como o terreno.
-## A origem é o canto de cima à esquerda: com o ímã de 16 no editor ele encaixa na grade.
-## Empilhe vários fechando a passagem; a Chave destranca um e TODOS os da fase se abrem em onda radial.
-## Não pega gosma e não deixa o Portal de Gosma passar por ele. A cada run nova, tranca de novo.
+## Bloco de Chave: cofre de pedra e latão de 1 tile (16x16) com fechadura dourada,
+## sólido como o terreno. A origem é o canto de cima à esquerda: com o ímã de 16
+## no editor ele encaixa na grade. Empilhe vários fechando a passagem; a Chave
+## destranca um e TODOS os da fase se abrem em onda radial. Não pega gosma e não
+## deixa o Portal de Gosma passar por ele. A cada run nova, tranca de novo.
 
 enum Estado { TRANCADO, ABRINDO, ABERTO }
 
@@ -15,7 +16,8 @@ const DURACAO_ANEL := 0.18  ## anel luminoso expandindo do miolo da fechadura
 const DURACAO_ESTRELA := 0.12  ## clarão em cruz no centro da fechadura
 
 ## Desenho do bloco trancado (16x16), em camadas: [retângulo, cor]. Usado pelo bloco em jogo
-## e por tools/gerar_arte.gd para o PNG do tile da camada BlocosChave (mesma cara no editor e no jogo).
+## e por tools/gerar_arte.gd para o PNG do tile da
+## camada BlocosChave (mesma cara no editor e no jogo).
 const PEDRA := [
 	# Moldura externa chanfrada de pedra/ferro do laboratório
 	[Rect2(0, 0, 16, 16), Paleta.TERRA_CONTORNO],
@@ -74,7 +76,8 @@ var _ultima_linha_brilho := -1
 var _tempo_abrindo := 0.0
 var _atraso := 0.0
 var _forma: CollisionShape2D
-## Estilhaços gerados ao começar a abrir: cada item guarda origem, velocidade, gravidade, tamanho e cor
+## Estilhaços gerados ao começar a abrir: cada item
+## guarda origem, velocidade, gravidade, tamanho e cor
 var _estilhacos: Array[Dictionary] = []
 
 
@@ -96,13 +99,15 @@ func _process(delta: float) -> void:
 	if estado == Estado.ABRINDO:
 		_tempo_abrindo += delta
 		if _tempo_abrindo >= _atraso and not _forma.disabled:
-			_forma.set_deferred("disabled", true)  # a passagem libera assim que este bloco começa a abrir
+			# a passagem libera assim que este bloco começa a abrir
+			_forma.set_deferred("disabled", true)
 		if _tempo_abrindo >= _atraso + DURACAO_CARGA + DURACAO_ESTILHACOS:
 			estado = Estado.ABERTO
 			visible = false
 		queue_redraw()
 	elif estado == Estado.TRANCADO and not Engine.is_editor_hint():
-		# Redesenha só quando a faixa do brilho ocioso muda (sem redesenhar à toa nos frames parados)
+		# Redesenha só quando a faixa do brilho ocioso
+		# muda (sem redesenhar à toa nos frames parados)
 		var linha_atual := _linha_brilho_ocioso()
 		if linha_atual != _ultima_linha_brilho:
 			_ultima_linha_brilho = linha_atual
@@ -154,29 +159,41 @@ func _gerar_estilhacos() -> void:
 		var angulo := (TAU * float(indice) / 6.0) + gerador.randf_range(-0.32, 0.32)
 		var rapidez := gerador.randf_range(34.0, 68.0)
 		var cor_miolo := Paleta.PEDRA_TOPO_LUZ if indice % 2 == 0 else Paleta.PEDRA_TOPO_MEIO
-		_estilhacos.append({
-			"origem": Vector2(8.0, 8.0) + Vector2.from_angle(angulo) * gerador.randf_range(2.0, 5.0),
-			"velocidade": Vector2.from_angle(angulo) * rapidez + Vector2(0.0, -24.0),
-			"gravidade": 240.0,
-			"tamanho": 3 if indice % 2 == 0 else 2,
-			"cor": cor_miolo,
-			"contorno": Paleta.TERRA_CONTORNO,
-			"vida": gerador.randf_range(0.26, DURACAO_ESTILHACOS),
-		})
+		(
+			_estilhacos
+			. append(
+				{
+					"origem":
+					Vector2(8.0, 8.0) + Vector2.from_angle(angulo) * gerador.randf_range(2.0, 5.0),
+					"velocidade": Vector2.from_angle(angulo) * rapidez + Vector2(0.0, -24.0),
+					"gravidade": 240.0,
+					"tamanho": 3 if indice % 2 == 0 else 2,
+					"cor": cor_miolo,
+					"contorno": Paleta.TERRA_CONTORNO,
+					"vida": gerador.randf_range(0.26, DURACAO_ESTILHACOS),
+				}
+			)
+		)
 	# 5 faíscas mágicas douradas (algumas sobem levemente como poeira alquímica)
 	for indice in 5:
 		var angulo := (TAU * float(indice) / 5.0) + gerador.randf_range(-0.4, 0.4)
 		var rapidez := gerador.randf_range(22.0, 56.0)
 		var brilhante := indice % 2 == 0
-		_estilhacos.append({
-			"origem": Vector2(8.0, 8.0) + Vector2.from_angle(angulo) * gerador.randf_range(1.0, 4.0),
-			"velocidade": Vector2.from_angle(angulo) * rapidez + Vector2(0.0, -18.0),
-			"gravidade": -18.0 if brilhante else 55.0,
-			"tamanho": 2 if brilhante else 1,
-			"cor": Paleta.PORTAL_NUCLEO if brilhante else Paleta.OURO_LUZ,
-			"contorno": Color(0, 0, 0, 0),
-			"vida": gerador.randf_range(0.22, DURACAO_ESTILHACOS),
-		})
+		(
+			_estilhacos
+			. append(
+				{
+					"origem":
+					Vector2(8.0, 8.0) + Vector2.from_angle(angulo) * gerador.randf_range(1.0, 4.0),
+					"velocidade": Vector2.from_angle(angulo) * rapidez + Vector2(0.0, -18.0),
+					"gravidade": -18.0 if brilhante else 55.0,
+					"tamanho": 2 if brilhante else 1,
+					"cor": Paleta.PORTAL_NUCLEO if brilhante else Paleta.OURO_LUZ,
+					"contorno": Color(0, 0, 0, 0),
+					"vida": gerador.randf_range(0.22, DURACAO_ESTILHACOS),
+				}
+			)
+		)
 
 
 func _draw() -> void:
@@ -213,7 +230,8 @@ func _linha_brilho_ocioso() -> int:
 	return int(lerpf(4.0, 11.0, ciclo / 0.42))
 
 
-## Reflexo dourado sutil que percorre o aro da fechadura de tempos em tempos (em onda entre vizinhos)
+## Reflexo dourado sutil que percorre o aro da fechadura
+## de tempos em tempos (em onda entre vizinhos)
 func _desenhar_brilho_ocioso() -> void:
 	var linha_brilho := _linha_brilho_ocioso()
 	if linha_brilho >= 4 and linha_brilho <= 11:
@@ -235,7 +253,9 @@ func _desenhar_carga_dourada(tempo_carga: float, deslocamento: Vector2) -> void:
 	for fenda: Array in FENDAS_DOURADAS:
 		for indice in mini(passos_visiveis, fenda.size()):
 			var ponto: Vector2 = fenda[indice]
-			var cor_fenda := Paleta.PORTAL_NUCLEO if indice < 2 or progresso > 0.65 else Paleta.OURO_LUZ
+			var cor_fenda := (
+				Paleta.PORTAL_NUCLEO if indice < 2 or progresso > 0.65 else Paleta.OURO_LUZ
+			)
 			draw_rect(Rect2(ponto + deslocamento, Vector2.ONE), cor_fenda)
 	# Borda externa ganha pulso dourado no pico antes de quebrar
 	if progresso > 0.45:
@@ -256,8 +276,12 @@ func _desenhar_estouro(tempo_estouro: float) -> void:
 		var progresso_estrela := tempo_estouro / DURACAO_ESTRELA
 		var alcance := int(roundf(lerpf(7.0, 1.0, progresso_estrela)))
 		var cor_bracos := Paleta.PORTAL_NUCLEO if progresso_estrela < 0.5 else Paleta.OURO_LUZ
-		draw_rect(Rect2(centro_bloco.x - alcance, centro_bloco.y - 1.0, alcance * 2 + 1, 2), cor_bracos)
-		draw_rect(Rect2(centro_bloco.x - 1.0, centro_bloco.y - alcance, 2, alcance * 2 + 1), cor_bracos)
+		draw_rect(
+			Rect2(centro_bloco.x - alcance, centro_bloco.y - 1.0, alcance * 2 + 1, 2), cor_bracos
+		)
+		draw_rect(
+			Rect2(centro_bloco.x - 1.0, centro_bloco.y - alcance, 2, alcance * 2 + 1), cor_bracos
+		)
 		draw_rect(Rect2(centro_bloco.x - 2.0, centro_bloco.y - 2.0, 4, 4), Paleta.PORTAL_NUCLEO)
 
 	# 2. Anel de energia pixelado expandindo e dissipando
@@ -282,12 +306,22 @@ func _desenhar_estouro(tempo_estouro: float) -> void:
 		var origem: Vector2 = item["origem"]
 		var velocidade: Vector2 = item["velocidade"]
 		var gravidade: float = item["gravidade"]
-		var posicao := (origem + velocidade * tempo_estouro + Vector2(0.0, 0.5 * gravidade * tempo_estouro * tempo_estouro)).round()
+		var posicao := (
+			(
+				origem
+				+ velocidade * tempo_estouro
+				+ Vector2(0.0, 0.5 * gravidade * tempo_estouro * tempo_estouro)
+			)
+			. round()
+		)
 		var tamanho_inicial: int = item["tamanho"]
 		var tamanho_atual := maxi(1, int(ceilf(float(tamanho_inicial) * (1.0 - progresso * 0.85))))
 		var alfa := clampf(1.0 - maxf(0.0, (progresso - 0.65) / 0.35), 0.0, 1.0)
 		var contorno: Color = item["contorno"]
 		var cor: Color = item["cor"]
 		if contorno.a > 0.0:
-			draw_rect(Rect2(posicao - Vector2.ONE, Vector2(tamanho_atual + 2, tamanho_atual + 2)), Color(contorno, alfa))
+			draw_rect(
+				Rect2(posicao - Vector2.ONE, Vector2(tamanho_atual + 2, tamanho_atual + 2)),
+				Color(contorno, alfa)
+			)
 		draw_rect(Rect2(posicao, Vector2(tamanho_atual, tamanho_atual)), Color(cor, alfa))

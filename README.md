@@ -41,7 +41,9 @@ tools/verificar.sh                                  # everything below, same as 
 godot --headless --path . -s tools/teste.gd         # test suite only
 ```
 
-`tools/verificar.sh` imports the project, loads every script and scene with `-d`
+`tools/verificar.sh` runs `gdlint` and `gdformat --check` ([gdtoolkit](https://github.com/Scony/godot-gdscript-toolkit)
+4.5, `pip install "gdtoolkit==4.5.0"`; config in `gdlintrc`, default 100-column format), imports the
+project, loads every script and scene with `-d`
 (`tools/carregar_scripts.gd`) and fails on any GDScript warning or on a collision node with no
 shape (the editor's yellow triangle), then runs the test suite. The GitHub Action
 (`.github/workflows/verificar.yml`) runs it on every push and pull request with Godot 4.7.2.
@@ -203,7 +205,8 @@ Short version (full walkthrough in [`docs/GUIA.md`](docs/GUIA.md)):
 
 | Command | |
 |---|---|
-| `tools/verificar.sh` | warnings + scene check + test suite (what CI runs) |
+| `tools/verificar.sh` | lint + format check + warnings + scene check + test suite (what CI runs) |
+| `gdformat scripts tools` | formats every script (needs gdtoolkit) |
 | `godot --headless --path . -s tools/teste.gd` | test suite |
 | `godot --headless --path . -s tools/medir_pulo_portal.gd` | prints post-portal jump heights (tuning aid) |
 | `godot --headless --path . -s tools/gerar_arte.gd` | **legacy**: regenerates the original slime/eyes/tile/key-block PNGs. Overwrites the current art. |
