@@ -1,5 +1,7 @@
 # Slime Adventure
 
+[![Verificar](https://github.com/Lovelex/slime-adventure/actions/workflows/verificar.yml/badge.svg)](https://github.com/Lovelex/slime-adventure/actions/workflows/verificar.yml)
+
 A precision platformer / trail puzzle made in **Godot 4.7** for the game jam
 **"The Last Pixel"** (December 2026) by Lovelex Ideas.
 
@@ -32,18 +34,24 @@ godot -e --path .                   # open the editor
 
 In the editor, open any scene in `fases/` and press **F6** to test that level.
 
-### Tests
+### Tests and lint
 
 ```sh
-godot --headless --path . -s tools/teste.gd
+tools/verificar.sh                                  # everything below, same as CI
+godot --headless --path . -s tools/teste.gd         # test suite only
 ```
 
-A headless suite (~160 checks) that loads real levels and drives the slime with simulated
+`tools/verificar.sh` imports the project, loads every script and scene with `-d`
+(`tools/carregar_scripts.gd`) and fails on any GDScript warning or on a collision node with no
+shape (the editor's yellow triangle), then runs the test suite. The GitHub Action
+(`.github/workflows/verificar.yml`) runs it on every push and pull request with Godot 4.7.2.
+Integer division is intentional everywhere, so that one warning is turned off in
+`project.godot`; every other default warning counts.
+
+A headless suite (~165 checks) that loads real levels and drives the slime with simulated
 input: movement, wall jumps, trail painting and mass, portal raycasts, the 3-run cycle,
 medals, keys, false walls, camera zones, achievements and save data. It writes to a
-separate config file, never to the player's save. It ends with `TUDO OK` or `N FALHA(S)`.
-At release there is **1 known failure** ("Atravessar + pulo pós-portal correndo alcança a
-ilha da bandeira") — a level-geometry expectation in a test level, not a gameplay crash.
+separate config file, never to the player's save. It ends with `TUDO OK` or `N FALHA(S)` (exit code = number of failures).
 
 ### Web build (itch.io)
 
@@ -195,12 +203,13 @@ Short version (full walkthrough in [`docs/GUIA.md`](docs/GUIA.md)):
 
 | Command | |
 |---|---|
+| `tools/verificar.sh` | warnings + scene check + test suite (what CI runs) |
 | `godot --headless --path . -s tools/teste.gd` | test suite |
 | `godot --headless --path . -s tools/medir_pulo_portal.gd` | prints post-portal jump heights (tuning aid) |
 | `godot --headless --path . -s tools/gerar_arte.gd` | **legacy**: regenerates the original slime/eyes/tile/key-block PNGs. Overwrites the current art. |
 | `godot --headless --path . -s tools/gerar_sons.gd` | regenerates the synthesized sound effects in `arte/sons/` (then run `godot --headless --path . --import`). |
 | `godot --headless --path . -s tools/gerar_placas.gd` | regenerates the 60x47 pixel-art tutorial signs in `arte/placas/` (shown at scale 1; then run `godot --headless --path . --import`). |
-| `godot --headless --path . -s tools/gerar_fases.gd` | **legacy**: builds the tileset and the early prototype levels. Would re-add levels that were cut; do not run on the final game. |
+| `godot --headless --path . -s tools/gerar_fases.gd` | **legacy**: builds the tileset and the 4 original levels when their scenes are missing (`-- --recriar` overwrites them with the old layouts). |
 
 ## Ideas that were left on the table
 

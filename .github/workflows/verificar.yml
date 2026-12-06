@@ -1,0 +1,38 @@
+# A cada push e pull request: importa o projeto num Godot headless, reprova se algum script gerar
+# aviso do GDScript ou se faltar forma de colisão num nó, e roda tools/teste.gd.
+# Para rodar o mesmo localmente: tools/verificar.sh
+name: Verificar
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSAO: 4.7.2
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache do Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSAO }}-linux
+
+      - name: Baixar o Godot ${{ env.GODOT_VERSAO }}
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSAO}-stable/Godot_v${GODOT_VERSAO}-stable_linux.x86_64.zip"
+          unzip -q godot.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_VERSAO}-stable_linux.x86_64 ~/godot/godot
+          chmod +x ~/godot/godot
+
+      - name: Avisos e testes
+        run: GODOT="$HOME/godot/godot" tools/verificar.sh

@@ -36,5 +36,5 @@ Jam "The Last Pixel", entrega até **08/12/2026**. Regras, controles e como edit
 - Dicas de tecla na tela mostram só o dispositivo em uso (`Jogo.usando_controle`, detectado pelo último evento): use `EstiloInterface.rotulo_dica(item, nome)` com uma ação remapeável ou `navegar`/`ajustar`/`confirmar`/`voltar`, nunca tecla escrita fixa.
 - Tileset único (`solido`, camada física 1); slime na camada 3 (máscara 1).
 - Autoloads não existem em scripts `-s`; use `get_node("/root/Jogo")`, não o nome global.
-- Depois de mexer em mecânica: `godot --headless --path . -s tools/teste.gd` tem que dar TUDO OK.
+- Depois de mexer em código: `tools/verificar.sh` tem que passar (zero avisos do GDScript, nenhuma colisão sem forma e `tools/teste.gd` com TUDO OK); é o mesmo que o GitHub Actions roda a cada push. Divisão inteira é proposital (aviso desligado no `project.godot`); os outros avisos contam.
 - MCP `godot` (godot-mcp-runtime) está instalado: dá para rodar o jogo, tirar print e simular input.
