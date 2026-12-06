@@ -1531,9 +1531,9 @@ func _rodar() -> void:
 	_ok(not paused and fase.run == 1, "pausa > reiniciar fase volta para a run 1 com as 3 vidas")
 	# Passou do ouro: a luz do ralo segura o dourado, pisca leve uma vez (com som) e volta na cor
 	# da passagem normal
-	var ralo_troca: Node = fase.find_children("*", "Area2D", true, false).filter(
-		func(no: Node) -> bool: return no.get_script() == load("res://scripts/ralo.gd")
-	)[0]
+	var script_ralo := load("res://scripts/ralo.gd")
+	var e_ralo := func(no: Node) -> bool: return no.get_script() == script_ralo
+	var ralo_troca: Node = fase.find_children("*", "Area2D", true, false).filter(e_ralo)[0]
 	fase.slime.comecou = true
 	fase.tempo_run = 0.0
 	await _frames(2)
