@@ -114,7 +114,7 @@ func _chave() -> void:
 	_voz(0.16, 0.20, SOL_7, SOL_7, "seno", 0.12, 0.002, 2.5)
 
 
-## Pixel Dourado encostado: arpejo de sininhos subindo rápido
+## Pixel Prismático encostado: arpejo de sininhos subindo rápido
 func _pixel_pego() -> void:
 	var notas := [DO_6, MI_6, SOL_6, DO_7, MI_7]
 	for indice in notas.size():
@@ -123,7 +123,8 @@ func _pixel_pego() -> void:
 	_voz(0.0, 0.12, 300.0, 900.0, "triangulo", 0.25, 0.003, 1.5)
 
 
-## Pixel Dourado fugindo: tremor (trinado nervoso) e depois "uiii" subindo em ziguezague até sumir.
+## Pixel Prismático fugindo: tremor (trinado nervoso) e depois "uiii" subindo em ziguezague até
+## sumir.
 ## Tocado na posição dele (estéreo): dá para ouvir de que lado da tela ele foi embora.
 func _pixel_fugindo() -> void:
 	# 0,40 s de tremor, como na animação (PixelPerdido.TREMOR_EMBORA)

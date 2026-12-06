@@ -2,12 +2,12 @@ extends Area2D
 ## Ralo de fuga (bueiro no chão): o visual do fim de fase. Vive como filho só visual do nó Bandeira
 ## (bandeira.gd, visual_ralo = true por padrão), que continua detectando a chegada. Mesma
 ## interface dela: Area2D na camada da slime, origem (0, 0) no chão (topo do tile), e a cor
-## da medalha que ainda dá para pegar (ouro -> prata) na lâmpada e na luz que sobe da grade.
-## Carregando o Pixel Dourado, a luz vira um arco-íris girando. Passou da prata (não passa mais de
-## fase), o ralo se fecha: a luz pisca e apaga, a sucção para e a lâmpada fica num
-## vermelho fraco de entrada bloqueada. Para chamar atenção sem texto: poste alto com lâmpada
-## piscando (a altura que a bandeira tinha), luz aditiva saindo da grade e poeira/gotas sendo
-## sugadas o tempo todo.
+## da medalha que ainda dá para pegar (ouro -> passagem normal) na lâmpada e na luz que sobe da
+## grade. Carregando o Pixel Prismático, a luz vira um arco-íris girando. Passou do tempo da
+## passagem normal (não passa mais de fase), o ralo se fecha: a luz pisca e apaga, a sucção para
+## e a lâmpada fica num vermelho fraco de entrada bloqueada. Para chamar atenção sem texto: poste
+## alto com lâmpada piscando (a altura que a bandeira tinha), luz aditiva saindo da grade e
+## poeira/gotas sendo sugadas o tempo todo.
 
 const FERRO_CONTORNO := Color("120c1c")
 const FERRO_ESCURO := Color("2e2840")
@@ -26,7 +26,8 @@ const VELOCIDADE_RELIGAR := 1.6  ## por segundo: run nova, o ralo reacende em ~0
 ## "passagem_fechando" (tools/gerar_sons.gd)
 const PISCADAS_FECHANDO := [[0.07, 0.15], [0.17, 1.0], [0.26, 0.1], [0.34, 0.9], [0.40, 0.05]]
 const APAGANDO_FECHANDO := 0.3  ## depois do relé, o filamento esfria neste tempo
-const VELOCIDADE_CORES_PIXEL := 0.6  ## voltas do arco-íris por segundo (carregando o Pixel Dourado)
+## Voltas do arco-íris por segundo (carregando o Pixel Prismático)
+const VELOCIDADE_CORES_PIXEL := 0.6
 
 const LARGURA_GRADE := 26
 const CENTRO_SUCCAO := Vector2(0, 1)
@@ -103,13 +104,79 @@ func _atualizar_fechamento(delta: float) -> void:
 		SomJogo.tocar_em(self, "passagem_fechando", self)
 	else:
 		_tempo_fechando += delta
+	var estado := piscando(_tempo_fechando, true)
+	_desligado = estado.x
+	_cintilacao = estado.y
+
+
+## Piscadas da lâmpada desde `tempo` (s): Vector2(desligado, cintilação). Pisca duas vezes e, com
+## `apagar`, desliga no relé (passagem fechada); sem, fica acesa (placa de resultado acendendo)
+static func piscando(tempo: float, apagar: bool) -> Vector2:
 	for piscada: Array in PISCADAS_FECHANDO:
-		if _tempo_fechando < piscada[0]:
-			_desligado = 0.0
-			_cintilacao = piscada[1]
-			return
-	var depois_do_rele: float = _tempo_fechando - PISCADAS_FECHANDO.back()[0]
-	_desligado = minf(1.0, 0.6 + 0.4 * depois_do_rele / APAGANDO_FECHANDO)
+		if tempo < piscada[0]:
+			return Vector2(0.0, piscada[1])
+	if not apagar:
+		return Vector2(0.0, 1.0)
+	var depois_do_rele: float = tempo - PISCADAS_FECHANDO.back()[0]
+	return Vector2(minf(1.0, 0.6 + 0.4 * depois_do_rele / APAGANDO_FECHANDO), 1.0)
+
+
+## Cor da luz de uma medalha: arco-íris girando no Pixel Perfeito e, na passagem fechada, indo
+## para o vermelho fraco conforme desliga
+static func cor_luz(medalha: int, tempo: float, desligado: float) -> Color:
+	if medalha == Fase.Medalha.PIXEL_PERFEITO:
+		return Color.from_hsv(fmod(tempo * VELOCIDADE_CORES_PIXEL, 1.0), 0.65, 1.0)
+	if medalha == Fase.Medalha.FECHADO:
+		return LUZ_MEDALHA[Fase.Medalha.PRATA].lerp(LUZ_BLOQUEADO, desligado)
+	return LUZ_MEDALHA[medalha]
+
+
+## Lâmpada 9x12 (gaiola + bulbo na cor da luz) com o topo central em `origem`, cada pixel virando
+## `escala` px; `aceso` 0 = vidro escuro com fio vermelho. `haste` = pixels do poste embaixo
+static func desenhar_lampada(
+	item: CanvasItem,
+	origem: Vector2,
+	escala: int,
+	luz: Color,
+	aceso: float,
+	tempo: float,
+	haste := 0
+) -> void:
+	var pulso := 0.5 + 0.5 * sin(tempo * 5.0)
+	var bloco := func(x: int, y: int, largura: int, altura: int, cor: Color) -> void:
+		item.draw_rect(
+			Rect2(origem + Vector2(x, y) * escala, Vector2(largura, altura) * escala), cor
+		)
+	if haste > 0:
+		bloco.call(-1, 12, 3, haste, FERRO_CONTORNO)
+		bloco.call(0, 12, 1, haste, FERRO_LUZ)
+	bloco.call(-3, 0, 7, 2, FERRO_CONTORNO)
+	bloco.call(-4, 1, 9, 11, FERRO_CONTORNO)
+	# Bulbo: aceso na cor da luz; desligando, apaga para o vidro escuro com um fio vermelho
+	var vidro_apagado := BULBO_APAGADO.lerp(LUZ_BLOQUEADO, 0.4 + 0.15 * sin(tempo * 2.0))
+	var vidro := vidro_apagado.lerp(luz.darkened(0.45 - 0.35 * pulso), aceso)
+	var brilho := vidro_apagado.lerp(luz.lerp(Color.WHITE, 0.2 + 0.5 * pulso), aceso)
+	bloco.call(-3, 2, 7, 9, vidro)
+	bloco.call(-2, 3, 4, 4, brilho)
+	bloco.call(-3, 6, 7, 1, FERRO)
+	bloco.call(0, 2, 1, 9, FERRO)
+	bloco.call(-1, 0, 3, 1, FERRO_LUZ)
+
+
+## Halo da lâmpada (desenhar num item com blend aditivo), com a força no centro e o raio dados,
+## em blocos de `escala` px
+static func desenhar_halo(
+	item: CanvasItem, centro: Vector2, luz: Color, forca: float, raio_halo: int, escala := 1
+) -> void:
+	for y in range(-raio_halo, raio_halo + 1):
+		for x in range(-raio_halo, raio_halo + 1):
+			var distancia := Vector2(x, y).length()
+			if distancia <= raio_halo:
+				var forca_halo := forca * pow(1.0 - distancia / raio_halo, 1.3)
+				item.draw_rect(
+					Rect2(centro + Vector2(x, y) * escala, Vector2.ONE * escala),
+					Color(luz * forca_halo, 1.0)
+				)
 
 
 func _medalha() -> int:
@@ -121,17 +188,10 @@ func _medalha() -> int:
 	return Fase.Medalha.OURO
 
 
-## Cor da luz agora: a da medalha, arco-íris quando a slime está com o Pixel Dourado, e indo
+## Cor da luz agora: a da medalha, arco-íris quando a slime está com o Pixel Prismático, e indo
 ## para o vermelho fraco conforme o ralo desliga
 func _luz_da_medalha() -> Color:
-	var medalha := _medalha()
-	var luz: Color = LUZ_MEDALHA[medalha]
-	if medalha == Fase.Medalha.PIXEL_PERFEITO:
-		# Arco-íris girando, saturado: só acontece carregando o Pixel Dourado
-		luz = Color.from_hsv(fmod(_tempo * VELOCIDADE_CORES_PIXEL, 1.0), 0.65, 1.0)
-	elif medalha == Fase.Medalha.FECHADO:
-		luz = LUZ_MEDALHA[Fase.Medalha.PRATA].lerp(LUZ_BLOQUEADO, _desligado)
-	return luz
+	return cor_luz(_medalha(), _tempo, _desligado)
 
 
 ## Força da luz (coluna, frestas e poeira): some com o ralo desligado e falha enquanto desliga
@@ -176,15 +236,7 @@ func _desenhar_luz() -> void:
 
 ## Halo da lâmpada (aditivo), com a força no centro e o raio dados
 func _desenhar_halo(luz: Color, forca: float, raio_halo: int) -> void:
-	var centro := Vector2(X_POSTE, TOPO_POSTE + 6)
-	for y in range(-raio_halo, raio_halo + 1):
-		for x in range(-raio_halo, raio_halo + 1):
-			var distancia := Vector2(x, y).length()
-			if distancia <= raio_halo:
-				var forca_halo := forca * pow(1.0 - distancia / raio_halo, 1.3)
-				_luz.draw_rect(
-					Rect2(centro + Vector2(x, y), Vector2.ONE), Color(luz * forca_halo, 1.0)
-				)
+	desenhar_halo(_luz, Vector2(X_POSTE, TOPO_POSTE + 6), luz, forca, raio_halo)
 
 
 ## Poeira e gotas espiralando para dentro da grade, acelerando no fim
@@ -210,27 +262,14 @@ func _desenhar_particulas(luz: Color) -> void:
 ## Poste de ferro alto ao lado da grade, com lâmpada
 ## de laboratório (gaiola + bulbo na cor da medalha)
 func _desenhar_poste(luz: Color) -> void:
-	var pulso := _pulso()
 	# Base chumbada no chão
 	draw_rect(Rect2(X_POSTE - 3, -3, 7, 3), FERRO_CONTORNO)
 	draw_rect(Rect2(X_POSTE - 2, -2, 5, 1), FERRO_LUZ)
 	# Haste
 	draw_rect(Rect2(X_POSTE - 1, TOPO_POSTE + 12, 3, -TOPO_POSTE - 15), FERRO_CONTORNO)
 	draw_rect(Rect2(X_POSTE, TOPO_POSTE + 12, 1, -TOPO_POSTE - 15), FERRO_LUZ)
-	# Lâmpada 9x11: tampa, bulbo, gaiola em cruz e brilho
-	var topo := TOPO_POSTE
-	draw_rect(Rect2(X_POSTE - 3, topo, 7, 2), FERRO_CONTORNO)
-	draw_rect(Rect2(X_POSTE - 4, topo + 1, 9, 11), FERRO_CONTORNO)
-	# Bulbo: aceso na cor da luz; desligando, apaga para o vidro escuro com um fio vermelho
 	var aceso := (1.0 - _desligado) * _cintilacao
-	var vidro_apagado := BULBO_APAGADO.lerp(LUZ_BLOQUEADO, 0.4 + 0.15 * sin(_tempo * 2.0))
-	var vidro := vidro_apagado.lerp(luz.darkened(0.45 - 0.35 * pulso), aceso)
-	var brilho := vidro_apagado.lerp(luz.lerp(Color.WHITE, 0.2 + 0.5 * pulso), aceso)
-	draw_rect(Rect2(X_POSTE - 3, topo + 2, 7, 9), vidro)
-	draw_rect(Rect2(X_POSTE - 2, topo + 3, 4, 4), brilho)
-	draw_rect(Rect2(X_POSTE - 3, topo + 6, 7, 1), FERRO)
-	draw_rect(Rect2(X_POSTE, topo + 2, 1, 9), FERRO)
-	draw_rect(Rect2(X_POSTE - 1, topo, 3, 1), FERRO_LUZ)
+	desenhar_lampada(self, Vector2(X_POSTE, TOPO_POSTE), 1, luz, aceso, _tempo)
 
 
 ## Bueiro: moldura de ferro rente ao chão e a grade escura entrando no tile

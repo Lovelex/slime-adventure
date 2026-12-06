@@ -102,6 +102,7 @@ var debug_massa_infinita := false
 var debug_vidas_infinitas := false
 var debug_trancar_relogio := false
 var debug_liberar_fases := false
+var debug_slime_dourada := false  ## veste a Slime Dourada sem ter as conquistas
 ## Para onde a tela de agradecimentos vai quando o jogador sai dela
 var destino_depois_agradecimentos := "res://cenas/inicio.tscn"
 
@@ -673,7 +674,7 @@ func tem_conquista(identificador: String) -> bool:
 
 # --- Slime Real e agradecimentos (recompensa por todas as conquistas) ----------
 ## Recomeço do zero (painel de conquistas > ZERAR, com confirmação): apaga conquistas, medalhas,
-## tempos e Pixels Dourados (SECOES_DE_PROGRESSO). A Slime Dourada volta a ficar trancada e a
+## tempos e Pixels Prismáticos (SECOES_DE_PROGRESSO). A Slime Dourada volta a ficar trancada e a
 ## lista de fases volta a liberar só a fase 1; idioma, controles e volume ficam.
 func zerar_progresso() -> void:
 	var configuracao := ConfigFile.new()
@@ -695,6 +696,8 @@ func slime_real_desbloqueada() -> bool:
 func slime_real_ligada() -> bool:
 	var configuracao := ConfigFile.new()
 	configuracao.load(arquivo_config)
+	if debug_disponivel() and debug_slime_dourada:
+		return true
 	return slime_real_desbloqueada() and bool(configuracao.get_value("extras", "slime_real", true))
 
 
@@ -723,6 +726,16 @@ func abrir_agradecimentos_pendentes(destino: String) -> bool:
 	return true
 
 
+## Debug: abre a tela final da jornada ou a dos agradecimentos de onde estiver (até pausado numa
+## fase); dos agradecimentos volta para a cena em que estava
+func abrir_tela_debug(cena: String) -> void:
+	get_tree().paused = false
+	if cena == CENA_AGRADECIMENTOS:
+		abrir_agradecimentos(get_tree().current_scene.scene_file_path)
+		return
+	get_tree().change_scene_to_file.call_deferred(cena)
+
+
 func abrir_agradecimentos(destino: String) -> void:
 	destino_depois_agradecimentos = destino
 	get_tree().change_scene_to_file.call_deferred(CENA_AGRADECIMENTOS)
@@ -738,7 +751,7 @@ func contar_conquistas() -> Vector2i:
 
 
 ## Guarda a melhor medalha da fase (só prata ou melhor, que é o que vence a fase), em [medalhas]
-## Melhor tempo de run da fase, em [tempos]: um sem o Pixel Dourado e outro trazendo ele
+## Melhor tempo de run da fase, em [tempos]: um sem o Pixel Prismático e outro trazendo ele
 func marcar_tempo(caminho_fase: String, tempo: float, com_pixel: bool) -> void:
 	if tempo >= melhor_tempo(caminho_fase, com_pixel):
 		return
@@ -889,7 +902,11 @@ func contar_opcoes_debug_ativas() -> int:
 		return 0
 	var total := 0
 	for ligada: bool in [
-		debug_massa_infinita, debug_vidas_infinitas, debug_trancar_relogio, debug_liberar_fases
+		debug_massa_infinita,
+		debug_vidas_infinitas,
+		debug_trancar_relogio,
+		debug_liberar_fases,
+		debug_slime_dourada,
 	]:
 		if ligada:
 			total += 1
@@ -908,6 +925,8 @@ func obter_debug(chave: String) -> bool:
 			return debug_trancar_relogio
 		"liberar_fases":
 			return debug_liberar_fases
+		"slime_dourada":
+			return debug_slime_dourada
 	return false
 
 
@@ -923,7 +942,10 @@ func alternar_debug(chave: String) -> void:
 			debug_trancar_relogio = not debug_trancar_relogio
 		"liberar_fases":
 			debug_liberar_fases = not debug_liberar_fases
+		"slime_dourada":
+			debug_slime_dourada = not debug_slime_dourada
 	_salvar_debug()
+	atualizar_slime_real()
 
 
 func desligar_todo_debug() -> void:
@@ -931,7 +953,9 @@ func desligar_todo_debug() -> void:
 	debug_vidas_infinitas = false
 	debug_trancar_relogio = false
 	debug_liberar_fases = false
+	debug_slime_dourada = false
 	_salvar_debug()
+	atualizar_slime_real()
 
 
 func _carregar_debug(configuracao: ConfigFile) -> void:
@@ -939,6 +963,7 @@ func _carregar_debug(configuracao: ConfigFile) -> void:
 	debug_vidas_infinitas = bool(configuracao.get_value("debug", "vidas_infinitas", false))
 	debug_trancar_relogio = bool(configuracao.get_value("debug", "trancar_relogio", false))
 	debug_liberar_fases = bool(configuracao.get_value("debug", "liberar_fases", false))
+	debug_slime_dourada = bool(configuracao.get_value("debug", "slime_dourada", false))
 
 
 func _salvar_debug() -> void:
@@ -950,6 +975,7 @@ func _salvar_debug() -> void:
 	configuracao.set_value("debug", "vidas_infinitas", debug_vidas_infinitas)
 	configuracao.set_value("debug", "trancar_relogio", debug_trancar_relogio)
 	configuracao.set_value("debug", "liberar_fases", debug_liberar_fases)
+	configuracao.set_value("debug", "slime_dourada", debug_slime_dourada)
 	configuracao.save(arquivo_config)
 
 

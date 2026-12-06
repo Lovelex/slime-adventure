@@ -20,11 +20,11 @@ const SELECAO_ZERAR := -4
 const CONFIRMACAO := Rect2(100, 84, 280, 100)
 ## Aviso da confirmação de ZERAR (chaves de tradução em idioma.gd)
 const AVISO_ZERAR := (
-	"APAGA CONQUISTAS, MEDALHAS, TEMPOS E PIXELS\nDOURADOS, E SÓ A FASE 1 FICA LIBERADA.\n"
+	"APAGA CONQUISTAS, MEDALHAS, TEMPOS E PIXELS\nPRISMÁTICOS, E SÓ A FASE 1 FICA LIBERADA.\n"
 	+ "NÃO DÁ PARA DESFAZER."
 )
 const AVISO_ZERAR_COM_SLIME_DOURADA := (
-	"APAGA CONQUISTAS, MEDALHAS, TEMPOS E PIXELS\nDOURADOS, E A SLIME DOURADA VOLTA A FICAR\n"
+	"APAGA CONQUISTAS, MEDALHAS, TEMPOS E PIXELS\nPRISMÁTICOS, E A SLIME DOURADA VOLTA A FICAR\n"
 	+ "TRANCADA. NÃO DÁ PARA DESFAZER."
 )
 
@@ -33,7 +33,6 @@ var _selecao := 0  # índice do cartão, ou SELECAO_VOLTAR quando o botão VOLTA
 # cartão mostrado na faixa de detalhe (fica o último mesmo com VOLTAR selecionado)
 var _ultimo_cartao := 0
 var _desbloqueadas := {}
-var _pixels_perdidos := Vector2i.ZERO
 var _medalhas := {}  # Fase.Medalha -> quantas fases têm essa como melhor medalha
 var _fases_vencidas := 0
 var _total_fases := 0
@@ -57,7 +56,6 @@ func _carregar(jogo: Node) -> void:
 	for conquista: Array in Conquistas.LISTA:
 		if jogo.tem_conquista(conquista[0]):
 			_desbloqueadas[conquista[0]] = true
-	_pixels_perdidos = jogo.contar_pixels_perdidos()
 	_medalhas = jogo.contar_medalhas()
 	_fases_vencidas = jogo.contar_fases_vencidas()
 	_total_fases = jogo.fases.size()
@@ -362,8 +360,8 @@ func desenhar(item: CanvasItem) -> void:
 			Rect2(barra_x + 2.0, caixa.position.y + 16.0, preenchimento, 3.0), Paleta.OURO_LUZ
 		)
 
-	# Linha de resumo abaixo do título: bandeira com fases vencidas | quantas fases em ouro e prata
-	# (melhor medalha de cada uma) | Pixels Perdidos
+	# Linha de resumo abaixo do título: bandeira com fases vencidas | quantas fases em Pixel Perfeito e
+	# ouro (a passagem normal já é a bandeira; o Pixel Perfeito já conta os Pixels Prismáticos)
 	var y_resumo := caixa.position.y + 29.0
 	var x_resumo := caixa.position.x + 12.0
 	if _total_fases > 0:
@@ -376,7 +374,7 @@ func desenhar(item: CanvasItem) -> void:
 		)
 		x_resumo += 18.0 + float(FontePixel.largura_linha(texto_vencidas))
 		x_resumo = _desenhar_separador_resumo(item, x_resumo, y_resumo)
-		for medalha: int in [Fase.Medalha.PIXEL_PERFEITO, Fase.Medalha.OURO, Fase.Medalha.PRATA]:
+		for medalha: int in [Fase.Medalha.PIXEL_PERFEITO, Fase.Medalha.OURO]:
 			EstiloInterface.desenhar_medalha(
 				item, Vector2(x_resumo + 4.0, y_resumo + 3.0), medalha, 4
 			)
@@ -388,17 +386,6 @@ func desenhar(item: CanvasItem) -> void:
 				Paleta.INTERFACE_TEXTO_SUAVE
 			)
 			x_resumo += 20.0 + float(FontePixel.largura_linha(texto_medalha))
-	if _pixels_perdidos.y > 0:
-		x_resumo = _desenhar_separador_resumo(item, x_resumo, y_resumo)
-		var cor_pixel: Color = PixelPerdido.CORES[int(_tempo * 5.0) % PixelPerdido.CORES.size()]
-		item.draw_rect(Rect2(x_resumo, y_resumo + 1.0, 5, 5), Paleta.MEDALHA_CONTORNO)
-		item.draw_rect(Rect2(x_resumo + 1, y_resumo + 2.0, 3, 3), cor_pixel)
-		FontePixel.desenhar(
-			item,
-			"%d/%d" % [_pixels_perdidos.x, _pixels_perdidos.y],
-			Vector2(x_resumo + 9.0, y_resumo),
-			Paleta.INTERFACE_TEXTO_SUAVE
-		)
 
 	# Botão compacto VOLTAR no canto superior direito (clicável e dica visual)
 	var botao_voltar := _retangulo_voltar()
@@ -517,7 +504,7 @@ func desenhar(item: CanvasItem) -> void:
 		)
 		FontePixel.desenhar(
 			item,
-			item.tr("RECOMEÇA DO ZERO: CONQUISTAS, MEDALHAS, TEMPOS E PIXELS DOURADOS"),
+			item.tr("RECOMEÇA DO ZERO: CONQUISTAS, MEDALHAS, TEMPOS E PIXELS PRISMÁTICOS"),
 			detalhe_zerar.position + Vector2(12.0, 24.0),
 			Paleta.INTERFACE_TEXTO_SUAVE
 		)

@@ -4,7 +4,7 @@ extends RefCounted
 ## vencidas (prata ou melhor, Jogo.melhor_medalha) e na seguinte a uma vencida (a fase 1 sempre); as
 ## outras aparecem trancadas com cadeado. Abre na fase liberada mais adiantada. Cada cartão
 ## mostra o nome da fase, a melhor medalha e os melhores tempos (sem e com o Pixel
-## Dourado, se a fase tem um). VOLTAR fica no canto de cima, como nas Conquistas.
+## Prismático, se a fase tem um). VOLTAR fica no canto de cima, como nas Conquistas.
 
 const RETANGULO := Rect2(26, 16, 428, 228)
 const COLUNAS := 2
@@ -18,9 +18,9 @@ var aberto := false
 var _selecao := 0  # índice da fase, ou SELECAO_VOLTAR
 var _nomes: Array[String] = []
 var _medalhas: Array[int] = []  # melhor medalha de cada fase (-1 = ainda não venceu)
-var _tempos: Array[float] = []  # melhor tempo sem o Pixel Dourado (INF = nenhum)
-var _tempos_com_pixel: Array[float] = []  # melhor tempo trazendo o Pixel Dourado (INF = nenhum)
-var _tem_pixel: Array[bool] = []  # a fase tem Pixel Dourado
+var _tempos: Array[float] = []  # melhor tempo sem o Pixel Prismático (INF = nenhum)
+var _tempos_com_pixel: Array[float] = []  # melhor tempo trazendo o Pixel Prismático (INF = nenhum)
+var _tem_pixel: Array[bool] = []  # a fase tem Pixel Prismático
 var _tempo := 0.0
 var _tempo_recusa := 0.0  # balança o cartão trancado quando tenta entrar nele
 var _todas_liberadas := false

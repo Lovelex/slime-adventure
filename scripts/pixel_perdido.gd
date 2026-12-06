@@ -14,7 +14,17 @@ signal tocado(corpo: Node)
 
 enum Estado { NO_LUGAR, SEGUINDO, VOLTANDO, COLETADO, INDO_EMBORA }
 
-const CORES := [Paleta.OURO_LUZ, Paleta.SLIME_BRILHO, Paleta.PORTAL_NUCLEO, Paleta.NUVEM_LUZ]
+## Cores do Pixel Prismático: o arco-íris claro, uma por vez (vermelho, laranja, amarelo, verde,
+## ciano, azul, violeta)
+const CORES := [
+	Color("ff7b7b"),
+	Color("ffb86b"),
+	Color("fff27a"),
+	Color("8dff8f"),
+	Color("7be3ff"),
+	Color("8aa5ff"),
+	Color("d08bff"),
+]
 const ALTURA_ACIMA_DA_SLIME := 18.0  ## quantos px acima do centro da slime ele voa
 const ATRASO_PARA_TRAS := 8.0  ## px para trás do lado em que a slime olha (fica "puxado" por ela)
 const SUAVIDADE_SEGUIR := 7.0  ## quanto maior, menor o atraso para alcançar a slime
@@ -106,7 +116,7 @@ func mostra_silhueta() -> bool:
 func _desenhar_silhueta() -> void:
 	var opacidade := 0.35 + 0.15 * sin(_tempo * 2.5)
 	var cor_contorno := Color(Paleta.MEDALHA_CONTORNO, opacidade)
-	var cor_marca := Color(Paleta.OURO_LUZ, opacidade * 0.7)
+	var cor_marca := Color(Paleta.cor_prisma(), opacidade * 0.7)
 	for borda: Rect2 in [
 		Rect2(-1, -1, 3, 1), Rect2(-1, 1, 3, 1), Rect2(-1, 0, 1, 1), Rect2(1, 0, 1, 1)
 	]:

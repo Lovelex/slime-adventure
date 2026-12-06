@@ -8,6 +8,7 @@ extends CanvasLayer
 ##   - Menu de pausa (Start/Esc/P) com acesso direto
 ## a Opções (volume, tela cheia, idioma e controles).
 
+const Ralo := preload("res://scripts/ralo.gd")  ## lâmpada da placa de conclusão
 const LUPA_ZOOM := 4
 const LUPA_TAMANHO := Vector2i(72, 56)
 const LUPA_POSICAO := Vector2(480 - 72 - 10, 10)
@@ -22,6 +23,7 @@ const OPCOES_PAUSA := [
 	"CONTINUAR", "REINICIAR ÚLTIMO PONTO", "REINICIAR FASE", "OPÇÕES", "MENU INICIAL"
 ]
 const OPCAO_PAUSA_ULTIMO_PONTO := 1
+const ESCALA_LAMPADA := 3  ## lâmpada do ralo no lugar da medalha na placa de conclusão
 const ATRASO_DICA_REINICIAR := 0.5  ## s depois da passagem fechar, sugere reiniciar no rodapé
 
 var fase: Fase
@@ -32,7 +34,7 @@ var _flash := 0.0
 var _tempo_titulo := 2.4
 var _lupa: SubViewportContainer
 var _lupa_camera: Camera2D
-var _recorde := INF  # melhores tempos da fase (sem e com o Pixel Dourado), lidos ao pausar
+var _recorde := INF  # melhores tempos da fase (sem e com o Pixel Prismático), lidos ao pausar
 var _recorde_com_pixel := INF
 var _opcao := 0
 # {medalha, tempo, opcoes: [[texto, acao]]} enquanto a tela de conclusão aparece
@@ -48,6 +50,9 @@ var _segurando := {}
 var _lupa_no_pixel_perdido := false
 # desde que a placa de conclusão apareceu (anima o Pixel Perdido indo para o slot)
 var _tempo_resultado := 0.0
+# luz aditiva da lâmpada da placa de conclusão (o halo soma no fundo escuro, como no ralo)
+var _luz_resultado: Node2D
+var _centro_lampada := Vector2.INF  # topo da lâmpada da placa; INF = placa fechada
 var _painel_opcoes := PainelOpcoes.new()
 var _painel_debug := PainelDebug.new()
 
@@ -58,6 +63,12 @@ func _ready() -> void:
 	_tela.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_tela.draw.connect(_desenhar)
 	add_child(_tela)
+	_luz_resultado = Node2D.new()
+	var material_luz := CanvasItemMaterial.new()
+	material_luz.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_luz_resultado.material = material_luz
+	_luz_resultado.draw.connect(_desenhar_luz_resultado)
+	add_child(_luz_resultado)
 	_criar_lupa()
 
 
@@ -132,6 +143,7 @@ func _process(delta: float) -> void:
 	elif _lupa_no_pixel_perdido:
 		_lupa_camera.global_position = pixel_perdido.round()
 	_tela.queue_redraw()
+	_luz_resultado.queue_redraw()
 
 
 func piscar() -> void:
@@ -461,7 +473,7 @@ func _desenhar() -> void:
 		var slime := fase.slime
 		var rotulo := "1 PX!"
 		if _lupa_no_pixel_perdido:
-			rotulo = tr("PIXEL DOURADO")
+			rotulo = tr("PIXEL PRISMÁTICO")
 		elif is_instance_valid(slime) and slime.motivo_fim != "massa" and slime.pixels() > 1:
 			rotulo = "%d PX" % slime.pixels()
 		var largura_rotulo := maxf(
@@ -591,6 +603,32 @@ static func _formatar(segundos: float) -> String:
 	return "%d:%02d.%02d" % [centesimos / 6000, (centesimos / 100) % 60, centesimos % 100]
 
 
+## Vector2(desligado, cintilação) da lâmpada da placa desde que ela apareceu
+func _estado_lampada() -> Vector2:
+	var medalha: int = _resultado["medalha"]
+	return Ralo.piscando(_tempo_resultado, medalha == Fase.Medalha.FECHADO)
+
+
+## Halo aditivo da lâmpada da placa de conclusão (por cima do painel, como no ralo)
+func _desenhar_luz_resultado() -> void:
+	if _resultado.is_empty() or pausado or _centro_lampada == Vector2.INF:
+		return
+	var medalha: int = _resultado["medalha"]
+	var estado := _estado_lampada()
+	var luz := Ralo.cor_luz(medalha, _tempo_resultado, estado.x)
+	var centro := _centro_lampada + Vector2(0.0, 6.0 * ESCALA_LAMPADA)
+	var forca_luz := (1.0 - estado.x) * estado.y
+	if forca_luz <= 0.0:
+		var brilho_bloqueado := 0.10 + 0.08 * (0.5 + 0.5 * sin(_tempo_resultado * 2.0))
+		Ralo.desenhar_halo(_luz_resultado, centro, Ralo.LUZ_BLOQUEADO, brilho_bloqueado, 5, 3)
+		return
+	var pulso := 0.5 + 0.5 * sin(_tempo_resultado * 5.0)
+	var forca_halo := 0.55 + 0.25 * pulso
+	Ralo.desenhar_halo(
+		_luz_resultado, centro, luz * forca_luz, forca_halo, 10 + int(pulso), ESCALA_LAMPADA
+	)
+
+
 func _desenhar_resultado() -> void:
 	var medalha: int = _resultado["medalha"]
 	var cores := Fase.cores_medalha(medalha)
@@ -631,11 +669,18 @@ func _desenhar_resultado() -> void:
 		retangulo.position.x + 14.0, y_cursor + 13.0, retangulo.size.x - 28.0, 56.0
 	)
 	EstiloInterface.desenhar_rebaixado(_tela, caixa_medalha, Paleta.INTERFACE_CARTAO, cores[1])
-	EstiloInterface.desenhar_medalha(
+	# A lâmpada do ralo na cor da medalha, em escala 3: acende piscando duas vezes (na passagem
+	# fechada, pisca e apaga em vermelho, como o ralo)
+	_centro_lampada = caixa_medalha.position + Vector2(34.0, 6.0)
+	var estado := _estado_lampada()
+	Ralo.desenhar_lampada(
 		_tela,
-		Vector2(caixa_medalha.position.x + 34.0, caixa_medalha.position.y + 28.0),
-		medalha,
-		14
+		_centro_lampada,
+		ESCALA_LAMPADA,
+		Ralo.cor_luz(medalha, _tempo_resultado, estado.x),
+		(1.0 - estado.x) * estado.y,
+		_tempo_resultado,
+		3
 	)
 
 	var texto_medalha := tr(Fase.NOMES_MEDALHA[medalha]) + ("" if reprovou else "!")
@@ -680,7 +725,7 @@ func _desenhar_resultado() -> void:
 	if reprovou:
 		FontePixel.desenhar(
 			_tela,
-			tr("PRECISA DE PRATA PARA AVANÇAR"),
+			tr("CHEGUE ANTES DA PASSAGEM FECHAR"),
 			Vector2(retangulo.position.x, y_cursor + 1.0),
 			Paleta.PRATA_LUZ,
 			1,
@@ -717,9 +762,9 @@ func _desenhar_slot_pixel_perdido(estado_pixel: String, placa: Rect2, y_linha: f
 		_tela, faixa, Paleta.INTERFACE_SOMBRA, Paleta.INTERFACE_BORDA
 	)
 	# A linha fica centrada pelo texto mais longo, para o slot não pular quando o pixel chega
-	var texto_capturado := tr("PIXEL DOURADO CAPTURADO")
+	var texto_capturado := tr("PIXEL PRISMÁTICO CAPTURADO")
 	if estado_pixel == "ja_tinha":
-		texto_capturado = tr("PIXEL DOURADO JÁ CAPTURADO")
+		texto_capturado = tr("PIXEL PRISMÁTICO JÁ CAPTURADO")
 	var largura_texto := FontePixel.largura_linha(texto_capturado)
 	var centro_slot := Vector2(
 		roundf(240.0 - (largura_texto + 16.0) * 0.5) + 5.0, faixa.position.y + 8.0
@@ -762,12 +807,12 @@ func _desenhar_slot_pixel_perdido(estado_pixel: String, placa: Rect2, y_linha: f
 				_tela.draw_rect(
 					Rect2((centro_slot + direcao * raio).round(), Vector2.ONE), Paleta.OURO_LUZ
 				)
-	var texto := texto_capturado if chegou else tr("PIXEL DOURADO")
+	var texto := texto_capturado if chegou else tr("PIXEL PRISMÁTICO")
 	if estado_pixel == "ja_tinha":  # capturado numa vez anterior, não agora
-		texto = tr("PIXEL DOURADO JÁ CAPTURADO")
+		texto = tr("PIXEL PRISMÁTICO JÁ CAPTURADO")
 	var cor_texto := Paleta.OURO_LUZ if chegou else Paleta.INTERFACE_TEXTO_APAGADO
 	if estado_pixel == "escapou":
-		texto = tr("PIXEL DOURADO ESCAPOU")
+		texto = tr("PIXEL PRISMÁTICO ESCAPOU")
 		cor_texto = Paleta.INTERFACE_TEXTO
 	FontePixel.desenhar(
 		_tela, texto, Vector2(centro_slot.x + 10.0, faixa.position.y + 5.0), cor_texto, 1
@@ -868,7 +913,7 @@ func _desenhar_pausa() -> void:
 		)
 	y_cursor = caixa_metas.end.y + 3.0
 
-	# Melhores tempos da fase: RECORDE + sem o Pixel Dourado | com ele
+	# Melhores tempos da fase: RECORDE + sem o Pixel Prismático | com ele
 	var faixa_recordes := Rect2(
 		retangulo.position.x + 12.0, y_cursor, retangulo.size.x - 24.0, 15.0
 	)
@@ -910,7 +955,7 @@ func _desenhar_pausa() -> void:
 		)
 		FontePixel.desenhar(
 			_tela,
-			tr("PIXEL DOURADO: CAPTURADO") if achado else tr("PIXEL DOURADO: FALTA"),
+			tr("PIXEL PRISMÁTICO: CAPTURADO") if achado else tr("PIXEL PRISMÁTICO: FALTA"),
 			Vector2(faixa_pixel.position.x, faixa_pixel.position.y + 4.0),
 			Paleta.OURO_LUZ if achado else Paleta.INTERFACE_TEXTO_APAGADO,
 			1,

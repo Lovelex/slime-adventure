@@ -31,6 +31,12 @@ const CORES := {
 	"D": Color("2e2840"),
 	"F": Color("4b4366"),
 	"L": Color("8a80ad"),  # ferro do ralo
+	"v": Color("ff7b7b"),
+	"A": Color("ffb86b"),
+	"B": Color("fff27a"),
+	"C": Color("8dff8f"),
+	"E": Color("7be3ff"),
+	"G": Color("d08bff"),  # arco-íris do Pixel Prismático
 }
 
 ## Papel: área livre para a ilustração
@@ -103,12 +109,13 @@ const BLOCO := [
 	".jjjjj.jjj.",
 	"...........",
 ]
-const PIXEL_DOURADO := [
+## Pixel Prismático: quadradinho em faixas de arco-íris com um brilho branco
+const PIXEL_PRISMATICO := [
 	"......",
-	".mmmn.",
-	".mnno.",
-	".mnno.",
-	".nooo.",
+	".gvAB.",
+	".vABC.",
+	".ABCE.",
+	".BCEG.",
 	"......",
 ]
 const BRILHO := [
@@ -220,10 +227,10 @@ func _ilustrar_desfazendo(imagem: Image) -> void:
 	_carimbo(imagem, 47, 10, GOTA)
 
 
-## Pixel Dourado vai atrás da slime e ela leva ele até o ralo
+## Pixel Prismático vai atrás da slime e ela leva ele até o ralo
 func _ilustrar_pixel(imagem: Image) -> void:
 	_chao(imagem, 8, 51)
-	_carimbo(imagem, 11, 8, PIXEL_DOURADO)
+	_carimbo(imagem, 11, 8, PIXEL_PRISMATICO)
 	for raio: Vector2i in [
 		Vector2i(13, 6),
 		Vector2i(14, 6),

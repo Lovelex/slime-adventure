@@ -468,7 +468,7 @@ func _desenhar_tela_final() -> void:
 		self, caixa, Paleta.INTERFACE_FUNDO, Paleta.INTERFACE_BORDA, Paleta.OURO_LUZ, true
 	)
 
-	# Agradecimento, a fuga e o selo da jam
+	# Agradecimento e a fuga
 	FontePixel.desenhar(
 		self,
 		tr(titulo),
@@ -489,86 +489,68 @@ func _desenhar_tela_final() -> void:
 		HORIZONTAL_ALIGNMENT_CENTER,
 		caixa.size.x
 	)
-	FontePixel.desenhar(
-		self,
-		tr("UM JOGO FEITO PARA A JAM THE LAST PIXEL"),
-		Vector2(caixa.position.x, caixa.position.y + 44.0),
-		Paleta.INTERFACE_TEXTO_SUAVE,
-		1,
-		HORIZONTAL_ALIGNMENT_CENTER,
-		caixa.size.x
-	)
 	EstiloInterface.desenhar_divisor(
-		self, caixa.position.x + 18.0, caixa.position.y + 56.0, caixa.size.x - 36.0
+		self, caixa.position.x + 18.0, caixa.position.y + 46.0, caixa.size.x - 36.0
 	)
 
-	# 3 cartões de estatísticas da jornada
-	var estatisticas := [
+	# Cartões da jornada, só ícone + número (sem rótulo): passagens prismáticas e douradas juntas
+	# num cartão, conquistas no outro. Completo = borda e número dourados.
+	var cartoes := [
 		[
-			"pixel",
-			tr("PIXELS DOURADOS"),
-			"%d/%d" % [_pixels_perdidos.x, _pixels_perdidos.y],
-			_pixels_perdidos.y > 0 and _pixels_perdidos.x == _pixels_perdidos.y
+			[
+				"prisma",
+				_pixels_perdidos.x,
+				_pixels_perdidos.y,
+			],
+			["ouro", _ouros, _total_fases],
 		],
-		[
-			"ouro",
-			tr("OUROS"),
-			"%d/%d" % [_ouros, _total_fases],
-			_total_fases > 0 and _ouros == _total_fases
-		],
-		[
-			"trofeu",
-			tr("CONQUISTAS"),
-			"%d/%d" % [_conquistas_contagem.x, _conquistas_contagem.y],
-			_conquistas_contagem.y > 0 and _conquistas_contagem.x == _conquistas_contagem.y
-		],
+		[["trofeu", _conquistas_contagem.x, _conquistas_contagem.y]],
 	]
-	var largura_bloco := 122.0
-	var espaco_blocos := 10.0
-	var inicio_x := (
-		caixa.position.x + floorf((caixa.size.x - largura_bloco * 3.0 - espaco_blocos * 2.0) * 0.5)
-	)
-	for indice in estatisticas.size():
-		var dados: Array = estatisticas[indice]
-		var completo: bool = dados[3]
-		var bloco := Rect2(
-			inicio_x + float(indice) * (largura_bloco + espaco_blocos),
-			caixa.position.y + 62.0,
-			largura_bloco,
-			36.0
-		)
+	var larguras: Array[float] = []
+	var largura_total := 0.0
+	for cartao: Array in cartoes:
+		var largura := 12.0
+		for item: Array in cartao:
+			largura += 30.0 + float(FontePixel.largura_linha(_texto_contagem(item), 2))
+		larguras.append(largura)
+		largura_total += largura
+	var espaco_cartoes := 12.0
+	largura_total += espaco_cartoes * float(cartoes.size() - 1)
+	var x_cartao := caixa.position.x + floorf((caixa.size.x - largura_total) * 0.5)
+	for indice in cartoes.size():
+		var cartao: Array = cartoes[indice]
+		var bloco := Rect2(x_cartao, caixa.position.y + 56.0, larguras[indice], 36.0)
+		var completo_cartao := true
+		for item: Array in cartao:
+			completo_cartao = completo_cartao and _contagem_completa(item)
 		EstiloInterface.desenhar_rebaixado(
 			self,
 			bloco,
 			Paleta.INTERFACE_CARTAO,
-			Paleta.OURO_ESCURO if completo else Paleta.INTERFACE_BORDA
+			Paleta.OURO_ESCURO if completo_cartao else Paleta.INTERFACE_BORDA
 		)
-		var centro_icone := Vector2(bloco.position.x + 16.0, bloco.position.y + 18.0)
-		match dados[0]:
-			"pixel":
-				var cor_pixel: Color = PixelPerdido.CORES[
-					int(_tempo * 5.0) % PixelPerdido.CORES.size()
-				]
-				draw_rect(
-					Rect2(centro_icone - Vector2(3, 3), Vector2(7, 7)), Paleta.MEDALHA_CONTORNO
-				)
-				draw_rect(Rect2(centro_icone - Vector2(2, 2), Vector2(5, 5)), cor_pixel)
-			"ouro":
-				EstiloInterface.desenhar_medalha(self, centro_icone, Fase.Medalha.OURO, 5)
-			"trofeu":
-				Conquistas.desenhar_trofeu(self, centro_icone - Vector2(3.5, 4.0), true)
-		FontePixel.desenhar(
-			self,
-			dados[2],
-			Vector2(bloco.position.x + 28.0, bloco.position.y + 8.0),
-			Paleta.OURO_LUZ if completo else Paleta.INTERFACE_TEXTO
-		)
-		FontePixel.desenhar(
-			self,
-			dados[1],
-			Vector2(bloco.position.x + 28.0, bloco.position.y + 21.0),
-			Paleta.INTERFACE_TEXTO_APAGADO
-		)
+		var x_item := bloco.position.x + 12.0
+		for item: Array in cartao:
+			var centro_icone := Vector2(x_item + 6.0, bloco.position.y + 18.0)
+			match item[0]:
+				"prisma":
+					EstiloInterface.desenhar_medalha(
+						self, centro_icone, Fase.Medalha.PIXEL_PERFEITO, 6
+					)
+				"ouro":
+					EstiloInterface.desenhar_medalha(self, centro_icone, Fase.Medalha.OURO, 6)
+				"trofeu":
+					Conquistas.desenhar_trofeu(self, centro_icone - Vector2(7.0, 8.0), true, 2)
+			var texto := _texto_contagem(item)
+			FontePixel.desenhar(
+				self,
+				texto,
+				Vector2(x_item + 18.0, bloco.position.y + 11.0),
+				Paleta.OURO_LUZ if _contagem_completa(item) else Paleta.INTERFACE_TEXTO,
+				2
+			)
+			x_item += 30.0 + float(FontePixel.largura_linha(texto, 2))
+		x_cartao += larguras[indice] + espaco_cartoes
 
 	# Próximo passo: todas as conquistas liberam a slime dourada (ou ela já está liberada)
 	var todas := _conquistas_contagem.y > 0 and _conquistas_contagem.x >= _conquistas_contagem.y
@@ -664,3 +646,12 @@ func _desenhar_tela_final() -> void:
 				]
 			)
 		)
+
+
+## "feitas/total" de um item dos cartões da tela final ([ícone, feitas, total])
+static func _texto_contagem(item: Array) -> String:
+	return "%d/%d" % [item[1], item[2]]
+
+
+static func _contagem_completa(item: Array) -> bool:
+	return item[2] > 0 and item[1] >= item[2]

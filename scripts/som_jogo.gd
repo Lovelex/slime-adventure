@@ -1,10 +1,11 @@
 class_name SomJogo
 extends Node
-## Efeitos sonoros da gameplay (pulo, portal, chave, cadeado, Pixel Dourado e chegada com medalha).
+## Efeitos sonoros da gameplay (pulo, portal, chave, cadeado, Pixel Prismático, passagens e
+## chegada com medalha).
 ## Os .wav vêm de tools/gerar_sons.gd (sintetizados, em res://arte/sons/). Vive no autoload Jogo;
 ## quem toca usa as funções estáticas, que não fazem nada sem o Jogo (scripts -s) ou em headless.
 ## Sons posicionais (AudioStreamPlayer2D) ficam pendurados num nó da cena: tocam de que lado da tela
-## está a origem e acompanham ela se ela se mexer (Pixel Dourado fugindo).
+## está a origem e acompanham ela se ela se mexer (Pixel Prismático fugindo).
 
 const SONS := {
 	"pulo": preload("res://arte/sons/pulo.wav"),

@@ -1306,7 +1306,7 @@ func _rodar() -> void:
 			and jogo_conquistas.contar_fases_vencidas() == 0
 			and configuracao_zerar.get_value("jogo", "volume", -1) == 3
 		),
-		"zerar progresso: apaga medalhas, tempos e Pixels Dourados e mantém as preferências"
+		"zerar progresso: apaga medalhas, tempos e Pixels Prismáticos e mantém as preferências"
 	)
 	# Acesso às fases vem das medalhas: depois de zerar, só a fase 1 abre e a lista começa nela
 	var painel_zerado := PainelFases.new()
@@ -1392,7 +1392,7 @@ func _rodar() -> void:
 	jogo_conquistas.arquivo_config = configuracao_atual
 	DirAccess.remove_absolute(ARQUIVO_CONFIG_TESTE + ".antigo")
 
-	# Melhor tempo por fase, separado sem e com o Pixel Dourado; só melhora
+	# Melhor tempo por fase, separado sem e com o Pixel Prismático; só melhora
 	jogo_conquistas.marcar_tempo(fase_medalha, 6.5, false)
 	jogo_conquistas.marcar_tempo(fase_medalha, 7.0, false)
 	jogo_conquistas.marcar_tempo(fase_medalha, 8.25, true)
@@ -1402,7 +1402,7 @@ func _rodar() -> void:
 			and is_equal_approx(jogo_conquistas.melhor_tempo(fase_medalha, true), 8.25)
 			and jogo_conquistas.melhor_tempo("res://fases/sem_tempo.tscn", false) == INF
 		),
-		"melhor tempo da fase: sem e com Pixel Dourado guardados à parte, tempo pior não substitui"
+		"melhor tempo da fase: sem e com Pixel Prismático guardados à parte, tempo pior não substitui"
 	)
 
 	# Fase 1 e ouro em todas
@@ -1884,6 +1884,32 @@ func _rodar() -> void:
 		),
 		"chaves do painel de debug ligam por controle/teclado"
 	)
+	# Slime Dourada pelo debug: veste sem as conquistas e desliga junto com o resto
+	await _toque_menu("baixo")
+	await _toque_menu("confirmar")
+	_ok(
+		jogo_debug.obter_debug("slime_dourada") and SlimeReal.ativa,
+		"debug SLIME DOURADA veste a Slime Dourada sem as conquistas"
+	)
+	# Linha das telas: baixo cai na TELA FINAL, direita vai para AGRADECIMENTOS, baixo segue
+	await _toque_menu("baixo")
+	var painel_debug: PainelDebug = inicio_dev._painel_debug
+	var primeira_tela := PainelDebug.OPCOES.size()
+	_ok(painel_debug._selecao == primeira_tela, "debug: baixo depois das chaves cai na TELA FINAL")
+	await _toque_menu("direita")
+	_ok(
+		painel_debug._selecao == primeira_tela + 1,
+		"debug: direita na linha das telas vai para AGRADECIMENTOS"
+	)
+	await _toque_menu("baixo")
+	_ok(
+		painel_debug._selecao == primeira_tela + PainelDebug.TELAS.size(),
+		"debug: baixo na linha das telas vai para DESLIGAR TUDO"
+	)
+	await _toque_menu("cima")
+	_ok(painel_debug._selecao == primeira_tela, "debug: cima volta para a linha das telas")
+	for indice in 3:
+		await _toque_menu("cima")
 	# Persistência: opções salvas em [debug] são recarregadas em dev e ignoradas em lançamento
 	var configuracao_debug := ConfigFile.new()
 	configuracao_debug.load(ARQUIVO_CONFIG_TESTE)
@@ -1891,6 +1917,7 @@ func _rodar() -> void:
 	jogo_debug.debug_vidas_infinitas = false
 	jogo_debug.debug_trancar_relogio = false
 	jogo_debug.debug_liberar_fases = false
+	jogo_debug.debug_slime_dourada = false
 	jogo_debug._carregar_debug(configuracao_debug)
 	_ok(
 		(
@@ -1898,9 +1925,13 @@ func _rodar() -> void:
 			and jogo_debug.debug_vidas_infinitas_ativas()
 			and jogo_debug.debug_relogio_trancado()
 			and jogo_debug.debug_fases_liberadas()
+			and jogo_debug.obter_debug("slime_dourada")
 		),
 		"opções de debug ficam salvas e voltam ao abrir o jogo em dev"
 	)
+	jogo_debug.desligar_todo_debug()
+	_ok(not SlimeReal.ativa, "desligar tudo no debug tira a Slime Dourada")
+	jogo_debug._carregar_debug(configuracao_debug)
 	jogo_debug.debug_forcado = 0
 	_ok(
 		not jogo_debug.debug_massa_infinita_ativa() and not jogo_debug.debug_fases_liberadas(),

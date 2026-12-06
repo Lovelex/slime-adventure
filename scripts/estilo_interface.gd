@@ -239,7 +239,8 @@ const ICONES := {
 }
 
 ## Rótulo de uma dica só do dispositivo em uso (teclado ou controle): veja Jogo.rotulo_dica
-## Melhores tempos da fase numa linha: relógio + tempo sem o Pixel Dourado | pixel + tempo com ele
+## Melhores tempos da fase numa linha: relógio + tempo sem o Pixel Prismático | pixel + tempo
+## com ele
 ## (só se a fase tem pixel). Sem tempo salvo (INF) aparece "-:--.--" apagado.
 const DESLOCAMENTO_TEMPO_PIXEL := 68.0
 
@@ -346,6 +347,7 @@ static func desenhar_icone_conquista(
 static func desenhar_medalha(item: CanvasItem, centro: Vector2, medalha: int, raio: int) -> void:
 	var cores := Fase.cores_medalha(medalha)
 	var fechado := medalha == Fase.Medalha.FECHADO
+	var prisma := medalha == Fase.Medalha.PIXEL_PERFEITO
 	var ponto := centro.round()
 	var raio_quadrado_externo := float(raio + 1) * float(raio + 1)
 	var raio_quadrado_meio := float(raio) * float(raio)
@@ -360,6 +362,10 @@ static func desenhar_medalha(item: CanvasItem, centro: Vector2, medalha: int, ra
 			var cor := Paleta.MEDALHA_CONTORNO
 			if distancia_quadrada <= raio_quadrado_meio - 0.25:
 				cor = cores[1]
+				# Pixel Perfeito: disco de arco-íris pelo ângulo, girando com o tempo
+				var tom := atan2(float(deslocamento_y), float(deslocamento_x)) / TAU
+				if prisma:
+					cor = Paleta.cor_prisma(tom, 0.75)
 				var distancia_luz := float(
 					(
 						(deslocamento_x + 1) * (deslocamento_x + 1)
@@ -367,7 +373,7 @@ static func desenhar_medalha(item: CanvasItem, centro: Vector2, medalha: int, ra
 					)
 				)
 				if distancia_luz <= raio_quadrado_luz - 0.5 and not fechado:
-					cor = cores[0]
+					cor = Paleta.cor_prisma(tom) if prisma else cores[0]
 			item.draw_rect(Rect2(ponto.x + deslocamento_x, ponto.y + deslocamento_y, 1, 1), cor)
 	# Ralo fechado não é medalha: disco apagado com um X vermelho (entrada bloqueada)
 	if fechado:
@@ -378,11 +384,12 @@ static func desenhar_medalha(item: CanvasItem, centro: Vector2, medalha: int, ra
 				item.draw_rect(Rect2(ponto.x + passo + desvio, ponto.y + passo, 1, 1), cores[0])
 				item.draw_rect(Rect2(ponto.x + passo + desvio, ponto.y - passo, 1, 1), cores[0])
 		return
-	# Pixel Perfeito: ouro com o Pixel Dourado no meio, trocando de cor
-	if medalha == Fase.Medalha.PIXEL_PERFEITO:
-		var cor_pixel: Color = PixelPerdido.CORES[
-			int(Time.get_ticks_msec() / 160) % PixelPerdido.CORES.size()
-		]
+	# Pixel Perfeito: o prisma com um pixel branco no meio (a luz que ele separa em cores); nos
+	# ícones pequenos o pixel cobriria o arco-íris, então fica só o disco
+	if prisma and raio < 5:
+		return
+	if prisma:
+		var cor_pixel := Color("fffdf5")
 		var meio := maxi(1, raio / 4)
 		item.draw_rect(
 			Rect2(ponto - Vector2(meio + 1, meio + 1), Vector2(meio * 2 + 3, meio * 2 + 3)),

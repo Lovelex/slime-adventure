@@ -91,10 +91,10 @@ short glossary of the domain words you will see everywhere:
 | `apresentação` | camera intro flyover to the flag |
 | `olhar` | "look around the map" camera action |
 | `bandeira`, `chegada` | goal flag, arrival |
-| `medalha` (`ouro`, `prata`, `FECHADO`) | medal (gold, silver; `FECHADO` = "passage closed", too slow: not a medal, the level restarts) |
+| `medalha` (`PIXEL_PERFEITO`, `ouro`, `prata`, `FECHADO`) | finish rank, shown in game as passages: prismatic (with the Prismatic Pixel), golden, open (normal clear); `FECHADO` = "passage closed", too slow: not a medal, the level restarts |
 | `chave`, `bloco_chave`, `trancada` | key, key block, locked |
 | `parede_falsa`, `revelar` | false wall (secret passage), reveal |
-| `pixel_perdido` | the "Golden Pixel" collectible |
+| `pixel_perdido` | the "Prismatic Pixel" collectible |
 | `conquista` | achievement |
 | `pulo`, `correr`, `andar`, `parede` | jump, run, walk, wall |
 | `esquerda`/`direita`/`cima`/`baixo` | left/right/up/down |
@@ -156,7 +156,7 @@ and false-wall reveal. It is also the **facade** other nodes query: `buscar_port
 | `scripts/terreno.gd` | `Terreno` (`@tool`) | Visual autotile for the single tile: stone slabs, edges, cracks, inner corners. Runs in the editor too. Sibling `Terreno` layers count as neighbours. |
 | `scripts/parede_falsa.gd` | `ParedeFalsa` (extends `Terreno`) | Looks like terrain, no collision. Glowing cracks and dust hint at it; entering reveals a cave background. The level splits the layer into connected sections. |
 | `scripts/chave.gd`, `bloco_chave.gd` | `Chave`, `BlocoChave` | Key flies to the nearest lock and opens every block in a cascade; a new run re-locks them. |
-| `scripts/pixel_perdido.gd` | `PixelPerdido` | Golden Pixel: follows the slime Celeste-style, only collected on arrival within gold + bonus time, leaves the level if time runs out. |
+| `scripts/pixel_perdido.gd` | `PixelPerdido` | Prismatic Pixel: follows the slime Celeste-style, only collected on arrival within gold + bonus time, leaves the level if time runs out. |
 | `scripts/hud.gd` | `Hud` (`CanvasLayer`) | Timers, lives, medal target, pause menu, result panel, magnifier for the last pixel. |
 | `scripts/efeitos.gd`, `fundo.gd` | `Efeitos`, `Fundo` | Flat pixel particles, portal tunnel and preview line; parallax "Alchemist Lab" background with animated sprites. |
 | `scripts/jogo.gd` | autoload `Jogo` | Input map (keyboard + any pad by button position, remappable), device and pad-family detection for button prompts (Xbox default, Nintendo/8BitDo, PlayStation), rumble, level list (`res://fases/*.tscn`), options, save file, medals/times/achievements, web scaling, debug mode (dev builds only). |
@@ -164,7 +164,7 @@ and false-wall reveal. It is also the **facade** other nodes query: `buscar_port
 | `scripts/estilo_interface.gd`, `fonte_pixel.gd`, `paleta.gd`, `som_interface.gd` | | Shared UI kit, 5x7 bitmap font (with PT-BR accents), official palette, UI sounds synthesized in memory (no audio files). |
 | `scripts/slime_real.gd` | `SlimeReal` (static) | Reward for every achievement ("Golden Slime" in game): golden crown, body and trail. Pink slime/trail colors pass through `SlimeReal.cor()` and the sprite through `SlimeReal.textura()`; on/off in the achievements panel (`Jogo.definir_slime_real`). |
 | `scripts/agradecimentos.gd` | `cenas/agradecimentos.tscn` | Thank-you screen with pixel fireworks, shown once on the next scene change after the last achievement (`Jogo.abrir_agradecimentos_pendentes`) and from the achievements panel. |
-| `scripts/som_jogo.gd` | `SomJogo` (child of `Jogo`) | Gameplay sound effects from `arte/sons/*.wav`: jump, portal, key, lock, Golden Pixel, finish jingles per medal. `SomJogo.tocar(node, name)` plays flat; `SomJogo.tocar_em(node, name, owner)` hangs an `AudioStreamPlayer2D` on a node (stereo by screen side, follows it). |
+| `scripts/som_jogo.gd` | `SomJogo` (child of `Jogo`) | Gameplay sound effects from `arte/sons/*.wav`: jump, portal, key, lock, Prismatic Pixel, finish jingles per medal. `SomJogo.tocar(node, name)` plays flat; `SomJogo.tocar_em(node, name, owner)` hangs an `AudioStreamPlayer2D` on a node (stereo by screen side, follows it). |
 | `scripts/idioma.gd` | | PT -> EN translation table. |
 
 ### Rendering and physics conventions
@@ -182,7 +182,7 @@ and false-wall reveal. It is also the **facade** other nodes query: `buscar_port
 
 `user://config.cfg` (`ConfigFile`). Sections: `[jogo]` (language, volume, fullscreen,
 `versao_medalhas` for the medal-format migration), `[controles_teclado]`,
-`[controles_controle]` (remapped bindings), `[medalhas]` (best medal per level), `[tempos]` (best run time with and without the Golden Pixel),
+`[controles_controle]` (remapped bindings), `[medalhas]` (best medal per level), `[tempos]` (best run time with and without the Prismatic Pixel),
 `[pixels_perdidos]`, `[conquistas]`, `[extras]` (Golden Slime on/off, thank-you screen pending), `[debug]`. Per-level keys use the level's file path,
 so **renaming a level file loses its saved progress**.
 
@@ -212,6 +212,7 @@ Short version (full walkthrough in [`docs/GUIA.md`](docs/GUIA.md)):
 | `godot --headless --path . -s tools/gerar_arte.gd` | **legacy**: regenerates the original slime/eyes/tile/key-block PNGs. Overwrites the current art. |
 | `godot --headless --path . -s tools/gerar_sons.gd` | regenerates the synthesized sound effects in `arte/sons/` (then run `godot --headless --path . --import`). |
 | `godot --headless --path . -s tools/gerar_placas.gd` | regenerates the 60x47 pixel-art tutorial signs in `arte/placas/` (shown at scale 1; then run `godot --headless --path . --import`). |
+| `tools/gravar_gifs.sh [chave passagem pixel rastro atravessar]` | records gameplay GIFs into `build/gifs/` (scripted runs in `tools/gravar_gif.gd`, Godot Movie Maker at a fixed 30 fps, assembled at 480x270 by `tools/montar_gif.py` with Pillow; `ESCALA=2` for 960x540). Needs a window, not headless. |
 | `godot --headless --path . -s tools/gerar_fases.gd` | **legacy**: builds the tileset and the 4 original levels when their scenes are missing (`-- --recriar` overwrites them with the old layouts). |
 
 ## Ideas that were left on the table

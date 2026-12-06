@@ -126,6 +126,10 @@ const OURO_ESCURO := Color("b57f22")
 # Medalhas da chegada (ouro usa OURO_LUZ/OURO_ESCURO)
 const PRATA_LUZ := Color("dfe8f0")
 const PRATA_ESCURA := Color("8796a8")
+## Prisma (Pixel Prismático e medalha Pixel Perfeito): arco-íris claro que gira com o tempo
+const PRISMA_SATURACAO := 0.55
+const PRISMA_VOLTAS_POR_SEGUNDO := 0.5
+
 ## Ralo fechado (passou da prata): X vermelho de entrada bloqueada sobre disco apagado
 const FECHADO_LUZ := Color("ff5a5a")
 const FECHADO_ESCURO := Color("3a1a26")
@@ -147,3 +151,9 @@ const INTERFACE_BORDA_LUZ := Color("825974")
 const INTERFACE_TEXTO := Color("fffdf5")
 const INTERFACE_TEXTO_SUAVE := Color("c4aebc")
 const INTERFACE_TEXTO_APAGADO := Color("856b7d")
+
+
+## Cor do prisma agora; deslocamento (0..1) anda pelo arco-íris (ex.: ângulo do pixel no disco)
+static func cor_prisma(deslocamento := 0.0, valor := 1.0) -> Color:
+	var giro := float(Time.get_ticks_msec()) / 1000.0 * PRISMA_VOLTAS_POR_SEGUNDO
+	return Color.from_hsv(fposmod(giro + deslocamento, 1.0), PRISMA_SATURACAO, valor)

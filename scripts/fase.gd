@@ -12,7 +12,7 @@ extends Node2D
 ## pode ser atravessado com o botão Atravessar em qualquer das 8 direções (Portal de Gosma).
 ## A mira mostra um tracejado até a saída; com gosma só na entrada o portal não existe.
 
-## PIXEL_PERFEITO: chegou carregando o Pixel Dourado
+## PIXEL_PERFEITO: chegou carregando o Pixel Prismático
 ## dentro de ouro + bonus_pixel (é o que coleta ele)
 ## FECHADO não é medalha: passou da prata, o ralo se fecha (chega, mas não passa de fase)
 enum Medalha { PIXEL_PERFEITO, OURO, PRATA, FECHADO }
@@ -20,7 +20,9 @@ enum Medalha { PIXEL_PERFEITO, OURO, PRATA, FECHADO }
 const RUNS := 3
 const TILE := 16
 const TELA := Vector2i(480, 270)
-const NOMES_MEDALHA := ["PIXEL PERFEITO", "OURO", "PRATA", "PASSAGEM FECHADA"]
+const NOMES_MEDALHA := [
+	"PASSAGEM PRISMÁTICA", "PASSAGEM DOURADA", "PASSAGEM NORMAL", "PASSAGEM FECHADA"
+]
 ## SomJogo, na chegada
 const SOM_DA_MEDALHA := ["fim_pixel_perfeito", "fim_ouro", "fim_prata", "fim_fechado"]
 ## Prata ou melhor passa de fase; passagem fechada recomeça
@@ -433,7 +435,9 @@ func tempo_base_medalha(medalha: int) -> float:
 
 static func cores_medalha(medalha: int) -> Array[Color]:
 	match medalha:
-		Medalha.PIXEL_PERFEITO, Medalha.OURO:
+		Medalha.PIXEL_PERFEITO:  # prisma girando (não é ouro)
+			return [Paleta.cor_prisma(), Paleta.cor_prisma(0.0, 0.55)]
+		Medalha.OURO:
 			return [Paleta.OURO_LUZ, Paleta.OURO_ESCURO]
 		Medalha.PRATA:
 			return [Paleta.PRATA_LUZ, Paleta.PRATA_ESCURA]
@@ -503,14 +507,15 @@ func _chegou(corpo: Node) -> void:
 				estado_pixel = "escapou"
 	if not com_debug:
 		_verificar_conquistas(medalha)
-		# Melhor tempo da fase (só de quem passou), separado com e sem o Pixel Dourado
+		# Melhor tempo da fase (só de quem passou), separado com e sem o Pixel Prismático
 		if jogo and medalha <= MEDALHA_PARA_PASSAR:
 			jogo.marcar_tempo(scene_file_path, tempo_run, estado_pixel == "novo")
 	# Tela de conclusão: o jogador escolhe avançar ou repetir (passagem fechada só deixa repetir)
 	hud.mostrar_resultado(medalha, tempo_run, estado_pixel, origem_pixel_na_tela, com_debug)
 
 
-## O Pixel Dourado só fica com ouro: estourou o tempo para levar ele (ouro + bônus), ele vai embora
+## O Pixel Prismático só fica dentro do prazo: estourou o tempo para levar ele (ouro + bônus),
+## ele vai embora
 ## da fase, esteja com a slime ou ainda no lugar; nesta run não dá para pegar de novo
 func _verificar_ouro_do_pixel() -> void:
 	if (
@@ -528,7 +533,7 @@ func _verificar_ouro_do_pixel() -> void:
 	_pixel_foge(pixel_na_run)
 
 
-## O Pixel Dourado vai embora (estourou o ouro + bônus): voa para cima com som e estouro
+## O Pixel Prismático vai embora (estourou o ouro + bônus): voa para cima com som e estouro
 func _pixel_foge(estava_com_a_slime: bool) -> void:
 	pixel_na_run = false
 	pixel_escapou_na_run = true
