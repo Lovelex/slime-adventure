@@ -862,8 +862,27 @@ func vetor_olhar() -> Vector2:
 
 
 func vibrar(fraca := 0.25, forte := 0.45, duracao := 0.08) -> void:
+	if OS.has_feature("web"):
+		# No navegador o Godot não implementa vibração de controle (start_joy_vibration não faz
+		# nada): vai direto na API de Gamepad (Chrome e Edge; no Firefox fica sem vibrar)
+		JavaScriptBridge.eval(codigo_vibracao_web(fraca, forte, duracao))
+		return
 	for dispositivo in Input.get_connected_joypads():
 		Input.start_joy_vibration(dispositivo, fraca, forte, duracao)
+
+
+## JavaScript que vibra todos os controles conectados no navegador (vibrationActuator "dual-rumble")
+static func codigo_vibracao_web(fraca: float, forte: float, duracao: float) -> String:
+	return (
+		(
+			"(function(){var controles=navigator.getGamepads?navigator.getGamepads():[];"
+			+ "for(var i=0;i<controles.length;i++){var controle=controles[i];"
+			+ "if(controle&&controle.vibrationActuator&&controle.vibrationActuator.playEffect){"
+			+ 'controle.vibrationActuator.playEffect("dual-rumble",{duration:%d,'
+			+ "weakMagnitude:%.3f,strongMagnitude:%.3f}).catch(function(){});}}})();"
+		)
+		% [roundi(duracao * 1000.0), clampf(fraca, 0.0, 1.0), clampf(forte, 0.0, 1.0)]
+	)
 
 
 # --- Modo Debug (só em builds de desenvolvimento) ----------------------------

@@ -1645,6 +1645,14 @@ func _rodar() -> void:
 		"ajustar volume para 60% desmuta e aplica no Master"
 	)
 
+	var codigo_vibracao: String = jogo_menu.codigo_vibracao_web(0.45, 0.7, 0.16)
+	_ok(
+		(
+			codigo_vibracao.contains('playEffect("dual-rumble",{duration:160,')
+			and codigo_vibracao.contains("weakMagnitude:0.450,strongMagnitude:0.700}")
+		),
+		"vibração na web: JavaScript do dual-rumble com duração em ms e forças"
+	)
 	var cheia_antes: bool = jogo_menu.esta_tela_cheia()
 	jogo_menu.alternar_tela_cheia()
 	_ok(jogo_menu.esta_tela_cheia() != cheia_antes, "alternar tela cheia muda o estado salvo")
